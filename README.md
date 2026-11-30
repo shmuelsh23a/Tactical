@@ -4349,10 +4349,11 @@ on the stated reasoning, still awaiting the author's word.
       alike), and under it what was done against the order up to the step
       on screen: each answer by the intent where the order said nothing,
       and each boundary request answered, by turn (planning's as *תכנון*).
-      ⚠️ Ours: the umpire and the order's side read it; the enemy only once
-      the umpire's picture is revealed (decision 13). A note is told from
-      its turn's combat phase on, since the file keeps only its turn: a
-      step late at most, never ahead of the step that caused it. An order
+      The author's (2026-11-30, accepting ours): the umpire and the order's
+      side read it; the enemy only once the umpire's picture is revealed
+      (decision 13); and a note is told from its turn's combat phase on,
+      since the file keeps only its turn: a step late at most, never ahead
+      of the step that caused it. An order
       part the game cannot word (a hand-edited file) is said to be
       unreadable, never opened in part and never a page that fails. The
       form's words are used only when the form's choices make the order
