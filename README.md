@@ -4690,12 +4690,13 @@ on the stated reasoning, still awaiting the author's word.
     - **Measured:** nothing to measure — a battle with a chart of
       drawn-only measures is the same battle, action for action
       (`chart.test.ts`).
+    - **The author's (2026-11-30, accepting ours): "both" for a fresh
+      chart, in this step,** is the game's suggested places as a layer on
+      the chart that can be hidden (a blank chart); turning them into drawn
+      measures the player can move waits for step 2, when the battle reads
+      a drawn measure. Until then a moved suggestion would be a place the
+      battle does not go to.
     - **⚠️ Ours:**
-      - **"Both" for a fresh chart, in this step:** the game's suggested
-        places are a layer on the chart that can be hidden (a blank chart);
-        turning them into drawn measures the player can move waits for
-        step 2, when the battle reads a drawn measure. Until then a moved
-        suggestion would be a place the battle does not go to.
       - The fire support coordination measures' Hebrew names
         (`chartText.ts`), like `MEASURE_HE`'s.
       - Snapping reaches 12 screen pixels; the grid snaps to its 100 m
