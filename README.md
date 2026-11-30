@@ -4239,7 +4239,9 @@ on the stated reasoning, still awaiting the author's word.
       the order, for the debrief and the backbrief to come.
     - **All of 2-134 is carried out, not a core**; each measure is typed now
       and refused by the order check ("not yet carried out") until it
-      works, never silently dropped. Carried out today: the LD and the
+      works, never silently dropped (amended for a time by decision 134:
+      a measure *drawn* on the battle chart is given and marked "drawn
+      only" until its drawn form is carried out). Carried out today: the LD and the
       objective as the scenario gives them, H-hour as a trigger, one
       checkpoint (a flank or a scout's post), the assault position, the
       support-by-fire task, the FCL at the drill's hold-short distance.
@@ -4628,6 +4630,101 @@ on the stated reasoning, still awaiting the author's word.
       a want of sight is; "ירי דו-צדדי" for friendly fire (IDF usage —
       the author may prefer another word).
 
+134. 🚧 **The drawn battle chart (מפת קרב), step 1: the tabs and the
+    drawing** (the author, 2026-11-30, three rounds of cards). The order's
+    control measures are drawn on the map by the player, where until now
+    they were picked from the game's suggestions.
+    - **The author's rulings:**
+      - **Every measure of ATP 3-21.10 para 2-134 can be drawn**, not a
+        first slice of them.
+      - **Drawn as doctrine draws them** (FM 1-02.2): lines — the line of
+        departure, phase line, boundary, probable line of deployment, final
+        coordination line, limit of advance, trigger line, axis of advance,
+        direction of attack; points — checkpoint, point of departure,
+        target reference point; outlines — objective, assault position,
+        attack-by-fire and support-by-fire positions, battle position,
+        engagement area, sector of fire. A fire support coordination
+        measure is a line or an outline by its type.
+      - **Doctrinal tactical graphics**, not coloured lines: a line named
+        at both ends, a boundary broken by its echelon mark, an axis as an
+        open arrow, the limit of advance dashed, a checkpoint as its
+        pointed box.
+      - **Drawing by clicked points and by freehand drag, both**, with
+        **smoothing**, and **snapping to the grid, the contour lines, the
+        roads and streets, and the terrain features**, each switched on or
+        off.
+      - **Two tabs, each the whole screen**: the order, and the chart. A
+        measure's name in one is its name in the other, and the order's own
+        places stand on the chart by name.
+      - **Named automatically, editable**: its kind and the next number
+        (קו בקרה 1, נקודת ציון 2), renamed in either tab.
+      - **A fresh chart: both** — the game's suggestions, and a blank one.
+      - **The order of work: tabs and drawing, then meaning.** (1) This
+        step. (2) The battle reads the drawn form of the measures it
+        already carries out (boundary, limit of advance, checkpoint,
+        assault position, support by fire, objective, sectors), measured
+        against today. (3) A granted boundary request redrawn by the
+        player (decision 132). (4) The measures not carried out yet, one
+        at a time, each with its own ruling.
+      - **⏳ TEMPORARY, until the drawing feature is complete: an order
+        with drawn measures the battle does not carry out yet is still
+        given, and each such measure is marked "משורטט בלבד" (drawn
+        only).** It is shown, marked, in both tabs, on the battle map, in
+        the log when the order is given and in the debrief, and the battle
+        ignores it. The mark comes off a measure the day the battle carries
+        its drawn form out; when every measure is carried out this rule is
+        gone. It amends decision 128 for drawn measures only: a measure
+        with **no** drawing that the battle does not read (engagement
+        criteria, engagement priority) is still refused, never dropped
+        (`drawnOnly`, `measuresInForce` in `order.ts`: every reader of the
+        order's measures goes through them).
+    - **Built** (`chart.ts`, `components/ChartTab.tsx`,
+      `ChartGraphics.tsx`, `ChartList.tsx`, `contours.ts`): the two tabs;
+      the tools above; corners dragged, added from a side's half-way
+      handle, removed by a double-click; a measure moved bodily, renamed,
+      given to a platoon, deleted; undo; zoom about the pointer and
+      panning. The chart is part of the order (`orderOf`, `choicesOf`), so
+      a recording and a saved battle hold it, and both read it as untrusted
+      input. Contours are computed once for the map and for snapping, so a
+      line snapped to a contour lies on the contour drawn.
+    - **Measured:** nothing to measure — a battle with a chart of
+      drawn-only measures is the same battle, action for action
+      (`chart.test.ts`).
+    - **⚠️ Ours:**
+      - **"Both" for a fresh chart, in this step:** the game's suggested
+        places are a layer on the chart that can be hidden (a blank chart);
+        turning them into drawn measures the player can move waits for
+        step 2, when the battle reads a drawn measure. Until then a moved
+        suggestion would be a place the battle does not go to.
+      - The fire support coordination measures' Hebrew names
+        (`chartText.ts`), like `MEASURE_HE`'s.
+      - Snapping reaches 12 screen pixels; the grid snaps to its 100 m
+        lines and the points half-way; an axis of advance is 60 m wide
+        unless set; a freehand stroke is followed to 3 pixels; a drawing
+        has at most 400 points. A drawn line's two default switches are
+        roads and terrain features on, grid and contours off.
+      - On the battle map and in the debrief the chart's symbols are sized
+        for a 900-pixel map, which does not zoom; the chart's own tab does.
+      - The order form on its full screen is the same form, laid out in
+        columns: the UX/UI pass is still to come.
+      - **The order being written is kept as a draft** in the browser,
+        its chart with it, one draft for one scenario, until the order is
+        given: a chart drawn by hand is work, and a reload used to lose
+        the whole form. Written once the player pauses (0.4 s), read back
+        as untrusted input like a save, and stamped with its own version
+        so a draft from an older form is dropped, not guessed at.
+      - **A chart holds 150 measures** and an order 200, so a full chart
+        beside the fullest form is still an order. **A file's order holds
+        what the chart's screen can:** names of 80 characters at most, a place in one form only (a
+        pin, an outline, a line, or a suggestion — never two), a drawn
+        route of two points or more. Anything else is not an order.
+      - In the debrief a fire position's arrows are not drawn: the
+        recording does not hold where the tasking put the enemy.
+      - A drawn final coordination line is written as "hold until the
+        fires lift" and a drawn assault position as "occupied at once" —
+        the order's types need a value, and neither is acted on yet. Step
+        2 asks the author before either means anything.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.
@@ -4974,9 +5071,21 @@ Each is intended to be an independent, toggleable module:
     as their hand-built form (`jev-sim --opord`); what each control measure
     does, and the order of work. **In the app the same day: decision 129** —
     the order form, and the battle watched turn by turn or auto-played
-    (`?vs=opord`). Next: the measures one at a time, the drawn battle chart
-    with the UX/UI pass. (Resuming an OPORD battle and the order in the
+    (`?vs=opord`). (Resuming an OPORD battle and the order in the
     debrief: built 2026-11-30.)
+
+    **The drawn battle chart (decision 134), in four steps:** (1) ✅ the
+    tabs and the drawing tools, 2026-11-30; (2) the battle reads the drawn
+    form of the measures it already carries out; (3) a granted boundary
+    request redrawn by the player; (4) the measures not carried out yet,
+    one at a time. Then the UX/UI pass.
+
+    **⏳ TEMPORARY RULE, to be removed when step 4 is done:** an order
+    with drawn measures the battle does not carry out yet is given, each
+    marked "משורטט בלבד" and ignored by the battle (the author,
+    2026-11-30). When every drawn measure is carried out, delete
+    `drawnOnly` and its readers and the mark, and decision 128's rule —
+    nothing in an order is ever ignored — holds again without exception.
 
     **Decided 2026-11-19: rules decision 126** — build order, who executes by
     echelon, first scenario, FRAGORD, control measures, recording. The list
