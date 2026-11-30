@@ -4342,8 +4342,22 @@ on the stated reasoning, still awaiting the author's word.
       offered, so the map draws the order's lines as before. A saved order
       that no longer plays is refused like a recording that no longer
       replays (`opordResume.test.ts`). While the order is still being
-      written nothing is kept. ⚠️ Ours: the debrief does not
-      show the order yet; paragraphs 4 and 5 are not on the form (nothing
+      written nothing is kept.
+    - **The debrief shows the order** (2026-11-30): a recording with an
+      order opens with a *הפקודה* panel — its paragraphs in the form's own
+      words (one set, `orderText.ts`, read by the form and the debrief
+      alike), and under it what was done against the order up to the step
+      on screen: each answer by the intent where the order said nothing,
+      and each boundary request answered, by turn (planning's as *תכנון*).
+      ⚠️ Ours: the umpire and the order's side read it; the enemy only once
+      the umpire's picture is revealed (decision 13). A note is told from
+      its turn's combat phase on, since the file keeps only its turn: a
+      step late at most, never ahead of the step that caused it. An order
+      part the game cannot word (a hand-edited file) is said to be
+      unreadable, never opened in part and never a page that fails. The
+      form's words are used only when the form's choices make the order
+      again; an order written outside the form is shown as far as its own
+      words. ⚠️ Ours, too: paragraphs 4 and 5 are not on the form (nothing
       reads them); the flank and assault-position markers are where the
       battle would put them on the brief's enemy, not on the enemy found;
       the order's company fights by `ORDERED_DRILL`, the drill the asked
@@ -4960,8 +4974,8 @@ Each is intended to be an independent, toggleable module:
     does, and the order of work. **In the app the same day: decision 129** —
     the order form, and the battle watched turn by turn or auto-played
     (`?vs=opord`). Next: the measures one at a time, the drawn battle chart
-    with the UX/UI pass, the order in the debrief. (Resuming an OPORD
-    battle: built 2026-11-30.)
+    with the UX/UI pass. (Resuming an OPORD battle and the order in the
+    debrief: built 2026-11-30.)
 
     **Decided 2026-11-19: rules decision 126** — build order, who executes by
     echelon, first scenario, FRAGORD, control measures, recording. The list
