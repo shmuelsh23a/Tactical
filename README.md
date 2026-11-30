@@ -4333,8 +4333,16 @@ on the stated reasoning, still awaiting the author's word.
     - **The recording file carries the order** (decision 126): *שמור
       הקלטה* in OPORD mode writes the order and what was done by the
       intent (`opord`) beside the actions that replay the battle.
-    - ⚠️ Ours: an OPORD battle is **not kept for resuming** yet (its
-      company has no snapshot; a reload starts over); the debrief does not
+    - **An OPORD battle is kept for resuming** (2026-11-30), as any other
+      battle is, once its order is given: beside the recording and the
+      defence's memory, the save holds the order, the company's memory of
+      its questions (its plan, priority target, what it has fired and seen),
+      the intent's notes, the drill's memory with the boundary's requests and
+      answers, the line where grants left it, and the form and the places it
+      offered, so the map draws the order's lines as before. A saved order
+      that no longer plays is refused like a recording that no longer
+      replays (`opordResume.test.ts`). While the order is still being
+      written nothing is kept. ⚠️ Ours: the debrief does not
       show the order yet; paragraphs 4 and 5 are not on the form (nothing
       reads them); the flank and assault-position markers are where the
       battle would put them on the brief's enemy, not on the enemy found;
@@ -4952,7 +4960,8 @@ Each is intended to be an independent, toggleable module:
     does, and the order of work. **In the app the same day: decision 129** —
     the order form, and the battle watched turn by turn or auto-played
     (`?vs=opord`). Next: the measures one at a time, the drawn battle chart
-    with the UX/UI pass, resuming an OPORD battle, the order in the debrief.
+    with the UX/UI pass, the order in the debrief. (Resuming an OPORD
+    battle: built 2026-11-30.)
 
     **Decided 2026-11-19: rules decision 126** — build order, who executes by
     echelon, first scenario, FRAGORD, control measures, recording. The list
