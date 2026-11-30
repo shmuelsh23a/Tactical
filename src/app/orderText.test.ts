@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { REFERENCE_ORDERS } from "./referenceOrders.js";
+import { defaultChoices, orderOf } from "./orderForm.js";
+import { LANE_HE, POLICY_HE, SECTOR_HE, TASK_HE, eventsAgainstOrder, hHourHe, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
+import type { CompanyOrder } from "./order.js";
+
+/**
+ * The order in the debrief (decision 126: "the recording holds the order …
+ * for the debrief"): the order shown in the form's own words, the file's
+ * order part read as untrusted input, and the order kept from the enemy's
+ * blind read.
+ */
+
+const text = (o: CompanyOrder) => orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
+
+describe("the order in the debrief", () => {
+  it("shows every reference plan in full, in the form's words, with nothing left unworded", () => {
+    for (const { key, order } of REFERENCE_ORDERS) {
+      const t = text(order);
+      expect(t, key).not.toMatch(/undefined|NaN|\[object/);
+      expect(t, key).not.toContain("מחוץ לטופס");
+      expect(t, key).toContain(POLICY_HE[order.execution.fires.policy]);
+      expect(t, key).toContain("שעת ש׳");
+    }
+  });
+
+  it("says the lanes, sectors, tasks and limit of advance the player chose, as the form named them", () => {
+    const c = {
+      ...defaultChoices(REFERENCE_ORDERS),
+      lanes: { "BLUE-1": "west" as const, "BLUE-2": "east" as const },
+      sectors: { "BLUE-3": "east" as const },
+      tasks: { "BLUE-3": "support" as const },
+      loa: 200,
+    };
+    const t = text(orderOf(c, "telAzekaAssault", "BLUE", 60));
+    expect(t).toContain(`מחלקה BLUE-1: ${LANE_HE.west}`);
+    expect(t).toContain(`מחלקה BLUE-2: ${LANE_HE.east}`);
+    expect(t).toContain(`מחלקה BLUE-3: ${SECTOR_HE.east}`);
+    expect(t).toContain(`מחלקה BLUE-3: ${TASK_HE.support}`);
+    expect(t).toContain("200 מ' מעבר ליעד");
+    expect(t).toContain("עד סוף תור 60");
+    expect(t).toContain(c.intent.purpose);
+  });
+
+  it("words every H-hour the form offers, the scouts' loss included where it sends the company", () => {
+    expect(hHourHe({ kind: "fixed", turns: 4 })).toContain("4 תורות");
+    expect(hHourHe({ kind: "prep", turns: 3, missions: 2, byTurn: 30 })).toContain("תור 30");
+    expect(hHourHe({ kind: "turn", turn: 15 })).toContain("תור 15");
+    for (const kind of ["fixed", "found", "turn"] as const) {
+      const h = kind === "fixed" ? { kind, turns: 2 } : kind === "turn" ? { kind, turn: 5 } : { kind };
+      expect(hHourHe(h)).toContain("הסיירים נפגעו");
+    }
+    expect(hHourHe({ kind: "atOnce" })).toBe("מיד");
+  });
+
+  it("shows an order written outside the form as far as its words go, and says so", () => {
+    const base = REFERENCE_ORDERS[0]!.order;
+    const handWritten: CompanyOrder = { ...base, execution: { ...base.execution, timeOfAttack: { when: "turn", turn: 7 } } };
+    const t = text(handWritten);
+    expect(t).toContain(base.execution.intent.purpose);
+    expect(t).toContain("מחוץ לטופס");
+  });
+
+  it("reads the file's order part as untrusted: none, the order with what was done against it, or unreadable", () => {
+    const order = REFERENCE_ORDERS[0]!.order;
+    const note = { turn: 3, question: "scout.BLUE-1-1.3", answer: "here", why: "not covered" as const };
+    const answer = { platoon: "BLUE-1", turn: 15, granted: true, partly: true, from: 0, to: 20 };
+    expect(recordedOrder({ actions: [] })).toBeUndefined();
+    expect(recordedOrder({ opord: { order, byIntent: [note], boundaryRequests: [answer] } })).toEqual({ order, byIntent: [note], boundaryRequests: [answer] });
+    // A file written before decision 132 carries no requests.
+    expect(recordedOrder({ opord: { order, byIntent: [] } })).toEqual({ order, byIntent: [], boundaryRequests: [] });
+    expect(recordedOrder({ opord: "yes" })).toBe("unreadable");
+    expect(recordedOrder({ opord: { order: { ...order, version: "0" }, byIntent: [] } })).toBe("unreadable");
+    expect(recordedOrder({ opord: { order: { ...order, execution: undefined }, byIntent: [] } })).toBe("unreadable");
+    expect(recordedOrder({ opord: { order, byIntent: [{ ...note, turn: "3" }] } })).toBe("unreadable");
+    expect(recordedOrder({ opord: { order, byIntent: [], boundaryRequests: [{ ...answer, granted: "yes" }] } })).toBe("unreadable");
+  });
+
+  it("refuses as unreadable every hand edit that would otherwise break the debrief's page", () => {
+    const order = REFERENCE_ORDERS[0]!.order;
+    const edited = (f: (o: Record<string, any>) => void) => {
+      const o = structuredClone(order) as unknown as Record<string, any>;
+      f(o);
+      return recordedOrder({ opord: { order: o, byIntent: [] } });
+    };
+    expect(edited(() => {})).not.toBe("unreadable");
+    expect(edited((o) => delete o.execution.intent)).toBe("unreadable");
+    expect(edited((o) => (o.execution.intent.purpose = 3))).toBe("unreadable");
+    expect(edited((o) => delete o.execution.timeOfAttack)).toBe("unreadable");
+    expect(edited((o) => (o.execution.timeOfAttack = { any: [5] }))).toBe("unreadable");
+    expect(edited((o) => (o.situation = { enemy: { toString: 1 } }))).toBe("unreadable");
+    expect(edited((o) => delete o.side)).toBe("unreadable");
+    expect(edited((o) => (o.side = "GREEN"))).toBe("unreadable");
+    expect(edited((o) => delete o.mission)).toBe("unreadable");
+    // An assault position with no trigger to occupy it (the form's reader would throw on it).
+    expect(edited((o) => o.execution.measures.push({ kind: "assaultPosition", at: { suggested: "lastCover" } }))).toBe("unreadable");
+    // A trigger nested past the stack's depth: the order's own check overflows, and the file is still only unreadable.
+    let deep: unknown = { when: "atOnce" };
+    for (let i = 0; i < 20_000; i++) deep = { all: [deep] };
+    expect(edited((o) => (o.execution.timeOfAttack = deep))).toBe("unreadable");
+  });
+
+  it("words the form's choices only when they make the order again: a hand-edited order is shown as far as its own words", () => {
+    const base = REFERENCE_ORDERS[0]!.order;
+    const withMeasure = (m: unknown): CompanyOrder => ({ ...base, execution: { ...base.execution, measures: [...base.execution.measures, m as never] } });
+    // A flank the form does not name: never "ציר: undefined".
+    const north = text(withMeasure({ kind: "checkpoint", name: "CP 1", at: { suggested: "flank", side: "north" } }));
+    expect(north).not.toContain("undefined");
+    expect(north).toContain("מחוץ לטופס");
+    // An assault position occupied on a trigger the form does not offer: not shown as one it does.
+    const fixedAp = text(withMeasure({ kind: "assaultPosition", at: { suggested: "lastCover" }, occupy: { when: "enemyFixed", turns: 2 } }));
+    expect(fixedAp).toContain("מחוץ לטופס");
+    // Key tasks and the mission's purpose are the order's own words: shown, though the form has no place for them.
+    const keyed = text({ ...base, mission: { ...base.mission, purpose: "לפתוח את הציר" }, execution: { ...base.execution, intent: { ...base.execution.intent, keyTasks: ["לקבע", "לכבוש"] } } });
+    expect(keyed).toContain("לפתוח את הציר");
+    expect(keyed).toContain("לקבע; לכבוש");
+    // …and they take nothing from the form's words for the rest, which the form did make.
+    expect(keyed).not.toContain("מחוץ לטופס");
+    expect(keyed).toContain("שעת ש׳");
+  });
+
+  it("tells what was done against the order no earlier than the step that brought it about", () => {
+    const recorded = {
+      order: REFERENCE_ORDERS[0]!.order,
+      byIntent: [
+        { turn: 0, question: "plan.post.2", answer: "p1", why: "not on offer" as const },
+        { turn: 7, question: "platoon.BLUE-1.7", answer: "on", why: "not covered" as const },
+      ],
+      boundaryRequests: [{ platoon: "BLUE-2", turn: 7, granted: false, from: 0, to: 0 }],
+    };
+    const at = (turn: number, phase: Parameters<typeof eventsAgainstOrder>[2]) => eventsAgainstOrder(recorded, turn, phase, (id) => id).map((e) => e.turn);
+    // Planning's note from the start.
+    expect(at(0, "summary")).toEqual([0]);
+    // Turn 7 opens with the boundary answered; its movement questions are not asked yet.
+    expect(at(7, "initiative")).toEqual([0, 7]);
+    expect(at(7, "movement")).toEqual([0, 7]);
+    // Once its movement is over, the note is told.
+    expect(at(7, "combat")).toEqual([0, 7, 7]);
+    expect(at(8, "initiative")).toEqual([0, 7, 7]);
+    // Earliest first, planning's first.
+    expect(at(9, "summary")[0]).toBe(0);
+  });
+
+  it("keeps the order from the enemy's blind read, and shows it to the umpire, its own side, and the enemy once the truth is up", () => {
+    expect(orderShownTo("BLUE", null, false)).toBe(true);
+    expect(orderShownTo("BLUE", "BLUE", false)).toBe(true);
+    expect(orderShownTo("BLUE", "RED", false)).toBe(false);
+    expect(orderShownTo("BLUE", "RED", true)).toBe(true);
+  });
+});

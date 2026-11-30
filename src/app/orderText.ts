@@ -1,0 +1,396 @@
+import {
+  PHASES,
+  canonicalJson,
+  type Phase,
+  type Side,
+} from "../engine/index.js";
+import type { BoundaryAnswer, SectorHalf } from "./drill.js";
+import { boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
+import {
+  validateOrder,
+  type CompanyOrder,
+  type FirePolicy,
+  type OrderTask,
+} from "./order.js";
+import type { IntentNote } from "./orderCommander.js";
+import {
+  choicesOf,
+  orderOf,
+  type Axis,
+  type HHour,
+  type OrderChoices,
+} from "./orderForm.js";
+
+/**
+ * The company order's words (decision 128): one set for the form's choices,
+ * read by the order form and by the order shown in the debrief, so the two
+ * cannot come to say different things about the same order. (The map's marks
+ * keep their own shorter labels, `orderForm.ts`.) Hebrew only for now.
+ */
+
+export const TASK_HE: Readonly<Record<OrderTask, string>> = {
+  assault: "הסתערות",
+  support: "חיפוי באש",
+  reserve: "עתודה",
+  security: "אבטחת אגפים ועורף",
+};
+
+export const WAIT_HE: Readonly<Record<OrderChoices["waitIn"], string>> = {
+  deadGround: "בשטח מת הקרוב",
+  place: "במקומה, בקו היציאה",
+};
+
+export const HHOUR_KIND_HE: Readonly<Record<HHour["kind"], string>> = {
+  fixed: "כשהאויב מקובע (בקשר עין ברצף)",
+  found: "מיד כשהאויב נמצא",
+  prep: "אחרי הכנה ארטילרית",
+  turn: "בתור קבוע",
+  atOnce: "מיד",
+};
+
+export const MOVE_UP_HE: Readonly<Record<OrderChoices["moveUp"], string>> = {
+  no: "ללא",
+  found: "מתקדמים אליה כשהאויב נמצא",
+  atOnce: "מתקדמים אליה מיד",
+};
+
+export const AXIS_HE: Readonly<Record<Axis, string>> = {
+  straight: "ישר ליעד",
+  west: "דרך האגף המערבי",
+  east: "דרך האגף המזרחי",
+  flank: "דרך אגף שהשטח מציע",
+  scoutPost: "דרך נקודת התצפית של סייר",
+};
+
+export const PRIORITY_HE: Readonly<Record<OrderChoices["priority"], string>> = {
+  centre: "מטרה 1 — מרכז",
+  west: "מטרה 2 — מערב",
+  east: "מטרה 3 — מזרח",
+  none: "ללא",
+};
+
+export const POLICY_HE: Readonly<Record<FirePolicy, string>> = {
+  doctrine: "לפי תורה: מטרת העדיפות בהסתערות, סימון ודאי על מטרה מתוכננת",
+  opportunity: "לפי הזדמנות: מטרת העדיפות, וכל סימון ודאי",
+  sureMarks: "כל סימון ודאי, כיתות תחילה",
+  anyMark: "כל סימון",
+};
+
+export const LANE_HE: Readonly<Record<SectorHalf, string>> = {
+  west: "נתיב מערבי",
+  east: "נתיב מזרחי",
+};
+
+export const SECTOR_HE: Readonly<Record<SectorHalf, string>> = {
+  west: "חצי מערבי (משנית: המזרחי)",
+  east: "חצי מזרחי (משנית: המערבי)",
+};
+
+/** H-hour in full: the form's choice and its numbers, and the scouts' loss that always sends the company. */
+export function hHourHe(h: HHour): string {
+  const lost = "או כשכל הסיירים נפגעו";
+  switch (h.kind) {
+    case "fixed":
+      return `כשהאויב מקובע: ${h.turns} תורות בקשר עין ברצף, ${lost}`;
+    case "found":
+      return `מיד כשהאויב נמצא, ${lost}`;
+    case "prep":
+      return `אחרי הכנה ארטילרית: מקובע ${h.turns} תורות ונותרו לכל היותר ${h.missions} משימות, ולא אחרי תור ${h.byTurn}, ${lost}`;
+    case "turn":
+      return `בתור ${h.turn}, ${lost}`;
+    case "atOnce":
+      return "מיד";
+  }
+}
+
+/** A paragraph of the order as the debrief shows it. */
+export interface OrderParagraph {
+  title: string;
+  lines: string[];
+}
+
+/**
+ * The form's choices for an order, only where they say exactly what the order
+ * does: every value is one the form names, and the choices make the order
+ * again (`orderOf`). Otherwise undefined — an order written by hand, or edited
+ * in the file — so the debrief never words a choice the order did not make.
+ */
+function formChoicesOf(order: CompanyOrder): OrderChoices | undefined {
+  try {
+    const c = choicesOf(order);
+    if (!c) return undefined;
+    const named = (rec: object, k: unknown) =>
+      typeof k === "string" && Object.prototype.hasOwnProperty.call(rec, k);
+    const ok =
+      named(WAIT_HE, c.waitIn) &&
+      named(HHOUR_KIND_HE, c.hHour.kind) &&
+      named(MOVE_UP_HE, c.moveUp) &&
+      named(AXIS_HE, c.axis) &&
+      named(PRIORITY_HE, c.priority) &&
+      named(POLICY_HE, c.policy) &&
+      Object.values(c.tasks).every((t) => named(TASK_HE, t)) &&
+      Object.values(c.lanes).every((h) => named(LANE_HE, h)) &&
+      Object.values(c.sectors).every((h) => named(SECTOR_HE, h));
+    if (!ok) return undefined;
+    const again = orderOf(c, order.scenario, order.side, order.mission.byTurn);
+    return planOf(again) === planOf(order) ? c : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * An order's execution as a plan, for comparing two: its measures in any
+ * order and without their names (the objective's "SHOULDER" or "OBJ", "SBF 1"
+ * or "SBF BLUE-1" — what the debrief never shows and the battle does not read).
+ */
+function planOf(order: CompanyOrder): string {
+  const measures = order.execution.measures
+    .map((m) => {
+      const { name: _name, ...rest } = m as { name?: string };
+      return canonicalJson(rest);
+    })
+    .sort();
+  // The intent is shown in its own words on either path; the form never writes key tasks, so they are not compared.
+  const { intent: _intent, ...rest } = order.execution;
+  return canonicalJson({ ...rest, measures });
+}
+
+/**
+ * The order as written, in its paragraphs and the form's words (the debrief's
+ * read of decision 126's "the recording holds the order"). An order the form
+ * cannot show exactly — written by hand, a trigger or a measure the form does
+ * not offer — is shown as far as its own words go, and says the rest is
+ * outside the form. Reads an order `recordedOrder` has let through.
+ */
+export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
+  const ex = order.execution;
+  const out: OrderParagraph[] = [];
+  const situation = [
+    ...(order.situation?.enemy ? [`אויב: ${order.situation.enemy}`] : []),
+    ...(order.situation?.friendly
+      ? [`כוחותינו: ${order.situation.friendly}`]
+      : []),
+    ...(order.situation?.ground ? [`שטח: ${order.situation.ground}`] : []),
+  ];
+  if (situation.length) out.push({ title: "1. מצב", lines: situation });
+  out.push({
+    title: "2. משימה",
+    lines: [
+      `הפלוגה תוקפת וכובשת את היעד${order.mission.byTurn ? ` עד סוף תור ${order.mission.byTurn}` : ""}.`,
+      ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : []),
+    ],
+  });
+  const intent = [
+    `כוונת המפקד — מטרה: ${ex.intent.purpose}`,
+    `מצב סיום: ${ex.intent.endState}`,
+    ...(ex.intent.keyTasks?.length
+      ? [`משימות מפתח: ${ex.intent.keyTasks.join("; ")}`]
+      : []),
+  ];
+  const c = formChoicesOf(order);
+  if (!c) {
+    out.push({
+      title: "3. ביצוע",
+      lines: [...intent, "שאר הפקודה נכתב מחוץ לטופס, ואינו מוצג כאן."],
+    });
+    return out;
+  }
+  const scouts =
+    c.scouts === "onePerPlatoon"
+      ? "אחד לכל מחלקה"
+      : c.scouts === 0
+        ? "ללא — כל הפלוגה יוצאת"
+        : String(c.scouts);
+  const posts = c.posts.length
+    ? ` · ${c.posts.map((r, i) => `סייר ${i + 1}: ${r === 0 ? "ישר לעבר היעד" : `נקודת תצפית ${r}`}`).join(", ")}`
+    : "";
+  const tasks = Object.entries(c.tasks).map(
+    ([p, t]) => `מחלקה ${p}: ${TASK_HE[t]}`,
+  );
+  const lanes = Object.entries(c.lanes).map(
+    ([p, l]) => `מחלקה ${p}: ${LANE_HE[l]}`,
+  );
+  const sectors = Object.entries(c.sectors).map(
+    ([p, s]) => `מחלקה ${p}: ${SECTOR_HE[s]}`,
+  );
+  out.push({
+    title: "3. ביצוע",
+    lines: [
+      ...intent,
+      `סיירים: ${scouts}${posts}`,
+      `שאר הפלוגה ממתינה ${WAIT_HE[c.waitIn]}${c.scoutsFireOnGo ? "; ביציאה הסיירים פותחים באש כבסיס אש" : ""}`,
+      `שעת ש׳: ${hHourHe(c.hHour)}`,
+      `עמדת הסתערות: ${MOVE_UP_HE[c.moveUp]} · ציר: ${AXIS_HE[c.axis]}`,
+      `משימות: ${tasks.length ? tasks.join(", ") : "כל המחלקות מסתערות"}${c.bound ? " · המחלקות המסתערות מדלגות בתורן" : ""}`,
+      ...(lanes.length ? [`גבול גזרה: ${lanes.join(", ")}`] : []),
+      ...(c.loa > 0 ? [`קו גבול התקדמות: ${c.loa} מ' מעבר ליעד`] : []),
+      ...(c.holdShort ? ["קו תיאום אחרון: ההסתערות ממתינה עד הרמת האש"] : []),
+      `אש: מטרת עדיפות ${PRIORITY_HE[c.priority]} · ${POLICY_HE[c.policy]}${c.holdFireUntilHHour ? " · לא יורים עד שעת ש׳" : ""}`,
+      ...(sectors.length ? [`גזרות אש: ${sectors.join(", ")}`] : []),
+    ],
+  });
+  return out;
+}
+
+/**
+ * Whether a debrief read from `viewer` (null: the umpire) shows the order
+ * `orderSide` gave. The order is its side's own plan: the enemy reads it
+ * only once the umpire's picture is up, like everything else it never saw
+ * (rules decision 13).
+ */
+export function orderShownTo(
+  orderSide: Side,
+  viewer: Side | null,
+  truthShown: boolean,
+): boolean {
+  return viewer === null || viewer === orderSide || truthShown;
+}
+
+/** What a saved battle holds of its order (OPORD mode), as `App.tsx` writes it beside the actions. */
+export interface RecordedOrder {
+  order: CompanyOrder;
+  /** What was done by the intent where the order said nothing (decision 128). */
+  byIntent: IntentNote[];
+  /** Every boundary request answered (decision 132). */
+  boundaryRequests: BoundaryAnswer[];
+}
+
+const isObject = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+const isCount = (v: unknown) => Number.isFinite(v);
+const isNote = (n: unknown) =>
+  isObject(n) &&
+  isCount(n.turn) &&
+  typeof n.question === "string" &&
+  typeof n.answer === "string" &&
+  (n.why === "not covered" || n.why === "not on offer");
+const isAnswer = (a: unknown) =>
+  isObject(a) &&
+  typeof a.platoon === "string" &&
+  isCount(a.turn) &&
+  typeof a.granted === "boolean" &&
+  isCount(a.from) &&
+  isCount(a.to);
+
+const isText = (v: unknown) => typeof v === "string";
+const optionalText = (v: unknown) => v === undefined || isText(v);
+
+/**
+ * The order a recording carries, read as untrusted input like the rest of the
+ * file: none when it has none, `"unreadable"` when the part is there and is
+ * not an order this game can read (a hand-edited file, another version), so
+ * the debrief says so rather than showing half of it, and never fails to open
+ * the battle because of it (REVIEW.md, *Recordings and saves that no longer
+ * replay*). Whether the order would still play is not the debrief's question;
+ * whether the debrief can word it is.
+ */
+export function recordedOrder(
+  recording: unknown,
+): RecordedOrder | "unreadable" | undefined {
+  // The last guard: whatever this game cannot read or word — a file crafted to
+  // exhaust a check's recursion included — is unreadable, never a page that fails to open.
+  try {
+    return readRecordedOrder(recording);
+  } catch {
+    return "unreadable";
+  }
+}
+
+function readRecordedOrder(
+  recording: unknown,
+): RecordedOrder | "unreadable" | undefined {
+  if (!isObject(recording) || recording.opord === undefined) return undefined;
+  const o = recording.opord;
+  if (!isObject(o) || !isObject(o.order)) return "unreadable";
+  const raw = o.order;
+  // What the panel reads that the order's own check does not: the side, the words of the intent and the situation.
+  if (raw.side !== "BLUE" && raw.side !== "RED") return "unreadable";
+  const ex = raw.execution;
+  const intent = isObject(ex) ? ex.intent : undefined;
+  if (!isObject(intent) || !isText(intent.purpose) || !isText(intent.endState))
+    return "unreadable";
+  if (
+    intent.keyTasks !== undefined &&
+    !(Array.isArray(intent.keyTasks) && intent.keyTasks.every(isText))
+  )
+    return "unreadable";
+  const sit = raw.situation;
+  if (
+    sit !== undefined &&
+    !(
+      isObject(sit) &&
+      optionalText(sit.enemy) &&
+      optionalText(sit.friendly) &&
+      optionalText(sit.ground)
+    )
+  )
+    return "unreadable";
+  const mission = raw.mission;
+  if (
+    !isObject(mission) ||
+    !optionalText(mission.purpose) ||
+    !(mission.byTurn === undefined || isCount(mission.byTurn))
+  )
+    return "unreadable";
+  const order = raw as unknown as CompanyOrder;
+  // Its shape, its version and its triggers: what wording it reads, and must hold.
+  if (
+    validateOrder(order).some(
+      (p) =>
+        p.code === "shape" ||
+        p.code === "version" ||
+        p.code.startsWith("trigger"),
+    )
+  )
+    return "unreadable";
+  const byIntent = o.byIntent ?? [];
+  const boundaryRequests = o.boundaryRequests ?? [];
+  if (!Array.isArray(byIntent) || !byIntent.every(isNote)) return "unreadable";
+  if (!Array.isArray(boundaryRequests) || !boundaryRequests.every(isAnswer))
+    return "unreadable";
+  // Worded once here, inside `recordedOrder`'s guard, so the panel's own wording cannot throw.
+  orderParagraphsHe(order);
+  return {
+    order,
+    byIntent: byIntent as IntentNote[],
+    boundaryRequests: boundaryRequests as BoundaryAnswer[],
+  };
+}
+
+/** One thing done against the order, for the debrief. */
+export interface OrderEvent {
+  turn: number;
+  text: string;
+}
+
+const COMBAT = PHASES.indexOf("combat");
+
+/**
+ * What was done against the order up to a step of the debrief, earliest first:
+ * each answer by the intent where the order said nothing, and each boundary
+ * request answered. A note is made as the company's movement questions are
+ * asked, inside its turn, and the recording keeps only the turn — so a note of
+ * the turn on screen waits for that turn's combat phase, never told before the
+ * step that brought it about (a step late at most, never early). A boundary
+ * answer is given as the turn opens, before any step of it. Planning's notes
+ * (turn 0) come first.
+ */
+export function eventsAgainstOrder(
+  recorded: RecordedOrder,
+  turn: number,
+  phase: Phase,
+  names: (id: string) => string,
+): OrderEvent[] {
+  const pastMovement = PHASES.indexOf(phase) >= COMBAT;
+  const noteDue = (t: number) =>
+    t < turn || (t === turn && (t === 0 || pastMovement));
+  return [
+    ...recorded.byIntent
+      .filter((n) => noteDue(n.turn))
+      .map((n) => ({ turn: n.turn, text: intentNoteHe(n, names) })),
+    ...recorded.boundaryRequests
+      .filter((a) => a.turn <= turn)
+      .map((a) => ({ turn: a.turn, text: boundaryAnswerHe(a) })),
+  ].sort((a, b) => a.turn - b.turn);
+}

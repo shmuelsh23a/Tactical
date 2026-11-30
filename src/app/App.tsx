@@ -1610,7 +1610,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // the rules have moved under the recording since.
     const recording = sealRecording(game.toRecording());
     // OPORD mode: the order as written, and what was done by the intent where it said nothing (decision 126),
-    // beside the actions that replay the battle; the debrief does not show it yet.
+    // beside the actions that replay the battle; the debrief shows it (`orderText.ts`, `recordedOrder`).
     const file = ordered.current
       ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers } }
       : recording;

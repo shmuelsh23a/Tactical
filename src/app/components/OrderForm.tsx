@@ -3,6 +3,7 @@ import type { ReferenceOrder } from "../referenceOrders.js";
 import { GO_ASKED_EVERY } from "../order.js";
 import { choicesOf, scoutCount, effectivePosts, postAsTaken, type HHour, type OrderChoices } from "../orderForm.js";
 import type { OrderGround } from "../orderedAttacker.js";
+import { AXIS_HE, HHOUR_KIND_HE, LANE_HE, MOVE_UP_HE, POLICY_HE, PRIORITY_HE, SECTOR_HE, TASK_HE, WAIT_HE } from "../orderText.js";
 
 /**
  * OPORD mode's order form (decision 128): the company order in its five
@@ -24,7 +25,8 @@ interface OrderFormProps {
   onSubmit: () => void;
 }
 
-const TASK_HE: Record<Exclude<OrderTask, "security">, string> = { assault: "הסתערות", support: "חיפוי באש", reserve: "עתודה" };
+/** The tasks the form offers: flank and rear security is not offered on the go yet (`securityNotOffered`). */
+const FORM_TASKS: readonly Exclude<OrderTask, "security">[] = ["assault", "support", "reserve"];
 const TEMPLATE_HE: Record<string, string> = {
   A: "א — מכויל: סיור, קיבוע, הסתערות",
   "A+flank": "א + אגף",
@@ -133,8 +135,11 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <label>
           שאר הפלוגה ממתינה:{" "}
           <select value={c.waitIn} onChange={(e) => set({ waitIn: e.target.value as OrderChoices["waitIn"] })}>
-            <option value="deadGround">בשטח מת הקרוב</option>
-            <option value="place">במקומה, בקו היציאה</option>
+            {Object.entries(WAIT_HE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -158,11 +163,11 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
             );
           }}
         >
-          <option value="fixed">כשהאויב מקובע (בקשר עין ברצף)</option>
-          <option value="found">מיד כשהאויב נמצא</option>
-          <option value="prep">אחרי הכנה ארטילרית</option>
-          <option value="turn">בתור קבוע</option>
-          <option value="atOnce">מיד</option>
+          {Object.entries(HHOUR_KIND_HE).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
         </select>
         {c.hHour.kind === "fixed" && (
           <label>
@@ -210,19 +215,21 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <label>
           עמדת הסתערות:{" "}
           <select value={c.moveUp} onChange={(e) => set({ moveUp: e.target.value as OrderChoices["moveUp"] })}>
-            <option value="no">ללא</option>
-            <option value="found">מתקדמים אליה כשהאויב נמצא</option>
-            <option value="atOnce">מתקדמים אליה מיד</option>
+            {Object.entries(MOVE_UP_HE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           ציר:{" "}
           <select value={c.axis} onChange={(e) => set({ axis: e.target.value as OrderChoices["axis"] })}>
-            <option value="straight">ישר ליעד</option>
-            <option value="west">דרך האגף המערבי</option>
-            <option value="east">דרך האגף המזרחי</option>
-            <option value="flank">דרך אגף שהשטח מציע</option>
-            <option value="scoutPost">דרך נקודת התצפית של סייר</option>
+            {Object.entries(AXIS_HE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         {ground.platoons.map((p) => (
@@ -237,9 +244,9 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
                 set({ tasks });
               }}
             >
-              {Object.entries(TASK_HE).map(([k, v]) => (
+              {FORM_TASKS.map((k) => (
                 <option key={k} value={k}>
-                  {v}
+                  {TASK_HE[k]}
                 </option>
               ))}
             </select>
@@ -262,8 +269,8 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
               }}
             >
               <option value="none">ללא — תנועה חופשית</option>
-              <option value="west">נתיב מערבי</option>
-              <option value="east">נתיב מזרחי</option>
+              <option value="west">{LANE_HE.west}</option>
+              <option value="east">{LANE_HE.east}</option>
             </select>
           </label>
         ))}
@@ -292,19 +299,21 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <label>
           מטרת עדיפות:{" "}
           <select value={c.priority} onChange={(e) => set({ priority: e.target.value as OrderChoices["priority"] })}>
-            <option value="centre">מטרה 1 — מרכז</option>
-            <option value="west">מטרה 2 — מערב</option>
-            <option value="east">מטרה 3 — מזרח</option>
-            <option value="none">ללא</option>
+            {Object.entries(PRIORITY_HE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           מדיניות אש:{" "}
           <select value={c.policy} onChange={(e) => set({ policy: e.target.value as OrderChoices["policy"] })}>
-            <option value="doctrine">לפי תורה: מטרת העדיפות בהסתערות, סימון ודאי על מטרה מתוכננת</option>
-            <option value="opportunity">לפי הזדמנות: מטרת העדיפות, וכל סימון ודאי</option>
-            <option value="sureMarks">כל סימון ודאי, כיתות תחילה</option>
-            <option value="anyMark">כל סימון</option>
+            {Object.entries(POLICY_HE).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -324,8 +333,8 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
               }}
             >
               <option value="whole">כל היעד</option>
-              <option value="west">חצי מערבי (משנית: המזרחי)</option>
-              <option value="east">חצי מזרחי (משנית: המערבי)</option>
+              <option value="west">{SECTOR_HE.west}</option>
+              <option value="east">{SECTOR_HE.east}</option>
             </select>
           </label>
         ))}

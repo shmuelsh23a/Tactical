@@ -28,6 +28,7 @@ import {
 } from "./debriefView.js";
 import { isGone, sideView } from "./hotseat.js";
 import { spread, whatIf, type WhatIf } from "./whatIf.js";
+import { eventsAgainstOrder, orderParagraphsHe, orderShownTo, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
 import { battleScore } from "./score.js";
 
 /** How many alternate battles a re-roll fights. Cheap: a battle replays in ms. */
@@ -93,6 +94,8 @@ export function Debrief({
   // If replay no longer matches them, the rules have moved under it — the
   // decisions still replay, but this is no longer the battle that was fought.
   const drift = useMemo(() => verifyRecording(recording), [recording]);
+  /** OPORD mode: the order the battle was fought by, and what was done against it (decisions 126–132). */
+  const opord = useMemo(() => recordedOrder(recording), [recording]);
   /** The battle's score at its end (decision 108), from the game as the recording left it. */
   const score = useMemo(() => (index === total ? battleScore(game) : undefined), [game, index, total]);
 
@@ -300,6 +303,20 @@ export function Debrief({
             )}
           </div>
 
+          {/* The order is its side's own: the umpire reads it, and the enemy only once the truth is up (decision 13). */}
+          {opord === "unreadable"
+            ? // Whose order it was cannot be read, so a side's blind read is not told there was one.
+              (!side || showTruth) && (
+                <div className="panel">
+                  <h3>הפקודה</h3>
+                  <p className="hint">ההקלטה נושאת פקודה שהמשחק אינו יכול לקרוא, ולכן היא אינה מוצגת.</p>
+                </div>
+              )
+            : opord &&
+              orderShownTo(opord.order.side, side, showTruth) && (
+                <OrderPanel recorded={opord} turn={game.turn} events={eventsAgainstOrder(opord, game.turn, game.phase, nameOf)} />
+              )}
+
           <div className="panel">
             <h3>ניווט</h3>
             <div className="seg">
@@ -402,6 +419,46 @@ export function Debrief({
             </ul>
           </div>
         </aside>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The order a battle was fought by (OPORD mode), in its paragraphs, and what
+ * was done against it up to the step on screen (`eventsAgainstOrder`): each
+ * time a subordinate acted on the intent where the order said nothing, and
+ * each boundary request and its answer. Revealed with the steps, so stepping
+ * through the battle reads the order meeting it.
+ */
+function OrderPanel({ recorded, turn, events }: { recorded: RecordedOrder; turn: number; events: readonly OrderEvent[] }) {
+  return (
+    <div className="panel order-review">
+      <h3>
+        <span className={`chip chip-${recorded.order.side.toLowerCase()}`}>{recorded.order.side}</span> הפקודה
+      </h3>
+      {orderParagraphsHe(recorded.order).map((p) => (
+        <div key={p.title} className="unit-card">
+          <div className="unit-name">{p.title}</div>
+          {p.lines.map((l, i) => (
+            <div key={i} className="c2-line">
+              {l}
+            </div>
+          ))}
+        </div>
+      ))}
+      <div className="unit-card">
+        <div className="unit-name">מול הפקודה — {turn > 0 ? `עד תור ${turn}` : "בתכנון"}</div>
+        {events.length ? (
+          events.map((e, i) => (
+            <div key={i} className="c2-line">
+              {/* Turn 0 is mission planning: the order's places taken before the first turn. */}
+              <span className="log-turn">{e.turn > 0 ? `T${e.turn}` : "תכנון"}</span> {e.text}
+            </div>
+          ))
+        ) : (
+          <div className="muted">עד כאן הקרב התנהל לפי הפקודה.</div>
+        )}
       </div>
     </div>
   );
