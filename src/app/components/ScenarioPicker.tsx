@@ -47,7 +47,13 @@ export function ScenarioPicker({ scenarios, onPick, saved, onResume, savedProble
           <h2>המשך קרב שמור</h2>
           <p>
             {saved.title} — {saved.turn > 0 ? `תור ${saved.turn}` : "תכנון משימה"}
-            {saved.vsComputer === "defend" ? " · מול המחשב, אתה התוקף" : saved.vsComputer === "attack" ? " · מול המחשב, אתה המגן" : " · שני שחקנים"}
+            {saved.vsComputer === "defend"
+              ? " · מול המחשב, אתה התוקף"
+              : saved.vsComputer === "attack"
+                ? " · מול המחשב, אתה המגן"
+                : saved.vsComputer === "opord"
+                  ? " · פקודת מבצע"
+                  : " · שני שחקנים"}
           </p>
         </button>
       )}

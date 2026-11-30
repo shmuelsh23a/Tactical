@@ -937,6 +937,9 @@ export class DrillState {
       ...(this.breachGaveUp.size ? { breachGaveUp: [...this.breachGaveUp] } : {}),
       ...(this.farSide.size ? { farSide: [...this.farSide].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
       ...(this.securityPush ? { securityPush: { id: this.securityPush.id, at: { ...this.securityPush.at } } } : {}),
+      ...(this.boundaryRequests.size ? { boundaryRequests: [...this.boundaryRequests].map(([k, r]) => [k, { ...r, wanted: { ...r.wanted } }] as [string, BoundaryRequest]) } : {}),
+      ...(this.boundaryRefused.size ? { boundaryRefused: [...this.boundaryRefused] } : {}),
+      ...(this.boundaryAnswers.length ? { boundaryAnswers: this.boundaryAnswers.map((a) => ({ ...a })) } : {}),
     };
   }
 
@@ -969,6 +972,9 @@ export class DrillState {
     (snap.breachGaveUp ?? []).forEach((b) => s.breachGaveUp.add(b));
     (snap.farSide ?? []).forEach(([k, p]) => s.farSide.set(k, { ...p }));
     if (snap.securityPush) s.securityPush = { id: snap.securityPush.id, at: { ...snap.securityPush.at } };
+    (snap.boundaryRequests ?? []).forEach(([k, r]) => s.boundaryRequests.set(k, { ...r, wanted: { ...r.wanted } }));
+    fill(s.boundaryRefused, snap.boundaryRefused ?? []);
+    (snap.boundaryAnswers ?? []).forEach((a) => s.boundaryAnswers.push({ ...a }));
     return s;
   }
 }
@@ -1003,6 +1009,10 @@ export interface DrillStateSnapshot {
   /** The far side each consolidating squad holds, and the squad pushed out to the limit of advance (decision 130). */
   farSide?: [string, Point][];
   securityPush?: { id: string; at: Point };
+  /** The boundary's requests waiting on the commander, the turn each refused one may ask again from, and every answer (decision 132). */
+  boundaryRequests?: [string, BoundaryRequest][];
+  boundaryRefused?: [string, number][];
+  boundaryAnswers?: BoundaryAnswer[];
   watched: [string, number][];
   arrivedOn: [string, number][];
   passedVia: string[];

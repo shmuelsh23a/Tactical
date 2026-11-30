@@ -1,7 +1,9 @@
-import { replayGame, stateDigest, type Game, type GameRecording, type Side } from "../engine/index.js";
+import { canonicalJson, replayGame, stateDigest, type Game, type GameRecording, type Side } from "../engine/index.js";
 import { ComputerAttacker, ComputerDefender, type AttackerSnapshot, type ComputerSnapshot } from "./computerSide.js";
 import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
+import { battleMarks, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
+import { OrderedAttacker, type OrderGround, type OrderedSnapshot } from "./orderedAttacker.js";
 
 /**
  * A battle in progress, saved so it can be picked up again (the business
@@ -34,6 +36,24 @@ export interface Session {
    * computer plays one side — and neither in hotseat.
    */
   computerAttacker?: AttackerSnapshot;
+  /**
+   * OPORD mode (decisions 128–129), once the order is given: the player's
+   * company carried out by it, the form as the player wrote it, and the
+   * places the battle offered before anything moved. With it, `computer`
+   * holds the defence.
+   */
+  opord?: OpordSession;
+}
+
+/** An OPORD battle's own part of a save. */
+export interface OpordSession {
+  /** The form as written: the map draws the order's lines from it. */
+  choices: OrderChoices;
+  /** Where the battle offered the order's places, read before anything moved (`orderGround`). */
+  places: OrderGround;
+  attacker: OrderedSnapshot;
+  /** How many of the order's intent notes the log has already told. */
+  notesTold: number;
 }
 
 export interface SessionUi {
@@ -100,6 +120,11 @@ function isDrillSnapshot(d: unknown): boolean {
     isPairs(d.posts, isPoint) &&
     isPairs(d.counterattacking, isPoint) &&
     isPairs(d.levelWaits, (v) => isObject(v) && isCount(v.turn) && isCount(v.count)) &&
+    (d.boundaryRequests === undefined || isPairs(d.boundaryRequests, (v) => isObject(v) && typeof v.platoon === "string" && isPoint(v.wanted) && isCount(v.turn))) &&
+    (d.boundaryRefused === undefined || isPairs(d.boundaryRefused, isCount)) &&
+    (d.boundaryAnswers === undefined ||
+      (Array.isArray(d.boundaryAnswers) &&
+        d.boundaryAnswers.every((a: unknown) => isObject(a) && typeof a.platoon === "string" && isCount(a.turn) && typeof a.granted === "boolean" && isCount(a.from) && isCount(a.to)))) &&
     (d.screens === undefined || isCount(d.screens)) &&
     (d.following === undefined || isPairs(d.following, (v) => typeof v === "string")) &&
     (d.breaking === undefined || isPairs(d.breaking, (v) => isObject(v) && isPoint(v.to) && typeof v.mover === "string")) &&
@@ -137,6 +162,92 @@ function isCompanySnapshot(c: unknown): boolean {
     (c.released === undefined || isCount(c.released))
   );
 }
+const isPoints = (x: unknown): boolean => Array.isArray(x) && x.every(isPoint);
+const isRecord = (x: unknown, value: (v: unknown) => boolean): boolean => isObject(x) && Object.values(x).every(value);
+const isHalf = (v: unknown): boolean => v === "west" || v === "east";
+
+/**
+ * An OPORD battle's part, every field the screen and the restore read before
+ * the order itself is checked (`orderDecider`, at the restore). The screen
+ * builds the order from the form's choices on every render and draws the map
+ * from them, so the choices are put through exactly that here: a form the
+ * screen cannot build from would blank the page on every reload. Whether it
+ * still makes the order being played is the restore's (`formMakesOrder`).
+ */
+function isOpordSession(o: unknown, scenarioId: string): boolean {
+  if (!isOpordShape(o)) return false;
+  const s = o as unknown as OpordSession;
+  try {
+    orderOf(s.choices, scenarioId, s.attacker.side);
+    battleMarks(formMarks(s.places, s.choices), undefined, s.choices.lanes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the saved form still makes the order being played. Checked at the
+ * restore, not the read: a form that read well and builds another order today
+ * is a save made under other rules (`doesNotReplay`), not a broken one.
+ */
+function formMakesOrder(s: OpordSession, scenarioId: string): boolean {
+  return canonicalJson(orderOf(s.choices, scenarioId, s.attacker.side).execution) === canonicalJson(s.attacker.order.execution);
+}
+
+function isOpordShape(o: unknown): boolean {
+  if (!isObject(o) || !isCount(o.notesTold)) return false;
+  const c = o.choices;
+  const p = o.places;
+  const a = o.attacker;
+  const choicesOk =
+    isObject(c) &&
+    Array.isArray(c.posts) &&
+    c.posts.every(isCount) &&
+    (c.scouts === "onePerPlatoon" || isCount(c.scouts)) &&
+    isRecord(c.tasks, (v) => typeof v === "string") &&
+    isRecord(c.sectors, isHalf) &&
+    isRecord(c.lanes, isHalf) &&
+    isCount(c.loa) &&
+    typeof c.axis === "string";
+  const placesOk =
+    isObject(p) &&
+    isPoint(p.objective) &&
+    isPoint(p.home) &&
+    isPoint(p.startLine) &&
+    isPoints(p.observationPoints) &&
+    Array.isArray(p.flanks) &&
+    p.flanks.every((f: unknown) => isObject(f) && (f.side === "west" || f.side === "east") && isPoint(f.at)) &&
+    (p.assaultPosition === undefined || isPoint(p.assaultPosition)) &&
+    isPoints(p.planned) &&
+    isStringArray(p.platoons);
+  const counts = (x: unknown) => isPairs(x, isCount);
+  const asked = isObject(a) ? a.asked : undefined;
+  const attackerOk =
+    isObject(a) &&
+    SIDE_SET.has(a.side as string) &&
+    isObject(a.order) &&
+    isPoint(a.objective) &&
+    isPoint(a.startLine) &&
+    Array.isArray(a.notes) &&
+    a.notes.every((n: unknown) => isObject(n) && isCount(n.turn) && typeof n.question === "string" && typeof n.answer === "string" && typeof n.why === "string") &&
+    isDrillSnapshot(a.drill) &&
+    (a.boundaryShiftWestM === undefined || isCount(a.boundaryShiftWestM)) &&
+    isObject(asked) &&
+    isObject(asked.plan) &&
+    (asked.priority === undefined || isPoint(asked.priority)) &&
+    isCompanySnapshot(asked.company) &&
+    isObject(asked.fire) &&
+    isCount(asked.fire.missions) &&
+    isCount(asked.fire.smoke) &&
+    counts(asked.seenHits) &&
+    counts(asked.scoutFit) &&
+    counts(asked.scoutAsked) &&
+    counts(asked.platoonFit) &&
+    counts(asked.platoonAsked);
+  return choicesOk && placesOk && attackerOk;
+}
+
 const PLATOON_TASKS: ReadonlySet<string> = new Set<PlatoonTask>(["assault", "support", "reserve", "halt", "withdraw", "security"]);
 const KINDS: ReadonlySet<string> = new Set(["info", "move", "fire", "casualty", "phase"]);
 
@@ -198,7 +309,9 @@ export function parseSession(text: string): Session {
     (raw.computer === undefined || isComputerSnapshot(raw.computer)) &&
     (raw.computerAttacker === undefined || isAttackerSnapshot(raw.computerAttacker)) &&
     // The computer plays one side: a save naming both is not one of ours.
-    !(raw.computer !== undefined && raw.computerAttacker !== undefined);
+    !(raw.computer !== undefined && raw.computerAttacker !== undefined) &&
+    // OPORD: the computer holds, and the player's company is the order's.
+    (raw.opord === undefined || (raw.computer !== undefined && isOpordSession(raw.opord, raw.scenarioId as string)));
   if (!ok) throw new SessionError("notASession");
   return raw as unknown as Session;
 }
@@ -209,6 +322,8 @@ export interface ResumedBattle {
   game: Game;
   /** The computer, whichever side it plays; null in hotseat. */
   ai: ComputerDefender | ComputerAttacker | null;
+  /** OPORD mode: the player's company, carried out by its order. */
+  ordered?: OrderedAttacker;
 }
 
 /**
@@ -218,9 +333,10 @@ export interface ResumedBattle {
  * exists. Done once, when the save is picked up — never in the render, where
  * a throw would blank the page on every reload.
  */
-export function resumeBattle(session: Session, ground: { mapWidth: number; mapHeight: number }): ResumedBattle {
+export function resumeBattle(session: Session, ground: { mapWidth: number; mapHeight: number; brief?: string }): ResumedBattle {
   let game: Game;
   let ai: ComputerDefender | ComputerAttacker | null;
+  let ordered: OrderedAttacker | undefined;
   try {
     game = replayGame(session.recording);
     ai = session.computer
@@ -228,11 +344,17 @@ export function resumeBattle(session: Session, ground: { mapWidth: number; mapHe
       : session.computerAttacker
         ? ComputerAttacker.restore(game, session.computerAttacker, ground)
         : null;
+    // An order that no longer plays under today's rules is a battle that no longer exists, like a recording that will not replay.
+    if (session.opord) {
+      // A form that would draw lines the company is not keeping.
+      if (!formMakesOrder(session.opord, session.scenarioId)) throw new SessionError("doesNotReplay");
+      ordered = OrderedAttacker.restore(game, session.opord.attacker, ground, ground.brief);
+    }
   } catch {
     throw new SessionError("doesNotReplay");
   }
   if (stateDigest(game) !== session.digest) throw new SessionError("doesNotReplay");
-  return { session, game, ai };
+  return { session, game, ai, ...(ordered ? { ordered } : {}) };
 }
 
 /** The browser's saved battle, if there is one it can read; a broken one is dropped. */

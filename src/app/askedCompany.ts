@@ -1,4 +1,4 @@
-import { ScriptedCompany, ASSAULT_POSITION_M, FIND_WITHIN_M, HOLD_SHORT_M, VANTAGE_RING_M, type CompanyGround, type CompanyOrders, type CompanyPlan, type PlatoonTask } from "./company.js";
+import { ScriptedCompany, ASSAULT_POSITION_M, FIND_WITHIN_M, HOLD_SHORT_M, VANTAGE_RING_M, type CompanyGround, type CompanyOrders, type CompanyPlan, type CompanySnapshot, type PlatoonTask } from "./company.js";
 import { casualtiesSeen, underFire, viewOf, type Decider, type Question } from "./companyQuestions.js";
 import {
   ADJUSTMENT_RADIUS_M,
@@ -68,11 +68,15 @@ export class AskedAttacker {
   private readonly platoonAsked = new Map<string, number>();
   private readonly ground: { width: number; height: number };
   private readonly question: (q: Omit<Question, "turn" | "view">) => string;
+  /** The plan the planning questions came to, the switches set outside them included. */
+  private readonly plan: CompanyPlan;
 
   /**
    * Asks the planning questions at once: scouts, their posts, where the rest
    * wait, the priority target. `drillChoices` are the plan's switches set
-   * outside the questions (covered routes, arriving together).
+   * outside the questions (covered routes, arriving together). With
+   * `restoreWith` (a saved battle) nothing is asked again: the plan, the
+   * priority and the company are put back as they were.
    */
   constructor(
     private readonly g: Game,
@@ -84,6 +88,7 @@ export class AskedAttacker {
     decide: Decider,
     brief?: string,
     drillChoices: Pick<CompanyPlan, "coveredRoutes" | "arriveTogether"> = {},
+    restoreWith?: AskedSnapshot,
   ) {
     this.planned = plan.planned;
     this.ground = { width: ground.width, height: ground.height };
@@ -109,10 +114,43 @@ export class AskedAttacker {
         view: viewOf(g, side, { objective, mortarLeft: mortarLeft(), gunsLeft: gunsLeft(), ...(brief !== undefined ? { brief } : {}), startLine, reports: this.reports(), stage: stage() }),
         facts: { mortarLeft: mortarLeft(), released: released(), ...q.facts },
       });
+    if (restoreWith) {
+      // Its plan was chosen from where the forces stood at the start; asking again here would quietly choose otherwise.
+      this.plan = restoreWith.plan;
+      // The plan's own point, as the planning question handed it over, where the save's matches one.
+      const p = restoreWith.priority;
+      this.priority = p ? (plan.planned.find((t) => t.x === p.x && t.y === p.y) ?? { ...p }) : undefined;
+      this.company = ScriptedCompany.restored(g, side, objective, plan.suspected, this.plan, ground, restoreWith.company);
+      this.fire.missions = restoreWith.fire.missions;
+      this.fire.smoke = restoreWith.fire.smoke;
+      const fill = (into: Map<string, number>, from: readonly [string, number][]) => from.forEach(([k, v]) => into.set(k, v));
+      fill(this.seenHits, restoreWith.seenHits);
+      fill(this.scoutFit, restoreWith.scoutFit);
+      fill(this.scoutAsked, restoreWith.scoutAsked);
+      fill(this.platoonFit, restoreWith.platoonFit);
+      fill(this.platoonAsked, restoreWith.platoonAsked);
+      return;
+    }
     const companyPlan = askPlan(g, side, objective, plan.suspected, ground.width, ground.height, this.question);
     // The asked commander names its priority target (decision 93's fire plan, in the questions).
     this.priority = tubesOf(g, side).length ? askPriority(plan.planned, this.question) : undefined;
-    this.company = new ScriptedCompany(g, side, objective, plan.suspected, { ...companyPlan, ...drillChoices }, ground);
+    this.plan = { ...companyPlan, ...drillChoices };
+    this.company = new ScriptedCompany(g, side, objective, plan.suspected, this.plan, ground);
+  }
+
+  /** What it carries from turn to turn, as plain data, for a saved battle. */
+  snapshot(): AskedSnapshot {
+    return {
+      plan: JSON.parse(JSON.stringify(this.plan)) as CompanyPlan,
+      ...(this.priority ? { priority: { ...this.priority } } : {}),
+      company: this.company.snapshot(),
+      fire: { ...this.fire },
+      seenHits: [...this.seenHits],
+      scoutFit: [...this.scoutFit],
+      scoutAsked: [...this.scoutAsked],
+      platoonFit: [...this.platoonFit],
+      platoonAsked: [...this.platoonAsked],
+    };
   }
 
   /** What the side's mortars did, as its forces saw it: hand it every phase's resolved fire. */
@@ -149,6 +187,21 @@ export class AskedAttacker {
     askPlatoons(g, this.company, this.platoonFit, this.platoonAsked, this.question);
     return this.company.orders(g, { go: askGo(g, this.company, turn, this.question) });
   }
+}
+
+/** {@link AskedAttacker} as plain data, for a saved battle. */
+export interface AskedSnapshot {
+  /** The plan its planning questions came to (`CompanyPlan`). */
+  plan: CompanyPlan;
+  /** The priority target, if it named one. */
+  priority?: Point;
+  company: CompanySnapshot;
+  fire: AttackerFireTally;
+  seenHits: [string, number][];
+  scoutFit: [string, number][];
+  scoutAsked: [string, number][];
+  platoonFit: [string, number][];
+  platoonAsked: [string, number][];
 }
 
 /**
@@ -249,6 +302,15 @@ export function observationPoints(
 
 /** The plan's registered points by name, in `attackerPlan`'s order. */
 const PLANNED_NAMES = ["the plan's centre", "its west", "its east"];
+
+/**
+ * A planned point's name in the questions, found by where it is: a saved
+ * battle's priority target is a copy of the plan's point, not the point itself.
+ */
+export function plannedName(planned: readonly Point[], p: Point): string {
+  const i = planned.findIndex((t) => t.x === p.x && t.y === p.y);
+  return PLANNED_NAMES[i] ?? `planned point ${i + 1}`;
+}
 
 /**
  * Which of the plan's points is the priority target (rules decision 93, in
@@ -712,7 +774,7 @@ export function askAttackerFire(
   const firing = firingOnUs(g, side);
   const onPlan = (p: Point) => planned.findIndex((t) => distance(t, p) <= ADJUSTMENT_RADIUS_M);
   const name = (i: number) => PLANNED_NAMES[i] ?? `planned point ${i + 1}`;
-  const priorityName = priority ? name(planned.indexOf(priority)) : "";
+  const priorityName = priority ? plannedName(planned, priority) : "";
   const lead = squads.length && aimed ? Math.round(nearestOwn(aimed)) : undefined;
   const left = (w: string) => g.fireMissionsLeft(side, w) ?? 0;
   const freeMissions = tubes.reduce((n, w) => n + Math.max(0, left(w) - (w === reserve.tube ? reserve.held : 0)), 0);

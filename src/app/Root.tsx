@@ -98,7 +98,12 @@ function resumeStored(): { resumed: ResumedBattle; listing: ScenarioListing } | 
 
 /** Which side the computer takes in a battle picked up from a save. */
 function roleOf(resumed: ResumedBattle): ComputerRole | undefined {
-  return resumed.session.computer ? "defend" : resumed.session.computerAttacker ? "attack" : undefined;
+  return roleOfSession(resumed.session);
+}
+
+/** Which side the computer takes in a saved battle: an OPORD battle's is the defence, under the player's order. */
+function roleOfSession(s: Session): ComputerRole | undefined {
+  return s.opord ? "opord" : s.computer ? "defend" : s.computerAttacker ? "attack" : undefined;
 }
 
 interface Picked {
@@ -169,7 +174,7 @@ export function Root() {
             ? {
                 title: saved.listing.title,
                 turn: Math.max(0, ...saved.session.ui.log.map((e) => e.turn)),
-                vsComputer: saved.session.computer ? "defend" : saved.session.computerAttacker ? "attack" : undefined,
+                vsComputer: roleOfSession(saved.session),
               }
             : null
         }

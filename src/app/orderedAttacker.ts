@@ -1,5 +1,5 @@
 import { type Game, type IndirectFireResult, type Point, type Side, type Unit } from "../engine/index.js";
-import { AskedAttacker, observationPoints } from "./askedCompany.js";
+import { AskedAttacker, observationPoints, type AskedSnapshot } from "./askedCompany.js";
 import { assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround } from "./company.js";
 import { attackerPlan, placeCaches, tubesOf } from "./computerSide.js";
 import {
@@ -18,6 +18,7 @@ import {
   type BoundaryAnswer,
   type BoundaryRequest,
   type DrillReport,
+  type DrillStateSnapshot,
   type DrillTask,
   type SquadDrill,
 } from "./drill.js";
@@ -93,15 +94,20 @@ export class OrderedAttacker {
   /** What the order did not speak to, answered by the intent (decision 128). */
   readonly notes: IntentNote[];
   private readonly task: DrillTask;
-  private readonly state = new DrillState();
+  private state = new DrillState();
   private readonly drill: SquadDrill;
+  /** Where the tasking put the enemy, and where the company started: what its lines are drawn from. */
+  private readonly objective: Point;
+  private readonly startLine: Point;
 
   /**
    * Plans what the runner plans before its first turn, in this order: the
    * order's planning answers (scouts, posts, where to wait, the priority
    * target), then the fire plan's points registered and the caches where the
    * squads start, then the breach squads named. Throws `OrderRefused` if the
-   * order does not play, before anything is journaled.
+   * order does not play, before anything is journaled. With `restoreWith` (a
+   * saved battle, `restore`) none of that is done again: it is in the
+   * recording, and the company's memory is put back instead.
    */
   constructor(
     g: Game,
@@ -111,15 +117,21 @@ export class OrderedAttacker {
     brief?: string,
     reserves: readonly string[] = [],
     drill: SquadDrill = ORDERED_DRILL,
+    restoreWith?: OrderedSnapshot,
   ) {
     this.drill = drill;
     const defender = side === "RED" ? "BLUE" : "RED";
-    const objective = briefedObjective(g, side, defender, undefined, reserves);
+    const objective = restoreWith ? { ...restoreWith.objective } : briefedObjective(g, side, defender, undefined, reserves);
     const plan = attackerPlan(objective);
     const own = g.units.filter((u) => u.side === side && u.kind !== "command");
-    const startLine = own.length ? centre(own) : objective;
+    // The start line as the order was given: the company has moved since.
+    const startLine = restoreWith ? { ...restoreWith.startLine } : own.length ? centre(own) : objective;
+    this.objective = objective;
+    this.startLine = startLine;
+    // A force out of the fight is still in the game, so a saved order is checked against the same platoons it was given to.
     const platoons = [...new Set(own.map((u) => platoonKey(u.id)))];
     const decide = orderDecider(order, platoons);
+    if (restoreWith) decide.notes.push(...restoreWith.notes.map((n) => ({ ...n })));
     this.notes = decide.notes;
     const companyGround = {
       // The ground as it stands, buildings brought down included (decision 76).
@@ -131,10 +143,12 @@ export class OrderedAttacker {
     };
     // The planning questions first: they read the ground and the side's forces, not its fire plan or caches,
     // and a decider that throws here leaves nothing journaled (no targets registered twice on a second try).
-    this.asked = new AskedAttacker(g, side, objective, startLine, plan, companyGround, decide, brief);
-    for (const w of tubesOf(g, side)) for (const t of plan.planned) g.registerTarget(side, w, t);
-    placeCaches(g, side);
-    designateBreachSquads(g, side, drill, (u) => this.asked.company.isScout(u));
+    this.asked = new AskedAttacker(g, side, objective, startLine, plan, companyGround, decide, brief, {}, restoreWith?.asked);
+    if (!restoreWith) {
+      for (const w of tubesOf(g, side)) for (const t of plan.planned) g.registerTarget(side, w, t);
+      placeCaches(g, side);
+      designateBreachSquads(g, side, drill, (u) => this.asked.company.isScout(u));
+    }
     // The order's limit of advance, on the line from the start line through the objective (decision 130).
     const loa = limitOfAdvanceM(order);
     const sectors = sectorsOfFire(order);
@@ -150,6 +164,37 @@ export class OrderedAttacker {
       // …and its boundary on the same line, ending short of the objective (decision 132).
       ...(Object.keys(lanes).length ? { boundary: boundaryFrom(startLine, objective, lanes) } : {}),
     };
+    if (restoreWith) {
+      // The line where granted requests left it (decision 132).
+      if (this.task.boundary) this.task.boundary.shiftWestM = restoreWith.boundaryShiftWestM ?? 0;
+      this.state = DrillState.restore(restoreWith.drill);
+      // A battle saved between the movement phase and combat resumes into combat, which reads the turn's orders off the task.
+      this.task.company = this.asked.company.currentOrders(g, { asked: true });
+    }
+  }
+
+  /**
+   * What the company carries from turn to turn, as plain data, so a saved
+   * battle resumes with the same company: the order, where its lines were
+   * drawn from, the questions' memory, the order's intent notes, the drill's
+   * memory and the boundary as it now runs.
+   */
+  snapshot(): OrderedSnapshot {
+    return {
+      side: this.side,
+      order: JSON.parse(JSON.stringify(this.order)) as CompanyOrder,
+      objective: { ...this.objective },
+      startLine: { ...this.startLine },
+      asked: this.asked.snapshot(),
+      notes: this.notes.map((n) => ({ ...n })),
+      drill: this.state.snapshot(),
+      ...(this.task.boundary ? { boundaryShiftWestM: this.task.boundary.shiftWestM } : {}),
+    };
+  }
+
+  /** The company a saved battle left, on the game replayed from its recording. Throws `OrderRefused` if the saved order no longer plays. */
+  static restore(g: Game, snap: OrderedSnapshot, ground: { mapWidth: number; mapHeight: number }, brief?: string, drill: SquadDrill = ORDERED_DRILL): OrderedAttacker {
+    return new OrderedAttacker(g, snap.side, snap.order, ground, brief, [], drill, snap);
   }
 
   /** Every phase's resolved fire, so the company is told what its mortars did (`AskedAttacker.heard`). */
@@ -198,4 +243,17 @@ export class OrderedAttacker {
   boundaryLine(): [Point, Point] | undefined {
     return this.task.boundary ? boundaryEnds(this.task.boundary) : undefined;
   }
+}
+
+/** {@link OrderedAttacker} as plain data, for a saved battle. */
+export interface OrderedSnapshot {
+  side: Side;
+  order: CompanyOrder;
+  objective: Point;
+  startLine: Point;
+  asked: AskedSnapshot;
+  notes: IntentNote[];
+  drill: DrillStateSnapshot;
+  /** How far granted requests have moved the boundary (`Boundary.shiftWestM`); absent with no boundary. */
+  boundaryShiftWestM?: number;
 }

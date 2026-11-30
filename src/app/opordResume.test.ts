@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { telAzekaAssaultListing } from "./scenarios/telAzekaAssault.js";
+import { ComputerDefender, attackerPlan } from "./computerSide.js";
+import { buildActivations } from "./hotseat.js";
+import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
+import { REFERENCE_ORDERS } from "./referenceOrders.js";
+import { defaultChoices, orderOf, type OrderChoices } from "./orderForm.js";
+import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
+import { stateDigest, type Game } from "../engine/index.js";
+import { plannedName } from "./askedCompany.js";
+
+/**
+ * An OPORD battle saved and resumed (decision 129's follow-up, 2026-11-30):
+ * the player's company carried out by its order goes on from the save exactly
+ * as it would have without stopping — its order, its questions' memory, the
+ * intent notes, the drill, and the boundary where granted requests moved it
+ * (decision 132). Saved through the browser's own path: the session written
+ * as JSON, read back by `parseSession`, rebuilt by `resumeBattle`.
+ */
+
+const listing = telAzekaAssaultListing;
+/** Decision 132's played-battle order. On `SEED` a request is granted on turn 15 and the line moves about 20 m. */
+const CHOICES: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), lanes: { "BLUE-1": "west", "BLUE-2": "east" } };
+const SEED = 1001;
+
+interface Battle {
+  g: Game;
+  defender: ComputerDefender;
+  ordered: OrderedAttacker;
+  places: ReturnType<typeof orderGround>;
+}
+
+function start(seed: number): Battle {
+  const built = listing.build(seed);
+  const g = built.game;
+  const defender = new ComputerDefender(g, "RED", built);
+  defender.plan(g);
+  // Read before anything moves, as the form does.
+  const places = orderGround(g, "BLUE", built, built.reserves ?? []);
+  const order = orderOf(CHOICES, listing.id, "BLUE", g.timeLimit);
+  const ordered = new OrderedAttacker(g, "BLUE", order, built, listing.brief, built.reserves ?? []);
+  g.beginTurn();
+  return { g, defender, ordered, places };
+}
+
+/**
+ * Activations `from` to `to` (six a turn), the browser's loop: each phase's
+ * fire told to the company, and at a turn's close every request granted, as
+ * a player answering them would.
+ */
+function steps(b: Battle, from: number, to: number) {
+  const { g, defender, ordered } = b;
+  let i = 0;
+  while (i < to) {
+    const acts = buildActivations(g.initiativeOrder);
+    expect(acts).toHaveLength(6);
+    for (const act of acts) {
+      if (i >= from && i < to) {
+        if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+        const side = act.side === "BLUE" ? ordered : defender;
+        if (act.phase === "targeting") side.targeting(g);
+        else if (act.phase === "movement") side.movement(g);
+        else side.combat(g);
+      }
+      i++;
+      if (i >= to) return;
+    }
+    // `>=`: a save on a turn's boundary was taken before the close (where the browser saves), so the resumed run closes it.
+    if (i >= from) {
+      ordered.heard(g.advanceToPhase("initiative").resolved);
+      for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) ordered.answer(g, r.platoon, true);
+    }
+  }
+}
+
+/** The save the browser writes (`App.tsx`), as text. */
+function save(b: Battle): string {
+  const session: Session = {
+    format: SESSION_FORMAT,
+    version: SESSION_VERSION,
+    scenarioId: listing.id,
+    recording: b.g.toRecording(),
+    digest: stateDigest(b.g),
+    ui: { stage: "initiative", activations: buildActivations(b.g.initiativeOrder), actIndex: 0, planningIndex: 0, planned: true, log: [], missionsUsed: {}, reported: [], toldDown: [] },
+    computer: b.defender.snapshot(),
+    opord: { choices: CHOICES, places: b.places, attacker: b.ordered.snapshot(), notesTold: b.ordered.notes.length },
+  };
+  return JSON.stringify(session);
+}
+
+function resume(text: string): Battle {
+  const back = resumeBattle(parseSession(text), listing);
+  expect(back.ai).toBeInstanceOf(ComputerDefender);
+  expect(back.ordered).toBeDefined();
+  const s = back.session.opord!;
+  return { g: back.game, defender: back.ai as ComputerDefender, ordered: back.ordered!, places: s.places };
+}
+
+describe("an OPORD battle, saved and resumed", () => {
+  it("goes on from the save exactly as it would have without stopping, the boundary where the grants left it", () => {
+    const END = 180;
+    const straight = start(SEED);
+    steps(straight, 0, END);
+    const want = straight.g.toRecording();
+    // The battle had what a resume must carry: requests granted, the line moved, and the intent's notes.
+    expect(straight.ordered.boundaryAnswers.some((a) => a.granted && a.to !== a.from)).toBe(true);
+    expect(straight.ordered.notes.length).toBeGreaterThan(0);
+
+    const firstGrant = straight.ordered.boundaryAnswers.find((a) => a.granted && a.to !== a.from)!.turn;
+    // On the turn's boundary after the first grant (where the browser saves), and mid-turn either side of the company's movement.
+    const boundary = firstGrant * 6;
+    for (const SAVE_AT of [boundary, boundary + 2, boundary + 4]) {
+      const before = start(SEED);
+      steps(before, 0, SAVE_AT);
+      const back = resume(save(before));
+      expect(back.ordered.boundaryLine(), `saved at activation ${SAVE_AT}`).toEqual(before.ordered.boundaryLine());
+      steps(back, SAVE_AT, END);
+      expect(back.g.toRecording(), `saved at activation ${SAVE_AT}`).toEqual(want);
+      expect(back.ordered.boundaryAnswers).toEqual(straight.ordered.boundaryAnswers);
+      expect(back.ordered.notes).toEqual(straight.ordered.notes);
+      expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
+    }
+  }, 300_000);
+
+  it("keeps a request waiting on the commander through the save", () => {
+    // Played to a turn's close with a request still unanswered: the save must not lose it.
+    const b = start(SEED);
+    const { g, defender, ordered } = b;
+    for (let turn = 0; turn < 50 && !ordered.pendingRequest(g); turn++) {
+      for (const act of buildActivations(g.initiativeOrder)) {
+        if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+        const side = act.side === "BLUE" ? ordered : defender;
+        if (act.phase === "targeting") side.targeting(g);
+        else if (act.phase === "movement") side.movement(g);
+        else side.combat(g);
+      }
+      ordered.heard(g.advanceToPhase("initiative").resolved);
+    }
+    const waiting = ordered.pendingRequest(g);
+    expect(waiting).toBeDefined();
+    const back = resume(save(b));
+    expect(back.ordered.pendingRequest(back.g)).toEqual(waiting);
+    expect(back.ordered.grantable(back.g, waiting!.platoon)).toEqual(b.ordered.grantable(b.g, waiting!.platoon));
+  }, 120_000);
+
+  it("refuses a save whose order no longer plays, or whose OPORD part is broken, rather than resume something else", () => {
+    const b = start(SEED);
+    steps(b, 0, 12);
+    const good = JSON.parse(save(b)) as Session;
+    expect(() => resumeBattle(parseSession(JSON.stringify(good)), listing)).not.toThrow();
+    // A platoon the battle does not have, in the form and the order alike: it reads, and is refused at the restore.
+    const refused = structuredClone(good);
+    refused.opord!.choices.tasks = { "BLUE-9": "assault" };
+    refused.opord!.attacker.order.execution.tasks = { "BLUE-9": "assault" };
+    expect(() => parseSession(JSON.stringify(refused))).not.toThrow();
+    expect(() => resumeBattle(parseSession(JSON.stringify(refused)), listing)).toThrow(SessionError);
+    // The map's lines read the form: a lane that is no half is not a save of ours.
+    const broken = structuredClone(good) as unknown as { opord: { choices: { lanes: Record<string, string> } } };
+    broken.opord.choices.lanes = { "BLUE-1": "north" };
+    expect(() => parseSession(JSON.stringify(broken))).toThrow(SessionError);
+    // The screen builds the order from the form on every render: a form it cannot build from would blank the page on each reload.
+    const noHour = structuredClone(good) as unknown as { opord: { choices: Record<string, unknown> } };
+    delete noHour.opord.choices.hHour;
+    expect(() => parseSession(JSON.stringify(noHour))).toThrow(SessionError);
+    // A form that no longer makes the order being played: the map would draw lines the company is not keeping.
+    // It reads; it is a battle made under other rules, refused at the restore with that reason.
+    const otherForm = structuredClone(good);
+    otherForm.opord!.choices.lanes = { "BLUE-1": "east", "BLUE-2": "west" };
+    expect(() => parseSession(JSON.stringify(otherForm))).not.toThrow();
+    let problem: unknown;
+    try {
+      resumeBattle(parseSession(JSON.stringify(otherForm)), listing);
+    } catch (e) {
+      problem = e instanceof SessionError ? e.problem : e;
+    }
+    expect(problem).toBe("doesNotReplay");
+    // An OPORD part with no computer holding the defence.
+    const alone = structuredClone(good);
+    delete alone.computer;
+    expect(() => parseSession(JSON.stringify(alone))).toThrow(SessionError);
+  }, 60_000);
+
+  it("names a resumed company's priority target as before the save, though the saved point is a copy", () => {
+    const planned = [{ x: 500, y: 300 }, { x: 450, y: 300 }, { x: 550, y: 300 }];
+    expect(plannedName(planned, planned[0]!)).toBe("the plan's centre");
+    // What a save hands back: the same place, another object.
+    expect(plannedName(planned, { ...planned[0]! })).toBe("the plan's centre");
+    expect(plannedName(planned, { ...planned[2]! })).toBe("its east");
+    // …and the restored company holds the plan's own point again.
+    const b = start(SEED);
+    steps(b, 0, 12);
+    const back = resume(save(b));
+    const priority = back.ordered.asked.priority;
+    expect(priority).toEqual(b.ordered.asked.priority);
+    // The very object the plan holds, as before the save — not an equal copy.
+    const { planned: rebuilt } = attackerPlan(back.ordered.snapshot().objective);
+    const own = (back.ordered.asked as unknown as { planned: readonly unknown[] }).planned;
+    expect(own).toEqual(rebuilt);
+    expect(own.includes(priority)).toBe(true);
+  }, 60_000);
+});

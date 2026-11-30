@@ -249,7 +249,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const game = scn.game;
   const opord = vsComputer === "opord";
   /** OPORD mode: the player's company, once its order is given (null while it is written). */
-  const ordered = useRef<OrderedAttacker | null>(null);
+  const ordered = useRef<OrderedAttacker | null>(resumed?.ordered ?? null);
   /** The computer playing `side`, if one is. */
   const computerFor = (side: Side): ComputerSide | null =>
     ai?.side === side ? ai : ordered.current?.side === side ? ordered.current : null;
@@ -293,8 +293,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   /** The attacking side, whose order the player writes. */
   const orderSide: Side = game.attackers[0] ?? "BLUE";
   /** Where the battle will offer the order's places, read once before anything moves. */
-  const [orderPlaces] = useState(() => (opord && !resumed ? orderGround(game, orderSide, scn, scn.reserves ?? []) : null));
-  const [orderChoices, setOrderChoices] = useState<OrderChoices>(() => defaultChoices(REFERENCE_ORDERS));
+  // A resumed battle's are the ones saved: the forces have moved since.
+  const [orderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
+  const [orderChoices, setOrderChoices] = useState<OrderChoices>(() => resume?.opord?.choices ?? defaultChoices(REFERENCE_ORDERS));
   /** Which scout a click on an observation point places, kept to the scouts the order sends. */
   const [placingRaw, setPlacing] = useState(1);
   const placing = orderPlaces ? Math.min(placingRaw, Math.max(1, scoutCount(orderChoices, orderPlaces.platoons.length))) : 1;
@@ -303,7 +304,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [autoplay, setAutoplay] = useState(false);
   const [autoplaySpeed, setAutoplaySpeed] = useState(1);
   /** How many of the order's intent notes the log has told. */
-  const notesTold = useRef(0);
+  const notesTold = useRef(resume?.opord?.notesTold ?? 0);
 
   /** Whether anything has been planned — until it has, leaving loses nothing. */
   const [planned, setPlanned] = useState(resume?.ui.planned ?? false);
@@ -1811,8 +1812,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   // not on every render, which a click on a force or a panel also makes.
   const kept = useRef<boolean | null>(resumed ? true : null);
   useEffect(() => {
-    // ⚠️ An OPORD battle is not kept for resuming yet (decision 129): it neither saves nor clears the one slot.
-    if (opord) return;
+    // An OPORD battle is kept once its order is given: while the order is written there is nothing to resume.
+    if (opord && !ordered.current) return;
     if (stage === "gameover") {
       clearStoredSession();
       kept.current = null;
@@ -1839,6 +1840,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       },
       ...(ai instanceof ComputerDefender ? { computer: ai.snapshot() } : {}),
       ...(ai instanceof ComputerAttacker ? { computerAttacker: ai.snapshot() } : {}),
+      ...(ordered.current && orderPlaces
+        ? { opord: { choices: orderChoices, places: orderPlaces, attacker: ordered.current.snapshot(), notesTold: notesTold.current } }
+        : {}),
     });
     if (first && kept.current) onSaved?.();
     // The game is mutated in place: `tick` is its change.
