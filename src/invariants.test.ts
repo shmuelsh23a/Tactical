@@ -126,10 +126,15 @@ describe("disclosure: the live log cannot leak what a side never saw", () => {
     // device is still in the outgoing player's hands — so a panel filtered to
     // `viewingSide` there shows him the next side's private log. The gate is
     // the same `!showHandoff` every other sidebar block is already under.
-    const reader = code(appText).match(/reader=\{[^}]*\}/s);
-    expect(reader).not.toBeNull();
-    expect(reader![0]).toContain("!showHandoff");
-    expect(reader![0]).toContain("null");
+    // Every log panel the app renders, not the first in the file: a second
+    // panel added above the battle's would otherwise take its place here and
+    // leave the battle's unguarded.
+    const readers = [...code(appText).matchAll(/reader=\{[^}]*\}/gs)].map((m) => m[0]);
+    expect(readers.length).toBeGreaterThan(0);
+    for (const reader of readers) {
+      expect(reader).toContain("!showHandoff");
+      expect(reader).toContain("null");
+    }
   });
 });
 
