@@ -26,6 +26,8 @@ export const ORDER_VERSION = "2026-11-23.1";
 /** A place on the map: a pin, or one the engine offers the commander. */
 export type Place =
   | { at: Point }
+  /** An outline drawn on the battle chart (decision 134): an objective, a position. */
+  | { area: Point[] }
   | { suggested: "startLine" }
   /** Where the tasking puts the enemy: the brief, spoilt by an observer's error (decision 51). */
   | { suggested: "brief" }
@@ -98,23 +100,23 @@ export type TargetKind = "machineGun" | "infantry" | "command" | "vehicle" | "ob
 export type ControlMeasure =
   // The minimum (2-134): "a PL as the LD … and point of departure; the time to initiate the operation; and the objective".
   | { kind: "lineOfDeparture"; at: Place | Line }
-  | { kind: "pointOfDeparture"; at: Place }
+  | { kind: "pointOfDeparture"; name?: string; at: Place }
   | { kind: "objective"; name: string; at: Place }
   // Maneuver.
   | { kind: "checkpoint"; name: string; at: Place }
   | { kind: "phaseLine"; line: Line; holdUntil?: Trigger }
-  | { kind: "axisOfAdvance"; via: Place[]; widthM: number }
-  | { kind: "directionOfAttack"; via: Place[] }
+  | { kind: "axisOfAdvance"; name?: string; via: Place[]; widthM: number }
+  | { kind: "directionOfAttack"; name?: string; via: Place[] }
   /**
    * One a company (decision 132): the line of attack from the start line to
    * 100 m short of the objective, and each named platoon's lane, west or
-   * east of it; a platoon not named moves freely. A drawn line comes with the
-   * battle chart.
+   * east of it; a platoon not named moves freely. `line` is one drawn on the
+   * battle chart (decision 134), typed and not yet carried out.
    */
-  | { kind: "boundary"; lanes: Record<string, SectorHalf> }
+  | { kind: "boundary"; lanes: Record<string, SectorHalf>; line?: Line }
   // The final stage (2-134: "between the probable line of deployment and the objective").
   | { kind: "probableLineOfDeployment"; line: Line }
-  | { kind: "assaultPosition"; at: Place; occupy: Trigger }
+  | { kind: "assaultPosition"; name?: string; at: Place; occupy: Trigger }
   /** Lift or shift the supporting fires (ATP 3-21.10 para 2-171); no line: the drill's hold-short distance from the enemy. */
   | { kind: "finalCoordinationLine"; line?: Line; holdUntilLifted: boolean }
   | { kind: "supportByFirePosition"; name: string; platoon: string; at: Place }
@@ -126,14 +128,15 @@ export type ControlMeasure =
    * A platoon's primary sector (A-83; decision 131): for now a half of the
    * objective, split by the line of attack through its centre; its secondary
    * is the other half, which fire shifts to when nothing in the primary is in reach.
+   * `area` is a sector drawn on the battle chart (decision 134) instead of a half.
    */
-  | { kind: "sectorOfFire"; platoon: string; primary: SectorHalf }
+  | { kind: "sectorOfFire"; name?: string; platoon: string; primary?: SectorHalf; area?: Point[] }
   | { kind: "targetReferencePoint"; name: string; at: Place }
   | { kind: "triggerLine"; platoon?: string; line: Line }
   | { kind: "engagementCriteria"; platoon?: string; openFire: Trigger }
   | { kind: "engagementPriority"; platoon?: string; order: TargetKind[] }
   // Fire support coordination.
-  | { kind: "fscm"; type: FscmType; line?: Line; area?: Point[] }
+  | { kind: "fscm"; name?: string; type: FscmType; line?: Line; area?: Point[] }
   // The defence's.
   | { kind: "engagementArea"; name: string; area: Point[] }
   | { kind: "battlePosition"; name: string; platoon: string; area: Point[] };
@@ -286,26 +289,112 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
     m.kind === "limitOfAdvance" && !m.line && Number.isInteger(m.beyondM) && m.beyondM! >= LOA_RANGE_M.min && m.beyondM! <= LOA_RANGE_M.max
       ? undefined
       : `only a distance past the objective, ${LOA_RANGE_M.min} to ${LOA_RANGE_M.max} m, for now`,
-  sectorOfFire: () => undefined,
-  boundary: () => undefined,
+  sectorOfFire: (m) => (m.kind === "sectorOfFire" && !m.area ? undefined : "only a half of the objective, not a drawn sector, for now"),
+  boundary: (m) => (m.kind === "boundary" && !m.line ? undefined : "only along the line of attack, not a drawn line, for now"),
 };
+
+/** Whether the battle carries `m` out as it is written: false for a kind not built yet, or a form of it (a drawn line) not built yet. */
+export function carriedOut(m: ControlMeasure): boolean {
+  const check = CARRIED_OUT[m.kind];
+  return !!check && check(m) === undefined;
+}
+
+/**
+ * A measure drawn on the battle chart that the battle does not carry out yet
+ * (decision 134; the author, 2026-11-30): the order is given with it, it is
+ * shown marked "drawn only" through the battle and the debrief, and the
+ * battle ignores it. ⚠️ Temporary, until the chart's measures are all carried
+ * out: decision 128's rule is that a measure the battle does not read is
+ * refused, and it still holds for a measure with no drawing. Every reader of
+ * the order's measures reads them through {@link measuresInForce}.
+ */
+export function drawnOnly(m: ControlMeasure): boolean {
+  return drawnGeometry(m) !== undefined && !carriedOut(m);
+}
+
+/** The order's measures the battle reads: all but the drawn-only ones. */
+export function measuresInForce(order: CompanyOrder): ControlMeasure[] {
+  return order.execution.measures.filter((m) => !drawnOnly(m));
+}
+
+/** The order's drawn-only measures, for whoever shows the order: never dropped without a word. */
+export function drawnOnlyMeasures(order: CompanyOrder): ControlMeasure[] {
+  return order.execution.measures.filter(drawnOnly);
+}
+
+/**
+ * A measure's geometry where it was drawn on the battle chart (decision 134):
+ * a point, a line or an outline, with the name it carries. Undefined for a
+ * measure placed by the engine's suggestion or with no place at all.
+ */
+export function drawnGeometry(m: ControlMeasure): { shape: "point" | "line" | "area"; points: Point[]; name?: string } | undefined {
+  const named = (m as { name?: unknown }).name;
+  const name = typeof named === "string" ? { name: named } : {};
+  const place = (p: Place | Line | undefined) => {
+    if (!p || typeof p !== "object") return undefined;
+    if ("points" in p) return { shape: "line" as const, points: p.points, name: p.name };
+    if ("area" in p) return { shape: "area" as const, points: p.area, ...name };
+    if ("at" in p) return { shape: "point" as const, points: [p.at], ...name };
+    return undefined;
+  };
+  const line = (l: Line | undefined) => (l ? { shape: "line" as const, points: l.points, name: l.name } : undefined);
+  const area = (a: Point[] | undefined) => (a ? { shape: "area" as const, points: a, ...name } : undefined);
+  switch (m.kind) {
+    case "lineOfDeparture":
+    case "pointOfDeparture":
+    case "objective":
+    case "checkpoint":
+    case "assaultPosition":
+    case "supportByFirePosition":
+    case "attackByFirePosition":
+    case "targetReferencePoint":
+      return place(m.at);
+    case "phaseLine":
+    case "probableLineOfDeployment":
+    case "triggerLine":
+    case "finalCoordinationLine":
+    case "limitOfAdvance":
+    case "boundary":
+      return line(m.line);
+    case "axisOfAdvance":
+    case "directionOfAttack": {
+      const via = Array.isArray(m.via) ? m.via : [];
+      // Drawn when every bend is a pin: a route through the engine's suggested places is not a drawing.
+      return via.length && via.every((p) => p && typeof p === "object" && "at" in p) ? { shape: "line", points: via.map((p) => (p as { at: Point }).at), ...name } : undefined;
+    }
+    case "sectorOfFire":
+    case "engagementArea":
+    case "battlePosition":
+      return area(m.area);
+    case "fscm":
+      return line(m.line) ?? area(m.area);
+    case "engagementCriteria":
+    case "engagementPriority":
+      return undefined;
+    default: {
+      // A kind added to the type and not here would read as "not drawn", and be refused or acted on by mistake.
+      const unread: never = m;
+      return unread;
+    }
+  }
+}
 
 /** The order's lanes, each named platoon's (decision 132); empty with no boundary. */
 export function boundaryLanes(order: CompanyOrder): Record<string, SectorHalf> {
-  const m = order.execution.measures.find((x) => x.kind === "boundary");
+  const m = measuresInForce(order).find((x) => x.kind === "boundary");
   return m && m.kind === "boundary" ? { ...m.lanes } : {};
 }
 
 /** The order's sectors of fire, each platoon's primary half (decision 131); empty with none. */
 export function sectorsOfFire(order: CompanyOrder): Record<string, SectorHalf> {
   const out: Record<string, SectorHalf> = {};
-  for (const m of order.execution.measures) if (m.kind === "sectorOfFire") out[m.platoon] = m.primary;
+  for (const m of measuresInForce(order)) if (m.kind === "sectorOfFire" && m.primary) out[m.platoon] = m.primary;
   return out;
 }
 
 /** The order's limit of advance, in metres past the objective; undefined with none. */
 export function limitOfAdvanceM(order: CompanyOrder): number | undefined {
-  const m = order.execution.measures.find((x) => x.kind === "limitOfAdvance");
+  const m = measuresInForce(order).find((x) => x.kind === "limitOfAdvance");
   return m && m.kind === "limitOfAdvance" ? m.beyondM : undefined;
 }
 
@@ -348,6 +437,47 @@ function needsNoScouts(t: Trigger): boolean {
   return t.when !== "enemyFound" && t.when !== "enemyFixed" && t.when !== "onOrder";
 }
 
+const isXY = (p: unknown): p is Point => !!p && typeof p === "object" && Number.isFinite((p as Point).x) && Number.isFinite((p as Point).y);
+/** The most bends a drawn line or outline may have: a file is untrusted input, and a chart is drawn by hand. */
+export const MAX_DRAWN_POINTS = 400;
+/** The most measures an order may hold, and the longest name one may carry: the same limits for a file as for the chart's own screen. */
+export const MAX_MEASURES = 200;
+export const MAX_NAME_LENGTH = 80;
+
+/**
+ * What is wrong with a measure's drawn geometry, read from a file: every
+ * place it may carry is checked where it is, so nothing later meets a point
+ * that is not one.
+ */
+function geometryProblem(m: ControlMeasure): string | undefined {
+  const raw = m as unknown as Record<string, unknown>;
+  const points = (v: unknown, least: number) => Array.isArray(v) && v.length >= least && v.length <= MAX_DRAWN_POINTS && v.every(isXY);
+  const nameOk = (v: unknown) => typeof v === "string" && v.length <= MAX_NAME_LENGTH;
+  const lineOk = (v: unknown) => !!v && typeof v === "object" && nameOk((v as Line).name) && points((v as Line).points, 2);
+  const FORMS = ["points", "area", "at", "suggested"] as const;
+  const placeOk = (v: unknown): boolean => {
+    if (!v || typeof v !== "object") return false;
+    const p = v as Record<string, unknown>;
+    // One form a place: a pin that is also a suggestion would be read one way by the battle and another by the chart.
+    if (FORMS.filter((f) => f in p).length !== 1) return false;
+    if ("points" in p) return lineOk(p);
+    if ("area" in p) return points(p.area, 3);
+    if ("at" in p) return isXY(p.at);
+    return typeof p.suggested === "string";
+  };
+  const isPin = (v: unknown) => !!v && typeof v === "object" && "at" in (v as object);
+  if (raw.name !== undefined && !nameOk(raw.name)) return `a name is text, ${MAX_NAME_LENGTH} characters at most`;
+  if (raw.at !== undefined && !placeOk(raw.at)) return "a place is a point, a drawn line or outline, or one the engine suggests";
+  if (raw.line !== undefined && !lineOk(raw.line)) return "a line has a name and two points or more";
+  if (raw.area !== undefined && !points(raw.area, 3)) return "an outline has three points or more";
+  if (raw.via !== undefined && !(Array.isArray(raw.via) && raw.via.length <= MAX_DRAWN_POINTS && raw.via.every(placeOk))) return "a route is a list of places";
+  // A route of pins is a drawn line (`drawnGeometry`), and a line has two points.
+  if (Array.isArray(raw.via) && raw.via.length === 1 && isPin(raw.via[0])) return "a drawn route has two points or more";
+  if (raw.widthM !== undefined && !(Number.isFinite(raw.widthM) && (raw.widthM as number) > 0)) return "a width in metres";
+  if (raw.platoon !== undefined && typeof raw.platoon !== "string") return "a platoon is named by its key";
+  return undefined;
+}
+
 /** The shape a file must have: the type's promises checked at run time, for an order read from JSON. */
 function shapeProblems(order: CompanyOrder): OrderProblem[] {
   const out: OrderProblem[] = [];
@@ -372,6 +502,7 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
   if (!ex.tasks || typeof ex.tasks !== "object") shape("execution.tasks", "missing");
   else for (const [k, t] of Object.entries(ex.tasks)) if (!TASKS.includes(t)) shape(`tasks.${k}`, `one of ${TASKS.join(", ")}`);
   if (!Array.isArray(ex.measures)) shape("execution.measures", "a list");
+  else if (ex.measures.length > MAX_MEASURES) shape("execution.measures", `${MAX_MEASURES} measures at most`);
   else
     for (const m of ex.measures) {
       if (!m || typeof m.kind !== "string" || !Object.hasOwn(MEASURE_KINDS, m.kind))
@@ -379,13 +510,17 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (PLACED.includes(m.kind) && (!(m as { at?: unknown }).at || typeof (m as { at?: unknown }).at !== "object"))
         out.push(problem("measureNoPlace", `${m.kind}: no place ("at")`, { kind: m.kind }));
       else if (m.kind === "finalCoordinationLine" && typeof m.holdUntilLifted !== "boolean") shape("finalCoordinationLine.holdUntilLifted", "true or false");
-      else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.primary !== "west" && m.primary !== "east")))
-        shape("sectorOfFire", 'a platoon and its primary half, "west" or "east"');
+      else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.area === undefined ? m.primary !== "west" && m.primary !== "east" : m.primary !== undefined)))
+        shape("sectorOfFire", 'a platoon and its primary half, "west" or "east", or a drawn sector');
       else if (
         m.kind === "boundary" &&
         (!m.lanes || typeof m.lanes !== "object" || Array.isArray(m.lanes) || Object.values(m.lanes).some((v) => v !== "west" && v !== "east"))
       )
         shape("boundary", 'each platoon\'s lane, "west" or "east"');
+      else {
+        const why = geometryProblem(m);
+        if (why) shape(m.kind, why);
+      }
     }
   return out;
 }
@@ -401,7 +536,8 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   const out: OrderProblem[] = [];
   if (order.version !== ORDER_VERSION) out.push(problem("version", `version ${order.version}: this engine reads orders of version ${ORDER_VERSION}`, { name: order.version }));
   const ex = order.execution;
-  const measures = ex.measures;
+  // The measures the battle reads: one only drawn on the chart is kept and ignored (`drawnOnly`), so nothing below is asked of it.
+  const measures = measuresInForce(order);
   // 2-134's minimum: the LD and the objective (the time to initiate is `timeOfAttack`).
   if (!measures.some((m) => m.kind === "lineOfDeparture")) out.push(problem("noLineOfDeparture", "no line of departure (ATP 3-21.10 para 2-134: the minimum)"));
   const objectives = measures.filter((m) => m.kind === "objective");

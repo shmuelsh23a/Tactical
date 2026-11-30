@@ -351,3 +351,90 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .picker-review { margin-top: 1.5rem; display: flex; align-items: baseline; gap: 1rem; }
 .picker-review label.btn-ghost { margin-inline-start: 0; }
 .picker-error { margin: 0; color: var(--warn); font-size: 0.85rem; }
+
+/* OPORD planning in two tabs, each the whole screen (decision 134): the order, and its battle chart. */
+.plan-tabs { display: flex; gap: 0.3rem; padding: 0.4rem 1rem 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+.plan-tabs button {
+  padding: 0.45rem 1.2rem; background: transparent; color: var(--muted);
+  border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.plan-tabs button.on { background: var(--bg); color: var(--text); border-color: var(--line); }
+.order-tab { flex: 1; min-height: 0; display: flex; gap: 1rem; padding: 1rem; overflow: hidden; }
+.order-tab > .panel { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow-y: auto; }
+.order-tab-form { flex: 3; min-width: 0; }
+.order-tab-form .order-form { columns: 26rem; column-gap: 1.2rem; }
+.order-tab-form .order-form fieldset { break-inside: avoid; }
+.order-tab-form .order-form fieldset:last-of-type { break-inside: auto; }
+.order-tab-chart { flex: 2; min-width: 18rem; }
+.chart-in-order ul { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.chart-in-order li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.chart-in-order li input { flex: 1 1 9rem; min-width: 0; }
+.chart-in-order li .btn-ghost, .chart-in-order > .btn-ghost { margin-inline-start: 0; }
+.tag-drawn-only { background: var(--warn); margin-inline-start: 0; }
+.muted { color: var(--muted); }
+.hint.warn { color: var(--warn); }
+
+.chart-tab { flex: 1; min-height: 0; display: flex; }
+.chart-map { flex: 1; min-width: 0; position: relative; background: #0b0f13; }
+.chart-map svg.chart { display: block; touch-action: none; cursor: grab; user-select: none; }
+.chart-map svg.chart-drawing { cursor: crosshair; }
+.chart-zoom { position: absolute; top: 0.6rem; left: 0.6rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.chart-zoom button, .chart-status button {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit;
+}
+.chart-zoom button { width: 2rem; height: 2rem; font-size: 1.1rem; }
+.chart-status {
+  position: absolute; top: 0.6rem; right: 0.6rem; max-width: calc(100% - 4.5rem);
+  padding: 0.4rem 0.7rem; background: rgba(26, 33, 41, 0.92); border: 1px solid var(--line); border-radius: 6px; font-size: 0.85rem;
+}
+.chart-status button { margin-inline-start: 0.4rem; padding: 0.15rem 0.6rem; }
+.chart-status button:disabled { opacity: 0.45; cursor: default; }
+.chart-palette { width: 340px; flex-shrink: 0; overflow-y: auto; background: var(--panel); border-inline-start: 1px solid var(--line); }
+.chart-palette h4 { margin: 0.7rem 0 0.3rem; color: var(--muted); font-weight: 500; font-size: 0.85rem; }
+.chart-tool-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.chart-tool-row button, .chart-select {
+  padding: 0.35rem 0.6rem; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 0.82rem;
+}
+.chart-tool-row button.on, .chart-select.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chart-tool-row button:disabled { opacity: 0.45; cursor: default; }
+.chart-select { width: 100%; }
+.chart-check { display: block; margin-top: 0.6rem; font-size: 0.85rem; }
+.chart-selected label { display: block; margin: 0.35rem 0; font-size: 0.85rem; color: var(--muted); }
+.chart-selected input, .chart-selected select { display: block; width: 100%; margin-top: 0.15rem; }
+.chart-list ul { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.chart-list li { padding: 0.35rem 0.5rem; border-radius: 5px; cursor: pointer; font-size: 0.85rem; }
+.chart-list li:hover { background: var(--panel-2); }
+.chart-list li.sel { background: var(--blue); color: #fff; }
+.chart-list li.sel .muted { color: #dbe7ff; }
+
+/* The chart's graphics (FM 1-02.2's, on a dark map): light lines, names with a dark edge so they read over the ground. */
+.chart-measure { fill: none; stroke: #f5f5f5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-measure .chart-fill { fill: rgba(245, 245, 245, 0.06); }
+.chart-measure .chart-hatched { fill: rgba(239, 68, 68, 0.16); }
+.chart-measure .chart-label, .chart-measure .chart-inner {
+  fill: #f5f5f5; stroke: rgba(11, 15, 19, 0.85); paint-order: stroke; font-weight: 700; stroke-linejoin: round;
+}
+.chart-measure .chart-inner { stroke: none; }
+.chart-measure .chart-echelon { stroke: #11321f; }
+.chart-objective, .chart-engagementArea { stroke: #fca5a5; }
+.chart-objective .chart-label, .chart-engagementArea .chart-label { fill: #fca5a5; }
+.chart-limitOfAdvance { stroke: #fca5a5; }
+.chart-limitOfAdvance .chart-label { fill: #fca5a5; }
+.chart-fscm { stroke: #fdba74; }
+.chart-fscm .chart-label { fill: #fdba74; }
+.chart-measure.selected { stroke: var(--accent); }
+.chart-measure.selected .chart-label { fill: var(--accent); }
+/* Drawn only, not acted on yet (decision 134, temporary): fainter. */
+.chart-measure.blocked { opacity: 0.72; }
+.chart-on-map { pointer-events: none; }
+.chart-units { pointer-events: none; }
+.chart-handle { fill: var(--accent); stroke: #1a1a1a; cursor: move; }
+.chart-handle-mid { fill: rgba(245, 196, 81, 0.25); stroke: var(--accent); cursor: copy; }
+.chart-draft { fill: none; stroke: var(--accent); pointer-events: none; }
+.chart-draft circle { fill: var(--accent); stroke: none; }
+.chart-draft .chart-stroke { opacity: 0.7; }
+.chart-draft .chart-cursor { fill: none; stroke: var(--accent); }
+.chart-draft .chart-cursor.snapped { stroke: var(--ok); }
+.chart .order-mark text { pointer-events: none; }

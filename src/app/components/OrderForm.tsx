@@ -55,7 +55,8 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
             const t = templates.find((r) => r.key === e.target.value);
             const loaded = t && choicesOf(t.order);
             // The plan, not the words: the player's own situation and intent stay as written.
-            if (loaded) onChange({ ...loaded, situation: c.situation, intent: c.intent });
+            // …and the chart the player drew: a template is a plan, not a map.
+            if (loaded) onChange({ ...loaded, situation: c.situation, intent: c.intent, ...(c.chart ? { chart: c.chart } : {}) });
           }}
         >
           <option value="">— בחר —</option>
@@ -131,7 +132,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
             </select>
           </div>
         ))}
-        {scouts > 0 && <p className="hint">בחר סייר ולחץ על נקודת תצפית במפה.</p>}
+        {scouts > 0 && <p className="hint">נקודות התצפית מסומנות בלשונית מפת הקרב: בחר כאן סייר, ולחץ שם על נקודת תצפית.</p>}
         <label>
           שאר הפלוגה ממתינה:{" "}
           <select value={c.waitIn} onChange={(e) => set({ waitIn: e.target.value as OrderChoices["waitIn"] })}>

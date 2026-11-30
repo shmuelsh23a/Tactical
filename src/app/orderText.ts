@@ -6,7 +6,10 @@ import {
 } from "../engine/index.js";
 import type { BoundaryAnswer, SectorHalf } from "./drill.js";
 import { boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
+import { chartOf, isDrawnOnly } from "./chart.js";
+import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, kindHe } from "./chartText.js";
 import {
+  drawnOnlyMeasures,
   validateOrder,
   type CompanyOrder,
   type FirePolicy,
@@ -164,6 +167,34 @@ function planOf(order: CompanyOrder): string {
  * outside the form. Reads an order `recordedOrder` has let through.
  */
 export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
+  const chart = chartParagraphHe(order);
+  return chart ? [...orderWordsHe(order), chart] : orderWordsHe(order);
+}
+
+/**
+ * The order's battle chart in words (decision 134): each drawn measure by its
+ * name and kind, the platoon it is given to, and whether the battle acts on
+ * it yet. A drawn measure the chart cannot show (written by hand in a shape
+ * the chart does not draw it in) is still counted: nothing the battle ignores
+ * goes unsaid.
+ */
+function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
+  const chart = chartOf(order.execution.measures);
+  const ignored = drawnOnlyMeasures(order).length;
+  const others = ignored - chart.filter(isDrawnOnly).length;
+  if (!chart.length && others <= 0) return undefined;
+  const lines = chart.map((m) => {
+    const kind = kindHe(m.kind, m.fscm);
+    const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${isDrawnOnly(m) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
+  });
+  if (others > 0)
+    lines.push(`ועוד ${others} שנכתבו מחוץ למפה · ${DRAWN_ONLY_SHORT_HE}`);
+  if (ignored > 0) lines.push(DRAWN_ONLY_HE);
+  return { title: "מפת קרב", lines };
+}
+
+function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
   const ex = order.execution;
   const out: OrderParagraph[] = [];
   const situation = [

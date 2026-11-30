@@ -108,7 +108,7 @@ import { MapView, orderOverlay } from "./components/MapView.js";
 import { SQUAD_GRENADIERS, fireGrenadiers, type DrillReport } from "./drill.js";
 import { ComputerAttacker, ComputerDefender } from "./computerSide.js";
 import { briefedObjective } from "./planning.js";
-import { SESSION_FORMAT, SESSION_VERSION, clearStoredSession, storeSession, type ResumedBattle } from "./session.js";
+import { SESSION_FORMAT, SESSION_VERSION, clearOrderDraft, clearStoredSession, loadOrderDraft, storeOrderDraft, storeSession, type ResumedBattle } from "./session.js";
 import { Debrief } from "./Debrief.js";
 import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
@@ -120,6 +120,10 @@ import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { applyMark, battleMarks, defaultChoices, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
 import { OrderForm } from "./components/OrderForm.js";
+import { ChartTab } from "./components/ChartTab.js";
+import { ChartList } from "./components/ChartList.js";
+import { CHART_HISTORY, isDrawnOnly, type ChartMeasure } from "./chart.js";
+import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
 const DANGER_CLOSE_M = 150;
@@ -200,6 +204,9 @@ export type ComputerRole = "defend" | "attack" | "opord";
 
 /** The scenarios OPORD mode is offered on: the first is decision 126's, Tel Azeka's company attack. */
 export const OPORD_SCENARIOS: readonly string[] = ["telAzekaAssault", "telAzekaAssault2"];
+
+/** How long the order being written waits, unchanged, before it is kept as a draft, in milliseconds. */
+const DRAFT_PAUSE_MS = 400;
 
 /** How long auto-play waits between turns, in milliseconds (OPORD mode). */
 const AUTOPLAY_DELAYS = [3000, 1500, 600] as const;
@@ -295,9 +302,49 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   /** Where the battle will offer the order's places, read once before anything moves. */
   // A resumed battle's are the ones saved: the forces have moved since.
   const [orderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
-  const [orderChoices, setOrderChoices] = useState<OrderChoices>(() => resume?.opord?.choices ?? defaultChoices(REFERENCE_ORDERS));
+  // …or, for a fresh battle, the order as it was last being written here (its chart with it), if one was kept.
+  const [orderChoices, setOrderChoices] = useState<OrderChoices>(
+    () => resume?.opord?.choices ?? (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? defaultChoices(REFERENCE_ORDERS),
+  );
   /** Which scout a click on an observation point places, kept to the scouts the order sends. */
   const [placingRaw, setPlacing] = useState(1);
+  /** Planning in two tabs, each the whole screen (decision 134): the order's words, and its chart. */
+  const [planTab, setPlanTab] = useState<"order" | "chart">("order");
+  const [chartSelected, setChartSelected] = useState<string | null>(null);
+  /** The battle chart: the order form's own, so both tabs name the same measures. */
+  const chart: readonly ChartMeasure[] = orderChoices.chart ?? [];
+  const setChart = (next: ChartMeasure[]) => setOrderChoices((c) => ({ ...c, chart: next }));
+  /** The charts to go back to (undo): the planning screen's, so both tabs' edits are taken back, and a tab left is not a history lost. */
+  const [chartHistory, setChartHistory] = useState<ChartMeasure[][]>([]);
+  const listRenaming = useRef<string | null>(null);
+  /** An edit from the order tab's list: one step to take back, a name typed being one step and not one a letter. */
+  const editChartFromList = (next: ChartMeasure[], renamingId?: string) => {
+    if (!renamingId || listRenaming.current !== renamingId) setChartHistory((h) => [...h.slice(-(CHART_HISTORY - 1)), [...chart]]);
+    listRenaming.current = renamingId ?? null;
+    setChart(next);
+  };
+  // The order being written is kept as it changes, until it is given (decision 134: a drawn chart is work).
+  // Not on opening: a battle only looked at must not overwrite the draft of another.
+  // Written once the player pauses, not on every move of a drag; what is still waiting is written on leaving.
+  const draftTouched = useRef(false);
+  const draftWaiting = useRef<OrderChoices | null>(null);
+  const writeDraft = () => {
+    const waiting = draftWaiting.current;
+    draftWaiting.current = null;
+    // Not once the order is given: the battle's own save carries it from there.
+    if (waiting && !ordered.current) storeOrderDraft(scenario.id, waiting);
+  };
+  useEffect(() => {
+    if (!draftTouched.current) {
+      draftTouched.current = true;
+      return;
+    }
+    if (!(opord && orderPlaces && !ordered.current && stage === "planning")) return;
+    draftWaiting.current = orderChoices;
+    const t = setTimeout(writeDraft, DRAFT_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [orderChoices]);
+  useEffect(() => writeDraft, []);
   const placing = orderPlaces ? Math.min(placingRaw, Math.max(1, scoutCount(orderChoices, orderPlaces.platoons.length))) : 1;
   const writtenOrder = orderOf(orderChoices, scenario.id, orderSide, game.timeLimit);
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons).map(orderProblemHe) : [];
@@ -776,7 +823,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       return;
     }
     setPlanned(true);
+    // Given: the battle's own save carries it from here.
+    draftWaiting.current = null;
+    clearOrderDraft();
     pushLog("הפקודה הוצאה — הפלוגה פועלת לפיה", "info", onlyFor(orderSide));
+    // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
+    const drawnOnly = chart.filter(isDrawnOnly).map((m) => m.name || kindHe(m.kind, m.fscm));
+    if (drawnOnly.length) pushLog(drawnOnlyNoticeHe(drawnOnly), "info", onlyFor(orderSide));
     logIntentNotes();
     handleEndPlanning();
   }
@@ -1904,6 +1957,75 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         </label>
       </header>
 
+      {stage === "planning" && opord && orderPlaces ? (
+        <>
+          <div className="plan-tabs" role="tablist">
+            <button role="tab" aria-selected={planTab === "order"} className={planTab === "order" ? "on" : ""} onClick={() => setPlanTab("order")}>
+              פקודת מבצע
+            </button>
+            <button role="tab" aria-selected={planTab === "chart"} className={planTab === "chart" ? "on" : ""} onClick={() => setPlanTab("chart")}>
+              מפת קרב{chart.length ? ` (${chart.length})` : ""}
+            </button>
+          </div>
+          {planTab === "chart" ? (
+            <ChartTab
+              width={scn.mapWidth}
+              height={scn.mapHeight}
+              terrain={game.terrain}
+              units={game.units.filter((u) => u.side === orderSide && !isGone(u))}
+              chart={chart}
+              onChart={setChart}
+              selectedId={chartSelected}
+              onSelect={setChartSelected}
+              history={chartHistory}
+              onHistory={(h) => {
+                // An edit or an undo on the chart ends a name being typed in the order tab's list.
+                listRenaming.current = null;
+                setChartHistory(h);
+              }}
+              marks={formMarks(orderPlaces, orderChoices)}
+              onMark={(id) => setOrderChoices((c) => applyMark(c, id, placing, orderPlaces.platoons.length))}
+              platoons={orderPlaces.platoons}
+              objective={orderPlaces.objective}
+            />
+          ) : (
+            <div className="order-tab">
+              <div className="panel order-tab-form">
+                <h3>
+                  <span className={`chip chip-${orderSide.toLowerCase()}`}>{orderSide}</span> פקודת מבצע
+                </h3>
+                <OrderForm
+                  ground={orderPlaces}
+                  choices={orderChoices}
+                  onChange={setOrderChoices}
+                  placing={placing}
+                  onPlacing={setPlacing}
+                  templates={REFERENCE_ORDERS}
+                  problems={orderProblems}
+                  {...(game.timeLimit !== undefined ? { timeLimit: game.timeLimit } : {})}
+                  onSubmit={handleIssueOrder}
+                />
+              </div>
+              <aside className="panel order-tab-chart">
+                <ChartList
+                  chart={chart}
+                  onChart={editChartFromList}
+                  platoons={orderPlaces.platoons}
+                  onShow={(id) => {
+                    setChartSelected(id);
+                    setPlanTab("chart");
+                  }}
+                />
+                {/* An order refused is said here: the planning tabs have no other log. Read by the same rule as the battle's log. */}
+                <LogPanel
+                  log={log}
+                  reader={human ?? (!showHandoff ? viewingSide : null)}
+                />
+              </aside>
+            </div>
+          )}
+        </>
+      ) : (
       <div className="main">
         <div className="map-wrap">
           {/* The data terms ask for this on the map itself, not only in a file header. */}
@@ -1960,36 +2082,15 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onFireAt={handleFireAt}
               onMoveTo={handleMoveTo}
               onTargetAt={handleTargetAt}
-              {...(opord && stage === "planning" && orderPlaces
-                ? { orderMarks: formMarks(orderPlaces, orderChoices), onOrderMark: (id: string) => setOrderChoices((c) => applyMark(c, id, placing, orderPlaces.platoons.length)) }
-                : opord && ordered.current && orderPlaces
-                  ? // The order's lines stay on the map once it is given: the limit of advance (decision 130).
-                    { orderMarks: battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes) }
-                  : {})}
+              {...(opord && ordered.current && orderPlaces
+                ? // The order's lines stay on the map once it is given (decision 130), and so does its chart (decision 134).
+                  { orderMarks: battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes), chart, chartToward: orderPlaces.objective }
+                : {})}
             />
           )}
         </div>
 
         <aside className="sidebar">
-          {stage === "planning" && opord && orderPlaces && (
-            <div className="panel">
-              <h3>
-                <span className={`chip chip-${orderSide.toLowerCase()}`}>{orderSide}</span> פקודת מבצע
-              </h3>
-              <OrderForm
-                ground={orderPlaces}
-                choices={orderChoices}
-                onChange={setOrderChoices}
-                placing={placing}
-                onPlacing={setPlacing}
-                templates={REFERENCE_ORDERS}
-                problems={orderProblems}
-                {...(game.timeLimit !== undefined ? { timeLimit: game.timeLimit } : {})}
-                onSubmit={handleIssueOrder}
-              />
-            </div>
-          )}
-
           {stage === "planning" && !opord && !showHandoff && planningSide && (
             <div className="panel">
               <h3>
@@ -2758,6 +2859,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           />
         </aside>
       </div>
+      )}
     </div>
   );
 }

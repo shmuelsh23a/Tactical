@@ -20,7 +20,15 @@ import { plannedName } from "./askedCompany.js";
 
 const listing = telAzekaAssaultListing;
 /** Decision 132's played-battle order. On `SEED` a request is granted on turn 15 and the line moves about 20 m. */
-const CHOICES: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), lanes: { "BLUE-1": "west", "BLUE-2": "east" } };
+const CHOICES: OrderChoices = {
+  ...defaultChoices(REFERENCE_ORDERS),
+  lanes: { "BLUE-1": "west", "BLUE-2": "east" },
+  // A battle chart beside the order (decision 134): drawn only for now, so the battle is the same one, and the save carries it.
+  chart: [
+    { id: "m1", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 500, y: 690 }, { x: 800, y: 710 }] },
+    { id: "m2", kind: "objective", name: "יעד 1", points: [{ x: 450, y: 420 }, { x: 600, y: 420 }, { x: 600, y: 540 }, { x: 450, y: 540 }] },
+  ],
+};
 const SEED = 1001;
 
 interface Battle {
@@ -91,6 +99,8 @@ function save(b: Battle): string {
 function resume(text: string): Battle {
   const back = resumeBattle(parseSession(text), listing);
   expect(back.ai).toBeInstanceOf(ComputerDefender);
+  // The form comes back as written, its chart with it.
+  expect(back.session.opord?.choices).toEqual(CHOICES);
   expect(back.ordered).toBeDefined();
   const s = back.session.opord!;
   return { g: back.game, defender: back.ai as ComputerDefender, ordered: back.ordered!, places: s.places };
@@ -174,6 +184,15 @@ describe("an OPORD battle, saved and resumed", () => {
       problem = e instanceof SessionError ? e.problem : e;
     }
     expect(problem).toBe("doesNotReplay");
+    // The chart is drawn on the map as it stands: a point of it that is not one is not a save of ours.
+    const badChart = structuredClone(good) as unknown as { opord: { choices: { chart: { points: unknown[] }[] } } };
+    badChart.opord.choices.chart[0]!.points[1] = { x: "500", y: 690 };
+    expect(() => parseSession(JSON.stringify(badChart))).toThrow(SessionError);
+    // …and a chart that is not the order's is a battle made under other rules, like any other form that is not.
+    const otherChart = structuredClone(good);
+    otherChart.opord!.choices.chart![0]!.points[0] = { x: 210, y: 700 };
+    expect(() => parseSession(JSON.stringify(otherChart))).not.toThrow();
+    expect(() => resumeBattle(parseSession(JSON.stringify(otherChart)), listing)).toThrow(SessionError);
     // An OPORD part with no computer holding the defence.
     const alone = structuredClone(good);
     delete alone.computer;

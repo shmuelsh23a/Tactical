@@ -88,7 +88,7 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { boundaryLanes, limitOfAdvanceM, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { boundaryLanes, drawnOnlyMeasures, limitOfAdvanceM, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
 
 const args = process.argv.slice(2);
@@ -227,6 +227,9 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     // …and its boundary (decision 132).
     const lanes = boundaryLanes(written);
     if (Object.keys(lanes).length) orderLoa = { ...orderLoa, boundary: lanes };
+    // A measure drawn on the battle chart and not carried out yet is ignored, and said so (decision 134, temporary).
+    const ignored = drawnOnlyMeasures(written);
+    if (ignored.length) console.error(`--opord: ${ignored.length} drawn-only measure${ignored.length === 1 ? "" : "s"} not acted on: ${ignored.map((x) => x.kind).join(", ")}`);
     const o = written;
     // An order is for its scenario and its side: played elsewhere its platoons and places mean something else.
     if (o.scenario !== id) throw new Error(`--opord: the order was written for ${o.scenario}, not ${id}`);

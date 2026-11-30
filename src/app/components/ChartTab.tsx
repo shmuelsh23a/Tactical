@@ -1,0 +1,648 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Point, Terrain, Unit } from "../../engine/index.js";
+import {
+  CHART_HISTORY,
+  FSCM_TYPES,
+  MAX_CHART_MEASURES,
+  clampToMap,
+  dist,
+  finishedPoints,
+  isDrawnOnly,
+  measureAt,
+  minPoints,
+  movedWithin,
+  needsPlatoon,
+  nextChartId,
+  shapeOf,
+  simplify,
+  smooth,
+  snapPoint,
+  withMeasure,
+  withPointAfter,
+  withPointAt,
+  withoutPoint,
+  type ChartKind,
+  type ChartMeasure,
+  type ChartShape,
+  type SnapKind,
+  type SnapSources,
+} from "../chart.js";
+import { DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SNAP_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { contourSegments } from "../contours.js";
+import { MAX_NAME_LENGTH, type FscmType } from "../order.js";
+import { renderUnitSymbol } from "../symbols.js";
+import { MeasureGraphic } from "./ChartGraphics.js";
+import type { OrderMark } from "./MapView.js";
+import { Relief, Roads, TerrainObjects } from "./Relief.js";
+
+/**
+ * The battle chart's own screen (decision 134; the author, 2026-11-30): the
+ * whole map, and on it the order's control measures drawn by hand — by
+ * clicking a line's bends or dragging it freehand — smoothed on request, and
+ * pulled onto the grid, the contours, the roads and the objects on the ground
+ * where the player wants them to be.
+ *
+ * It holds no chart of its own: the chart is the order form's (`OrderChoices`),
+ * so a measure named here is the one the order tab lists, and the order's own
+ * places (the objective, the observation points) stand on this map by name.
+ */
+interface ChartTabProps {
+  width: number;
+  height: number;
+  terrain: Terrain;
+  /** The side's own forces, where they start. */
+  units: readonly Unit[];
+  chart: readonly ChartMeasure[];
+  onChart: (chart: ChartMeasure[]) => void;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  /** The charts to go back to, the latest last: the planning screen's, so leaving the tab does not lose them. */
+  history: readonly ChartMeasure[][];
+  onHistory: (history: ChartMeasure[][]) => void;
+  /** The order's own places (`formMarks`): shown by name, and chosen by a click as on the order's map. */
+  marks: readonly OrderMark[];
+  onMark: (id: string) => void;
+  platoons: readonly string[];
+  /** Where the tasking puts the enemy: what a fire position's arrows point at. */
+  objective: Point;
+}
+
+/** What is in hand: nothing (select and edit), or a kind to draw. */
+type Tool = { kind: ChartKind; fscm?: FscmType } | null;
+
+interface View {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The grid a drawn point snaps to: the map's 100 m lines and the points half-way between them. */
+const GRID_SNAP_M = 50;
+/** Screen pixels: how near a point snaps, how near a click picks, how far a press travels before it is a drag. */
+const SNAP_PX = 12;
+const PICK_PX = 10;
+const DRAG_PX = 6;
+/** How closely a freehand stroke is followed, in screen pixels. */
+const FREEHAND_PX = 3;
+const MAX_ZOOM = 12;
+
+const SNAP_ORDER: readonly SnapKind[] = ["grid", "contour", "road", "feature"];
+
+function clientToMap(svg: SVGSVGElement, clientX: number, clientY: number): Point | null {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX;
+  pt.y = clientY;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return null;
+  const p = pt.matrixTransform(ctm.inverse());
+  return { x: p.x, y: p.y };
+}
+
+type Drag =
+  | { type: "pan"; from: { x: number; y: number }; view: View; moved: boolean }
+  // An edit is worked out from the chart as the press found it (`before`) and how far the pointer has come since,
+  // never from the last move's result: two moves between renders would otherwise lose one.
+  | { type: "vertex"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
+  | { type: "insert"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
+  | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
+  | { type: "draw"; from: { x: number; y: number }; raw: Point[]; freehand: boolean };
+
+export function ChartTab(props: ChartTabProps) {
+  const { width, height, terrain, chart, onChart, selectedId, onSelect, history, onHistory } = props;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [tool, setTool] = useState<Tool>(null);
+  const [draft, setDraft] = useState<Point[]>([]);
+  const [hover, setHover] = useState<{ point: Point; to: SnapKind | null } | null>(null);
+  const [stroke, setStroke] = useState<Point[] | null>(null);
+  const [view, setView] = useState<View>({ x: 0, y: 0, w: width, h: height });
+  const [snaps, setSnaps] = useState<Record<SnapKind, boolean>>({ grid: false, contour: false, road: true, feature: true });
+  const [showMarks, setShowMarks] = useState(true);
+  const [fscm, setFscm] = useState<FscmType>("coordinatedFireLine");
+  const [pixels, setPixels] = useState({ w: 900, h: 700 });
+  const drag = useRef<Drag | null>(null);
+  /** The measure whose name is being typed: one step to take back, not one a letter. */
+  const renaming = useRef<string | null>(null);
+  /** A chart holds no more than a save may carry. */
+  const full = chart.length >= MAX_CHART_MEASURES;
+
+  // The chart's size on screen: what a metre is in pixels, for symbols that read the same at any zoom.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => {
+      const r = svg.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) setPixels({ w: r.width, h: r.height });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  /** Map metres to a screen pixel (the view is fitted whole into the screen). */
+  const z = Math.max(view.w / pixels.w, view.h / pixels.h);
+
+  const contours = useMemo(() => {
+    if (!terrain.heightfield) return [];
+    const c = contourSegments(terrain.heightfield);
+    return [...c.minor, ...c.index];
+  }, [terrain.heightfield]);
+  const sources = useMemo((): SnapSources => {
+    const features: Point[][] = [];
+    const spots: Point[] = [];
+    for (const o of terrain.objects) {
+      if (o.footprint.shape === "circle") spots.push(o.footprint.center);
+      else features.push(o.footprint.points);
+    }
+    return {
+      ...(snaps.grid ? { grid: GRID_SNAP_M } : {}),
+      ...(snaps.contour ? { contours } : {}),
+      ...(snaps.road ? { roads: (terrain.roads ?? []).map((r) => r.points) } : {}),
+      ...(snaps.feature ? { features, spots } : {}),
+    };
+  }, [terrain, contours, snaps]);
+  const snapped = (p: Point) => snapPoint(p, sources, SNAP_PX * z);
+
+  const selected = chart.find((m) => m.id === selectedId) ?? null;
+  const shape: ChartShape | null = tool ? shapeOf(tool) : null;
+
+  /** The chart changed by the player: kept for undo. */
+  const remember = (before: readonly ChartMeasure[]) => onHistory([...history.slice(-(CHART_HISTORY - 1)), [...before]]);
+  function commit(next: ChartMeasure[], before: readonly ChartMeasure[] = chart) {
+    renaming.current = null;
+    remember(before);
+    onChart(next);
+  }
+  function undo() {
+    const back = history[history.length - 1];
+    if (!back) return;
+    renaming.current = null;
+    onHistory(history.slice(0, -1));
+    onChart(back);
+  }
+  function rename(id: string, name: string) {
+    if (renaming.current !== id) remember(chart);
+    renaming.current = id;
+    onChart(withMeasure(chart, id, (m) => ({ ...m, name })));
+  }
+
+  function pick(t: Tool) {
+    if (t && full) return;
+    setTool(t);
+    setDraft([]);
+    setStroke(null);
+    if (t) onSelect(null);
+  }
+
+  /** The draft made a measure of, if it has the points for one; whether it did. */
+  function finish(points: readonly Point[] = draft): boolean {
+    if (!tool || !shape || full) return false;
+    const pts = finishedPoints(points, shape, width, height, 0.5 * z);
+    if (!pts) return false;
+    const id = nextChartId(chart);
+    const kindFscm = tool.kind === "fscm" ? { fscm: tool.fscm ?? fscm } : {};
+    const m: ChartMeasure = {
+      id,
+      kind: tool.kind,
+      name: defaultName(chart, tool.kind, kindFscm.fscm),
+      points: pts,
+      ...kindFscm,
+      ...(needsPlatoon(tool.kind) && props.platoons[0] ? { platoon: props.platoons[0] } : {}),
+    };
+    commit([...chart, m]);
+    setDraft([]);
+    setStroke(null);
+    setTool(null);
+    onSelect(id);
+    return true;
+  }
+
+  function remove(id: string) {
+    commit(chart.filter((m) => m.id !== id));
+    if (selectedId === id) onSelect(null);
+  }
+
+  // The keyboard: finish, cancel, take back, delete. Not while a name is being typed.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      // Enter on a button presses the button, and nothing else.
+      if (e.key === "Enter" && el?.tagName === "BUTTON") return;
+      if (e.key === "Enter" && tool) finish();
+      else if (e.key === "Escape") {
+        if (draft.length) setDraft([]);
+        else if (tool) setTool(null);
+        else onSelect(null);
+      } else if (e.key === "Backspace" && draft.length) setDraft(draft.slice(0, -1));
+      else if ((e.key === "Delete" || e.key === "Backspace") && selectedId && !tool) remove(selectedId);
+      else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") undo();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // ---- the view: zoom about the pointer, never past the whole map ----
+
+  function zoomAbout(at: Point, factor: number) {
+    setView((v) => {
+      const w = Math.min(width, Math.max(width / MAX_ZOOM, v.w * factor));
+      const h = (w * height) / width;
+      const fx = (at.x - v.x) / v.w;
+      const fy = (at.y - v.y) / v.h;
+      return held({ x: at.x - fx * w, y: at.y - fy * h, w, h });
+    });
+  }
+  const held = (v: View): View => ({ ...v, x: Math.max(0, Math.min(width - v.w, v.x)), y: Math.max(0, Math.min(height - v.h, v.y)) });
+  const centre = (): Point => ({ x: view.x + view.w / 2, y: view.y + view.h / 2 });
+
+  // ---- the pointer ----
+
+  function mapPoint(e: { clientX: number; clientY: number }): Point | null {
+    return svgRef.current ? clientToMap(svgRef.current, e.clientX, e.clientY) : null;
+  }
+
+  function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    const p = mapPoint(e);
+    if (!p) return;
+    try {
+      // A drag that leaves the chart still ends on it.
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer the browser no longer tracks: the drag works without the capture.
+    }
+    const screen = { x: e.clientX, y: e.clientY };
+    // The middle or right button moves the map, whatever is in hand.
+    if (e.button !== 0) {
+      drag.current = { type: "pan", from: screen, view, moved: false };
+      return;
+    }
+    if (tool) {
+      drag.current = { type: "draw", from: screen, raw: [p], freehand: false };
+      return;
+    }
+    // Nothing in hand: a corner of the selected measure, a measure, or the map.
+    if (selected) {
+      const reach = PICK_PX * z;
+      const at = selected.points.findIndex((q) => dist(q, p) <= reach);
+      if (at >= 0) {
+        drag.current = { type: "vertex", id: selected.id, index: at, from: screen, before: [...chart], moved: false };
+        return;
+      }
+      const sh = shapeOf(selected);
+      if (sh !== "point") {
+        const n = sh === "area" ? selected.points.length : selected.points.length - 1;
+        for (let i = 0; i < n; i++) {
+          const a = selected.points[i]!;
+          const b = selected.points[(i + 1) % selected.points.length]!;
+          if (dist({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, p) <= reach) {
+            drag.current = { type: "insert", id: selected.id, index: i, from: screen, before: [...chart], moved: false };
+            return;
+          }
+        }
+      }
+    }
+    const hit = measureAt(chart, p, PICK_PX * z);
+    if (hit) {
+      onSelect(hit.id);
+      drag.current = { type: "body", id: hit.id, start: p, from: screen, before: [...chart], moved: false };
+      return;
+    }
+    drag.current = { type: "pan", from: screen, view, moved: false };
+  }
+
+  function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
+    const p = mapPoint(e);
+    if (!p) return;
+    const d = drag.current;
+    if (!d) {
+      setHover(tool ? snapped(p) : null);
+      return;
+    }
+    const far = (from: { x: number; y: number }) => Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX;
+    if (d.type === "pan") {
+      if (!d.moved && !far(d.from)) return;
+      d.moved = true;
+      setView(held({ ...d.view, x: d.view.x - (e.clientX - d.from.x) * z, y: d.view.y - (e.clientY - d.from.y) * z }));
+    } else if (d.type === "draw") {
+      if (shape === "point") return;
+      if (!d.freehand && !far(d.from)) return;
+      d.freehand = true;
+      d.raw.push(p);
+      setStroke([...d.raw]);
+    } else {
+      // A press that has not travelled is a click, not an edit: a corner is not nudged by being clicked.
+      if (!d.moved && !far(d.from)) return;
+      d.moved = true;
+      const to = () => clampToMap([snapped(p).point], width, height)[0]!;
+      if (d.type === "vertex") onChart(withMeasure(d.before, d.id, (m) => withPointAt(m, d.index, to())));
+      // The half-way handle becomes a corner as soon as it is pulled.
+      else if (d.type === "insert") onChart(withMeasure(d.before, d.id, (m) => withPointAfter(m, d.index, to())));
+      else onChart(withMeasure(d.before, d.id, (m) => movedWithin(m, p.x - d.start.x, p.y - d.start.y, width, height)));
+    }
+  }
+
+  function onPointerUp(e: React.PointerEvent<SVGSVGElement>) {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const p = mapPoint(e);
+    if (d.type === "pan") {
+      // A click on the map with nothing in hand lets go of the selection.
+      if (!d.moved && e.button === 0 && !tool) onSelect(null);
+      return;
+    }
+    if (d.type === "draw") {
+      if (!p || !shape) return;
+      if (d.freehand) {
+        // The stroke reduced to its bends, each pulled onto what it passes over where snapping is on.
+        const bends = simplify(d.raw, FREEHAND_PX * z).map((q) => snapped(q).point);
+        setStroke(null);
+        setDraft([...draft, ...bends]);
+        return;
+      }
+      const at = snapped(p).point;
+      if (shape === "point") finish([at]);
+      else setDraft([...draft, at]);
+      return;
+    }
+    // An edit that moved something is one step to take back.
+    if (d.moved) {
+      renaming.current = null;
+      remember(d.before);
+    }
+  }
+
+  /** The pointer taken away mid-drag (a call, a gesture of the system's): the edit is put back, the stroke dropped. */
+  function onPointerCancel() {
+    const d = drag.current;
+    drag.current = null;
+    setStroke(null);
+    if (d && "before" in d && d.moved) onChart(d.before);
+  }
+
+  function onDoubleClick(e: React.MouseEvent<SVGSVGElement>) {
+    if (tool) {
+      // Both clicks of the double-click have put a point down: the second, a hair from the first, is not a bend.
+      const bends = draft.slice(0, -1);
+      if (!finish(bends)) setDraft(bends);
+      return;
+    }
+    // A double-click on a corner of the selected measure takes the corner out, where the shape can spare one.
+    const p = mapPoint(e);
+    if (!p || !selected || selected.points.length <= minPoints(shapeOf(selected))) return;
+    const at = selected.points.findIndex((q) => dist(q, p) <= PICK_PX * z);
+    if (at >= 0) commit(withMeasure(chart, selected.id, (m) => withoutPoint(m, at)));
+  }
+
+  // ---- what is drawn ----
+
+  const gridLines: React.ReactNode[] = [];
+  for (let x = 0; x <= width; x += 100) gridLines.push(<line key={`vx${x}`} x1={x} y1={0} x2={x} y2={height} className="grid" />);
+  for (let y = 0; y <= height; y += 100) gridLines.push(<line key={`hy${y}`} x1={0} y1={y} x2={width} y2={y} className="grid" />);
+
+  const draftLine = [...draft, ...(hover && draft.length ? [hover.point] : [])];
+  const closing = shape === "area" && draft.length >= 2;
+  const handle = 5 * z;
+  const tools = (sh: ChartShape) =>
+    kindsByShape(sh).map((k) => (
+      <button key={k} className={tool?.kind === k ? "on" : ""} disabled={full} onClick={() => pick(tool?.kind === k ? null : { kind: k })}>
+        {kindHe(k)}
+      </button>
+    ));
+  const edit = (change: (m: ChartMeasure) => ChartMeasure) => selected && commit(withMeasure(chart, selected.id, change));
+
+  return (
+    <div className="chart-tab">
+      <div className="chart-map">
+        <svg
+          ref={svgRef}
+          className={`map chart${tool ? " chart-drawing" : ""}`}
+          viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          preserveAspectRatio="xMidYMid meet"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onPointerLeave={() => setHover(null)}
+          onDoubleClick={onDoubleClick}
+          onWheel={(e) => {
+            const p = mapPoint(e);
+            if (p) zoomAbout(p, e.deltaY > 0 ? 1.2 : 1 / 1.2);
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <rect x={0} y={0} width={width} height={height} className="map-bg" />
+          <Relief terrain={terrain} width={width} height={height} />
+          <g>{gridLines}</g>
+          {terrain.roads && <Roads roads={terrain.roads} />}
+          <TerrainObjects objects={terrain.objects} />
+
+          {/* The order's own places, by name: a click chooses one, as on the order's map. */}
+          {showMarks &&
+            props.marks.map((m) => (
+              <g
+                key={`mark-${m.id}`}
+                className={`order-mark order-${m.kind}${m.chosen ? " chosen" : ""}`}
+                onPointerDown={(e) => {
+                  if (tool || e.button !== 0) return;
+                  e.stopPropagation();
+                  props.onMark(m.id);
+                }}
+              >
+                {m.to ? <line x1={m.at.x} y1={m.at.y} x2={m.to.x} y2={m.to.y} /> : <circle cx={m.at.x} cy={m.at.y} r={m.kind === "objective" ? 40 : 22} />}
+                <text x={m.kind === "objective" ? m.at.x - 40 : m.at.x + 26} y={m.kind === "objective" ? m.at.y - 50 : m.at.y + 6}>
+                  {m.label}
+                </text>
+              </g>
+            ))}
+
+          <g className="chart-units">
+            {props.units.map((u) => {
+              const sym = renderUnitSymbol(u, 30);
+              return <image key={u.id} href={sym.dataUrl} x={u.position.x - sym.anchor.x} y={u.position.y - sym.anchor.y} width={sym.width} height={sym.height} />;
+            })}
+          </g>
+
+          {chart.map((m) => (
+            <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} blocked={isDrawnOnly(m)} />
+          ))}
+
+          {/* The selected measure's corners, and a handle half-way along each side to pull a new corner from. */}
+          {selected && !tool && (
+            <g className="chart-handles">
+              {shapeOf(selected) !== "point" &&
+                selected.points.map((a, i) => {
+                  const last = i === selected.points.length - 1;
+                  if (last && shapeOf(selected) !== "area") return null;
+                  const b = selected.points[(i + 1) % selected.points.length]!;
+                  return <circle key={`mid${i}`} className="chart-handle-mid" cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} r={handle * 0.7} strokeWidth={z} />;
+                })}
+              {selected.points.map((p, i) => (
+                <circle key={`v${i}`} className="chart-handle" cx={p.x} cy={p.y} r={handle} strokeWidth={1.5 * z} />
+              ))}
+            </g>
+          )}
+
+          {/* What is being drawn: the bends so far, the next one under the pointer, a freehand stroke as it goes. */}
+          {tool && (
+            <g className="chart-draft" strokeWidth={2 * z}>
+              {draftLine.length > 1 && <polyline points={draftLine.map((p) => `${p.x},${p.y}`).join(" ")} />}
+              {closing && hover && <line className="chart-draft-close" x1={hover.point.x} y1={hover.point.y} x2={draft[0]!.x} y2={draft[0]!.y} strokeDasharray={`${6 * z} ${5 * z}`} />}
+              {stroke && stroke.length > 1 && <polyline className="chart-stroke" points={stroke.map((p) => `${p.x},${p.y}`).join(" ")} />}
+              {draft.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={3.5 * z} />
+              ))}
+              {hover && <circle className={`chart-cursor${hover.to ? " snapped" : ""}`} cx={hover.point.x} cy={hover.point.y} r={(hover.to ? 7 : 4) * z} />}
+            </g>
+          )}
+        </svg>
+        <div className="chart-zoom">
+          <button onClick={() => zoomAbout(centre(), 1 / 1.5)} title="התקרב">
+            +
+          </button>
+          <button onClick={() => zoomAbout(centre(), 1.5)} title="התרחק">
+            −
+          </button>
+          <button onClick={() => setView({ x: 0, y: 0, w: width, h: height })} title="כל המפה">
+            ⤢
+          </button>
+        </div>
+        {tool && shape && (
+          <div className="chart-status">
+            <strong>{kindHe(tool.kind, tool.kind === "fscm" ? (tool.fscm ?? fscm) : undefined)}</strong> — {DRAW_HINT_HE[shape]}
+            {hover?.to ? ` · נצמד: ${SNAP_HE[hover.to]}` : ""}
+            {shape !== "point" && (
+              <>
+                {" "}
+                <button onClick={() => finish()} disabled={draft.length < minPoints(shape)}>
+                  סיים
+                </button>
+                <button onClick={() => setDraft(draft.slice(0, -1))} disabled={!draft.length}>
+                  בטל נקודה
+                </button>
+              </>
+            )}
+            <button onClick={() => pick(null)}>ביטול</button>
+          </div>
+        )}
+        <div className="attribution">© OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)</div>
+      </div>
+
+      <aside className="chart-palette">
+        <div className="panel">
+          <h3>שרטוט</h3>
+          <button className={`chart-select${tool ? "" : " on"}`} onClick={() => pick(null)}>
+            בחירה ועריכה
+          </button>
+          {(["line", "point", "area"] as const).map((sh) => (
+            <div key={sh} className="chart-tools">
+              <h4>{SHAPE_HE[sh]}</h4>
+              <div className="chart-tool-row">{tools(sh)}</div>
+            </div>
+          ))}
+          <div className="chart-tools">
+            <h4>תיאום אש</h4>
+            <div className="chart-tool-row">
+              <select value={fscm} onChange={(e) => setFscm(e.target.value as FscmType)}>
+                {FSCM_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {FSCM_HE[t]}
+                  </option>
+                ))}
+              </select>
+              <button className={tool?.kind === "fscm" ? "on" : ""} disabled={full} onClick={() => pick(tool?.kind === "fscm" ? null : { kind: "fscm", fscm })}>
+                שרטט
+              </button>
+            </div>
+          </div>
+          <p className="hint">גרירה במפה מזיזה אותה, הגלגלת מקרבת. לחיצה כפולה על פינה מוחקת אותה.</p>
+          {full && <p className="hint warn">במפת קרב עד {MAX_CHART_MEASURES} אמצעי בקרה.</p>}
+        </div>
+
+        <div className="panel">
+          <h3>הצמדה</h3>
+          <div className="chart-tool-row">
+            {SNAP_ORDER.map((k) => (
+              <button key={k} className={snaps[k] ? "on" : ""} onClick={() => setSnaps({ ...snaps, [k]: !snaps[k] })}>
+                {SNAP_HE[k]}
+              </button>
+            ))}
+          </div>
+          <label className="chart-check">
+            <input type="checkbox" checked={showMarks} onChange={(e) => setShowMarks(e.target.checked)} /> הצג את מקומות הפקודה שהמשחק מציע
+          </label>
+        </div>
+
+        {selected && (
+          <div className="panel chart-selected">
+            <h3>{kindHe(selected.kind, selected.fscm)}</h3>
+            <label>
+              שם
+              <input value={selected.name} maxLength={MAX_NAME_LENGTH} onChange={(e) => rename(selected.id, e.target.value)} />
+            </label>
+            {(needsPlatoon(selected.kind) || selected.kind === "triggerLine") && (
+              <label>
+                מחלקה
+                <select
+                  value={selected.platoon ?? ""}
+                  onChange={(e) =>
+                    edit((m) => {
+                      const { platoon: _was, ...rest } = m;
+                      return e.target.value ? { ...rest, platoon: e.target.value } : rest;
+                    })
+                  }
+                >
+                  {!needsPlatoon(selected.kind) && <option value="">כל הפלוגה</option>}
+                  {props.platoons.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selected.kind === "axisOfAdvance" && (
+              <label>
+                רוחב הציר (מ')
+                <input type="number" min={10} max={400} step={10} value={selected.widthM ?? 60} onChange={(e) => edit((m) => ({ ...m, widthM: Math.max(10, Math.min(400, Number(e.target.value) || 60)) }))} />
+              </label>
+            )}
+            {isDrawnOnly(selected) && <p className="hint warn">{DRAWN_ONLY_HE}</p>}
+            <div className="chart-tool-row">
+              {shapeOf(selected) !== "point" && (
+                <button onClick={() => edit((m) => ({ ...m, points: smooth(m.points, shapeOf(m) === "area", z) }))} disabled={selected.points.length < 3}>
+                  החלק
+                </button>
+              )}
+              <button onClick={() => remove(selected.id)}>מחק</button>
+            </div>
+          </div>
+        )}
+
+        <div className="panel chart-list">
+          <h3>במפת הקרב ({chart.length})</h3>
+          {chart.length === 0 && <p className="hint">עדיין לא שורטט דבר. בחר אמצעי בקרה ושרטט אותו במפה.</p>}
+          <ul>
+            {chart.map((m) => (
+              <li key={m.id} className={m.id === selectedId ? "sel" : ""} onClick={() => (pick(null), onSelect(m.id))}>
+                {m.name || kindHe(m.kind, m.fscm)} <span className="muted">· {kindHe(m.kind, m.fscm)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="chart-tool-row">
+            <button onClick={undo} disabled={!history.length}>
+              בטל פעולה
+            </button>
+            <button onClick={() => (commit([]), onSelect(null))} disabled={!chart.length}>
+              נקה הכול
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

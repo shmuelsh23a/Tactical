@@ -3,6 +3,7 @@ import { ComputerAttacker, ComputerDefender, type AttackerSnapshot, type Compute
 import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
 import { battleMarks, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
+import { isChart } from "./chart.js";
 import { OrderedAttacker, type OrderGround, type OrderedSnapshot } from "./orderedAttacker.js";
 
 /**
@@ -195,12 +196,9 @@ function formMakesOrder(s: OpordSession, scenarioId: string): boolean {
   return canonicalJson(orderOf(s.choices, scenarioId, s.attacker.side).execution) === canonicalJson(s.attacker.order.execution);
 }
 
-function isOpordShape(o: unknown): boolean {
-  if (!isObject(o) || !isCount(o.notesTold)) return false;
-  const c = o.choices;
-  const p = o.places;
-  const a = o.attacker;
-  const choicesOk =
+/** The order form's choices, every field the map reads as it stands; the rest is proved by building the order from them. */
+function isChoicesShape(c: unknown): boolean {
+  return (
     isObject(c) &&
     Array.isArray(c.posts) &&
     c.posts.every(isCount) &&
@@ -209,7 +207,18 @@ function isOpordShape(o: unknown): boolean {
     isRecord(c.sectors, isHalf) &&
     isRecord(c.lanes, isHalf) &&
     isCount(c.loa) &&
-    typeof c.axis === "string";
+    typeof c.axis === "string" &&
+    // The battle chart (decision 134): drawn on the map as it stands, so every point of it is checked.
+    (c.chart === undefined || isChart(c.chart))
+  );
+}
+
+function isOpordShape(o: unknown): boolean {
+  if (!isObject(o) || !isCount(o.notesTold)) return false;
+  const c = o.choices;
+  const p = o.places;
+  const a = o.attacker;
+  const choicesOk = isChoicesShape(c);
   const placesOk =
     isObject(p) &&
     isPoint(p.objective) &&
@@ -375,6 +384,56 @@ export function storeSession(session: Session): boolean {
   } catch {
     // Private browsing, quota: the battle goes on unsaved.
     return false;
+  }
+}
+
+/** Where the browser keeps the order being written (OPORD mode), until it is given. */
+export const ORDER_DRAFT_KEY = "tactical.orderDraft";
+/**
+ * The draft's own version: raised whenever the form's choices gain or change a field a screen reads, so a draft
+ * written before is dropped rather than proved again by checks that do not know the new field.
+ */
+export const ORDER_DRAFT_VERSION = 1;
+
+/**
+ * Keep the order being written and its battle chart (decision 134): a chart
+ * drawn by hand is work, and a reload before the order is given would
+ * otherwise lose it. One draft, for one scenario; false when it could not be kept.
+ */
+export function storeOrderDraft(scenarioId: string, choices: OrderChoices): boolean {
+  try {
+    window.localStorage.setItem(ORDER_DRAFT_KEY, JSON.stringify({ version: ORDER_DRAFT_VERSION, scenarioId, choices }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The draft kept for `scenarioId`, if there is one the screen can build from:
+ * untrusted input like any save, so its shape is checked, and the order and
+ * the map's marks are built from it once here — a draft that cannot be is
+ * dropped, never a planning screen that fails on every reload.
+ */
+export function loadOrderDraft(scenarioId: string, side: Side, places: OrderGround): OrderChoices | null {
+  try {
+    const text = window.localStorage.getItem(ORDER_DRAFT_KEY);
+    const raw: unknown = text ? JSON.parse(text) : null;
+    if (!isObject(raw) || raw.version !== ORDER_DRAFT_VERSION || raw.scenarioId !== scenarioId || !isChoicesShape(raw.choices)) return null;
+    const choices = raw.choices as unknown as OrderChoices;
+    orderOf(choices, scenarioId, side);
+    battleMarks(formMarks(places, choices), undefined, choices.lanes);
+    return choices;
+  } catch {
+    return null;
+  }
+}
+
+export function clearOrderDraft(): void {
+  try {
+    window.localStorage.removeItem(ORDER_DRAFT_KEY);
+  } catch {
+    // Nothing to clear, or nowhere to clear it from.
   }
 }
 

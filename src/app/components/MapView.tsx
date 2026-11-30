@@ -18,6 +18,11 @@ import type { ActivationPhase } from "../hotseat.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
+import { MeasureGraphic } from "./ChartGraphics.js";
+import { isDrawnOnly, type ChartMeasure } from "../chart.js";
+
+/** The map's size on screen the chart's symbols are sized for, in pixels (the battle map does not zoom). */
+const CHART_SCREEN_PX = 900;
 
 /**
  * One force's order as the map draws it: the leg still to march, and the enemy
@@ -122,6 +127,9 @@ interface MapViewProps {
    * each clickable to choose it, the chosen ones marked.
    */
   orderMarks?: readonly OrderMark[];
+  /** The battle chart's drawn measures (decision 134), and where a fire position's arrows point. */
+  chart?: readonly ChartMeasure[];
+  chartToward?: Point;
   onOrderMark?: (id: string) => void;
   onSelectUnit: (id: string) => void;
   onFireAt: (id: string) => void;
@@ -306,6 +314,12 @@ export function MapView(props: MapViewProps) {
           </text>
         </g>
       ))}
+      {/* The chart under the order's own marks and the forces: its lines never take a click. */}
+      <g className="chart-on-map">
+        {(props.chart ?? []).map((m) => (
+          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} blocked={isDrawnOnly(m)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
+        ))}
+      </g>
       {(props.orderMarks ?? []).map((m) => (
         <g
           key={`order-${m.id}`}

@@ -1,7 +1,8 @@
-import { ORDER_VERSION, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
+import { ORDER_VERSION, measuresInForce, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
 import type { ReferenceOrder } from "./referenceOrders.js";
 import type { Side } from "../engine/index.js";
 import { boundaryEnds, boundaryFrom, limitOfAdvanceFrom, sectorsFrom, type SectorHalf } from "./drill.js";
+import { chartMeasures, chartOf, type ChartMeasure } from "./chart.js";
 
 /**
  * The order form's model (OPORD mode, decision 128): the choices the form
@@ -49,6 +50,8 @@ export interface OrderChoices {
   sectors: Record<string, SectorHalf>;
   /** Each laned platoon's lane under the boundary (decision 132); none named, no boundary. */
   lanes: Record<string, SectorHalf>;
+  /** The measures drawn on the battle chart (decision 134); absent in a save made before it. */
+  chart?: ChartMeasure[];
 }
 
 export const OBJECTIVE_NAME = "OBJ";
@@ -113,6 +116,8 @@ export function orderOf(c: OrderChoices, scenario: string, side: Side, byTurn?: 
       name: "CP 1",
       at: c.axis === "scoutPost" ? { suggested: "scoutPost" } : c.axis === "flank" ? { suggested: "flank" } : { suggested: "flank", side: c.axis },
     });
+  // The battle chart's drawn measures, after the form's own (decision 134).
+  measures.push(...chartMeasures(c.chart ?? []));
   const scouts = c.scouts === "onePerPlatoon" ? undefined : c.scouts;
   const posts = c.posts.slice(0, scouts ?? c.posts.length);
   // A post left as the engine's own choice for that scout is not written: the order says only what the player set.
@@ -141,7 +146,10 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
   const ex = o.execution;
   const hHour = hHourOf(ex.timeOfAttack);
   if (!hHour) return undefined;
-  const m = <K extends ControlMeasure["kind"]>(k: K) => ex.measures.find((x): x is Extract<ControlMeasure, { kind: K }> => x.kind === k);
+  // The form's own measures are the ones in force: one only drawn on the chart is the chart's, read below.
+  const formed = measuresInForce(o);
+  const m = <K extends ControlMeasure["kind"]>(k: K) => formed.find((x): x is Extract<ControlMeasure, { kind: K }> => x.kind === k);
+  const chart = chartOf(ex.measures);
   const ap = m("assaultPosition");
   const cp = m("checkpoint");
   const at = cp && "suggested" in cp.at ? cp.at : undefined;
@@ -163,8 +171,9 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
     policy: ex.fires.policy,
     holdFireUntilHHour: ex.fires.holdUntilTimeOfAttack,
     loa: m("limitOfAdvance")?.beyondM ?? 0,
-    sectors: Object.fromEntries(ex.measures.flatMap((x) => (x.kind === "sectorOfFire" ? [[x.platoon, x.primary]] : []))),
+    sectors: Object.fromEntries(formed.flatMap((x) => (x.kind === "sectorOfFire" && x.primary ? [[x.platoon, x.primary] as const] : []))),
     lanes: { ...(m("boundary")?.lanes ?? {}) },
+    ...(chart.length ? { chart } : {}),
   };
 }
 

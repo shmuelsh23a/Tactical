@@ -1,11 +1,11 @@
 import { memo, useMemo } from "react";
 import {
   groundHeight,
-  type Heightfield,
   type MapLine,
   type MapObject,
   type Terrain,
 } from "../../engine/index.js";
+import { contourSegments, segmentsPath } from "../contours.js";
 
 /**
  * The ground as the map draws it (rules decision 15): a shaded relief with a
@@ -16,10 +16,6 @@ import {
 
 /** Metres between pixels of the shaded relief. */
 const SHADE_STEP_M = 5;
-/** Metres between contour lines, and between the heavier index contours. */
-const CONTOUR_M = 10;
-const INDEX_CONTOUR_M = 50;
-
 /**
  * Hillshade with a hypsometric tint, lit from the north-west, as a data URL
  * for an SVG `<image>`. One pixel per {@link SHADE_STEP_M}; the browser
@@ -72,57 +68,6 @@ function reliefImage(terrain: Terrain, width: number, height: number): string | 
   return canvas.toDataURL();
 }
 
-/**
- * Contour lines by marching squares over the heightfield's own grid. Returns
- * one SVG path per family: the ordinary contours and the heavier index ones.
- */
-function contourPaths(hf: Heightfield): { minor: string; index: string } {
-  const ox = hf.origin?.x ?? 0;
-  const oy = hf.origin?.y ?? 0;
-  const s = hf.spacing;
-  const at = (r: number, c: number) => hf.heights[r * hf.columns + c] ?? 0;
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const v of hf.heights) {
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
-  }
-  const minor: string[] = [];
-  const index: string[] = [];
-  const first = Math.ceil(lo / CONTOUR_M) * CONTOUR_M;
-  for (let level = first; level <= hi; level += CONTOUR_M) {
-    const out = level % INDEX_CONTOUR_M === 0 ? index : minor;
-    for (let r = 0; r < hf.rows - 1; r++) {
-      for (let c = 0; c < hf.columns - 1; c++) {
-        const z00 = at(r, c);
-        const z10 = at(r, c + 1);
-        const z11 = at(r + 1, c + 1);
-        const z01 = at(r + 1, c);
-        const idx =
-          (z00 >= level ? 1 : 0) | (z10 >= level ? 2 : 0) | (z11 >= level ? 4 : 0) | (z01 >= level ? 8 : 0);
-        if (idx === 0 || idx === 15) continue;
-        const frac = (a: number, b: number) => (level - a) / (b - a);
-        const top = () => `${ox + (c + frac(z00, z10)) * s} ${oy + r * s}`;
-        const right = () => `${ox + (c + 1) * s} ${oy + (r + frac(z10, z11)) * s}`;
-        const bottom = () => `${ox + (c + frac(z01, z11)) * s} ${oy + (r + 1) * s}`;
-        const left = () => `${ox + c * s} ${oy + (r + frac(z00, z01)) * s}`;
-        const seg = (a: () => string, b: () => string) => out.push(`M${a()}L${b()}`);
-        switch (idx) {
-          case 1: case 14: seg(left, top); break;
-          case 2: case 13: seg(top, right); break;
-          case 3: case 12: seg(left, right); break;
-          case 4: case 11: seg(right, bottom); break;
-          case 5: seg(left, top); seg(right, bottom); break;
-          case 6: case 9: seg(top, bottom); break;
-          case 7: case 8: seg(left, bottom); break;
-          case 10: seg(top, right); seg(bottom, left); break;
-        }
-      }
-    }
-  }
-  return { minor: minor.join(""), index: index.join("") };
-}
-
 export function Relief({
   terrain,
   width,
@@ -136,7 +81,11 @@ export function Relief({
   // The shading reads the heightfield alone: a building damaged or brought
   // down (rules decision 76) gives a new terrain, not new ground to shade.
   const image = useMemo(() => (hf ? reliefImage({ heightfield: hf, objects: [] }, width, height) : null), [hf, width, height]);
-  const contours = useMemo(() => (hf ? contourPaths(hf) : null), [hf]);
+  const contours = useMemo(() => {
+    if (!hf) return null;
+    const c = contourSegments(hf);
+    return { minor: segmentsPath(c.minor), index: segmentsPath(c.index) };
+  }, [hf]);
   if (!hf) return null;
   return (
     <g className="relief">
