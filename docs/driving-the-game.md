@@ -115,6 +115,20 @@ measurement of anything here comes out around twice its settled cost.
   `(await import('/src/engine/index.ts')).theThing`. If that answers correctly
   and the page renders, the errors are history.
 
+**Planting a position** is cheaper than playing to it (used 2026-11-30 for
+decision 133). In the page, build a `Game` from the engine barrel with the
+forces where you want them (`terrain: FLAT_GROUND` is fine; add
+`trackIntel: true` or the debrief offers the umpire's view only), call
+`beginTurn()` and `advanceToPhase("combat")`, then `storeSession` a `Session`
+from `/src/app/session.ts`: any listed `scenarioId` (only its extent and
+title are read), `toRecording()`, `stateDigest(game)`, and `ui` with
+`stage: "activation"`, `activations: buildActivations(initiativeOrder)` and
+`actIndex` at the side's combat activation. Reload with `&saved=1`. To find
+a seed where a roll comes out the way you need, run the same action on fresh
+games in a loop in the page first. The same recording goes straight into the
+debrief through the header's `input[type=file]` (not there while the debrief
+is open; `חזרה למשחק` first).
+
 Once a position is set up, a **recording is the cheap way back to it**: save
 one (`שמור הקלטה`), then `replayGame()` reconstructs that exact state without
 replaying the clicks. For engine-only checks, building a recording in a test is
