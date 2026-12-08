@@ -236,6 +236,7 @@ function isOpordShape(o: unknown): boolean {
     Array.isArray(p.flanks) &&
     p.flanks.every((f: unknown) => isObject(f) && (f.side === "west" || f.side === "east") && isPoint(f.at)) &&
     (p.assaultPosition === undefined || isPoint(p.assaultPosition)) &&
+    (p.assaultPlaces === undefined || isPoints(p.assaultPlaces)) &&
     isPoints(p.planned) &&
     isStringArray(p.platoons);
   const counts = (x: unknown) => isPairs(x, isCount);

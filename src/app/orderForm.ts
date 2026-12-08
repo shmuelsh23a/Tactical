@@ -5,7 +5,7 @@ import { BOUNDARY_SHORT_M, boundaryEnds, boundaryFrom, limitOfAdvanceFrom, secto
 import { HOLD_SHORT_M } from "./company.js";
 import { MAX_CHART_MEASURES, chartInForce, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
 import { defaultName } from "./chartText.js";
-import { clipAreaToMap, clipSegmentToMap, ringRound } from "./polyline.js";
+import { clipAreaToMap, clipSegmentToMap, hullRound, ringRound } from "./polyline.js";
 
 /**
  * The order form's model (OPORD mode, decision 128): the choices the form
@@ -344,7 +344,7 @@ const SECTOR_LINE_M = 400;
 
 /** The places the form draws, from what the battle will offer and what is chosen. */
 export function formMarks(
-  ground: { objective: { x: number; y: number }; startLine: { x: number; y: number }; observationPoints: readonly { x: number; y: number }[]; flanks: readonly { side: "west" | "east"; at: { x: number; y: number } }[]; assaultPosition: { x: number; y: number } | undefined; planned: readonly { x: number; y: number }[]; platoons: readonly string[] },
+  ground: { objective: { x: number; y: number }; startLine: { x: number; y: number }; observationPoints: readonly { x: number; y: number }[]; flanks: readonly { side: "west" | "east"; at: { x: number; y: number } }[]; assaultPosition: { x: number; y: number } | undefined; assaultPlaces?: readonly { x: number; y: number }[]; planned: readonly { x: number; y: number }[]; platoons: readonly string[] },
   all: OrderChoices,
 ): FormMark[] {
   // What a drawn measure replaces is the chart's to show, not the form's (decision 134, step 2).
@@ -404,10 +404,15 @@ export function formMarks(
  * How big the game's suggestions are drawn when they are made measures to
  * move (⚠️ ours, tentative): the objective as wide as the drill's own radius
  * for "on the objective" (`consolidate.nothingWithin`), so the outline takes
- * what the radius took; the assault position, room for a platoon; a line,
- * across the position.
+ * what the radius took; a line, across the position. The assault position is
+ * an outline round the covered ground each squad would move up to (the
+ * author, 2026-12-08, by doctrine: "the last covered and concealed position",
+ * FM 3-90 para A-44, ATP 3-21.8 para 7-113 — its size is the ground's), this
+ * far clear of each squad's place so that a place inside the outline is at
+ * it (`SPOT_MARGIN_M` and half the grid of places); a ring only where the
+ * ground gives no squad a place.
  */
-export const SUGGESTED = { objectiveM: 100, assaultPositionM: 40, lineHalfM: 400 } as const;
+export const SUGGESTED = { objectiveM: 100, assaultPositionM: 40, assaultMarginM: 30, lineHalfM: 400 } as const;
 
 /**
  * "Start from the game's suggestions" (decision 134, step 2): the chart with
@@ -424,7 +429,10 @@ export const SUGGESTED = { objectiveM: 100, assaultPositionM: 40, lineHalfM: 400
  * outline; the final coordination line is a line on the ground, the form's
  * tick a distance from the nearest enemy. The assault position keeps the
  * form's "move up" (the author, 2026-12-08): the company moves up into the
- * drawn outline when the form says.
+ * drawn outline when the form says. Its outline is round the covered ground
+ * the form's own move-up would take the squads to from where they start,
+ * with the enemy where the plan puts it — the form's own takes it where the
+ * scouts found it, squad by squad, on the day.
  */
 export function drawSuggestions(
   ground: Parameters<typeof formMarks>[0],
@@ -478,7 +486,11 @@ export function drawSuggestions(
     const via = c.axis === "scoutPost" ? (scout ? ground.observationPoints[scout - 1] : undefined) : (ground.flanks.find((f) => f.side === c.axis) ?? ground.flanks[0])?.at;
     if (via) add("checkpoint", [via]);
   }
-  if (c.moveUp !== "no" && !over.assaultPosition && ground.assaultPosition) area("assaultPosition", ringRound(ground.assaultPosition, SUGGESTED.assaultPositionM));
+  if (c.moveUp !== "no" && !over.assaultPosition) {
+    const places = ground.assaultPlaces ?? [];
+    if (places.length) area("assaultPosition", hullRound(places, SUGGESTED.assaultMarginM));
+    else if (ground.assaultPosition) area("assaultPosition", ringRound(ground.assaultPosition, SUGGESTED.assaultPositionM));
+  }
   // No support-by-fire position: the game has no place for one to suggest — its base of fire stops where each squad first has the
   // enemy in reach and in sight, its machine guns far back — and a ring tried on the line of attack cost a supporting plan 6 to 13
   // points in 100 (balance.md, *The drawn measures*). A supporting platoon's position is the player's to draw.

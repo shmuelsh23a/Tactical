@@ -111,6 +111,28 @@ export function ringRound(centre: Point, radius: number, n = 12): Point[] {
 }
 
 /**
+ * An outline round several places, `margin` metres clear of each: the least
+ * outline without a dent that holds a ring of `n` corners round every one of
+ * them (their convex hull). One place gives its ring. Wound as
+ * {@link ringRound} winds.
+ */
+export function hullRound(places: readonly Point[], margin: number, n = 8): Point[] {
+  const pts = places.flatMap((p) => ringRound(p, margin, n)).sort((a, b) => a.x - b.x || a.y - b.y);
+  if (pts.length < 3) return pts;
+  const turn = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (from: readonly Point[]): Point[] => {
+    const out: Point[] = [];
+    for (const p of from) {
+      while (out.length >= 2 && turn(out[out.length - 2]!, out[out.length - 1]!, p) <= 1e-9) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(pts), ...half([...pts].reverse())];
+}
+
+/**
  * An outline cut to the map (Sutherland–Hodgman against its four edges), its
  * shape kept where it is on the map; empty when none of it is.
  */

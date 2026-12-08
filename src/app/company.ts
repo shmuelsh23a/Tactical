@@ -186,6 +186,24 @@ export function assaultPointFrom(home: Point, enemy: Point, watchers: readonly P
   }) ?? undefined;
 }
 
+/**
+ * Where a squad at `from` moves up to ({@link ScriptedCompany.moveUp}): the
+ * dead ground nearest {@link ASSAULT_POSITION_M} short of the enemy on its own
+ * line to it, when that is nearer the enemy than it stands. One rule for the
+ * company that moves and for the order form that draws where it would
+ * ({@link assaultPlacesFrom}).
+ */
+export function assaultPlaceFrom(from: Point, enemy: Point, watchers: readonly Point[], ground: CompanyGround): Point | undefined {
+  const range = distance(from, enemy);
+  const at = assaultPointFrom(from, enemy, watchers, ground);
+  return at && distance(at, enemy) < range ? at : undefined;
+}
+
+/** Each squad's own place in the move-up, for squads standing at `froms`: the covered ground the order form outlines as the assault position. */
+export function assaultPlacesFrom(froms: readonly Point[], enemy: Point, watchers: readonly Point[], ground: CompanyGround): Point[] {
+  return froms.flatMap((from) => assaultPlaceFrom(from, enemy, watchers, ground) ?? []);
+}
+
 /** What the scripted company commander was told to do about finding the enemy. */
 export interface ReconPlan {
   /** How many squads go ahead to find the enemy, the nearest the objective first. */
@@ -556,18 +574,8 @@ export class ScriptedCompany {
     let any = false;
     for (const u of game.units) {
       if (u.side !== this.side || u.kind !== "infantry" || this.scouts.has(u.id) || u.neutralized) continue;
-      const from = this.waitAt.get(u.id) ?? u.position;
-      const range = distance(from, enemy);
-      if (range <= ASSAULT_POSITION_M) continue;
-      const k = ASSAULT_POSITION_M / range;
-      const aim = { x: enemy.x + (from.x - enemy.x) * k, y: enemy.y + (from.y - enemy.y) * k };
-      const at = nearestDeadGround({ terrain: this.ground.terrain, watchers }, aim, {
-        width: this.ground.width,
-        height: this.ground.height,
-        radius: ASSAULT_POSITION_SEARCH_M,
-        step: 20,
-      });
-      if (at && distance(at, enemy) < range) {
+      const at = assaultPlaceFrom(this.waitAt.get(u.id) ?? u.position, enemy, watchers, this.ground);
+      if (at) {
         this.waitAt.set(u.id, at);
         any = true;
       }

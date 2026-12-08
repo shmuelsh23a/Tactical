@@ -29,7 +29,7 @@ import { MAX_DRAWN_COORD_M, validateOrder, type CompanyOrder, type ControlMeasur
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { SUGGESTED, choicesOf, defaultChoices, drawSuggestions, formInForce, formMarks, orderOf, replacedByChart, type OrderChoices } from "./orderForm.js";
 import { HELD_AT_LINE_M, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
-import { MAX_SPOT_GRID, SPOT_MARGIN_M, against, areaOf, centreOf, clipAreaToMap, clipSegmentToMap, fromEdge, middleOf, nearestOnLine, offsetLine, ringRound, spotsInside } from "./polyline.js";
+import { MAX_SPOT_GRID, SPOT_MARGIN_M, against, areaOf, centreOf, clipAreaToMap, clipSegmentToMap, fromEdge, hullRound, middleOf, nearestOnLine, offsetLine, ringRound, spotsInside } from "./polyline.js";
 import { isDrillSnapshot } from "./session.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { telAzekaAssaultListing as listing } from "./scenarios/telAzekaAssault.js";
@@ -686,6 +686,37 @@ describe("the order form beside the chart (decision 134, step 2)", () => {
     expect(formMarks(ground, FORM).map((m) => m.kind)).toEqual(expect.arrayContaining(["objective", "loa", "boundary", "sector", "flank", "assault"]));
     // The order reads back into the same form and chart.
     expect(order(choicesOf(drawn)!)).toEqual(drawn);
+  });
+
+  it("draws the assault position round the covered ground each squad would move up to: its size is the ground's (the author, 2026-12-08)", () => {
+    // Doctrine gives it no size — "the last covered and concealed position" (FM 3-90 para A-44): the outline is round the places.
+    const places = ground.assaultPlaces!;
+    expect(places.length).toBeGreaterThan(1);
+    const position = drawSuggestions(ground, FORM, extent).find((m) => m.kind === "assaultPosition")!.points;
+    const spots = spotsInside(position);
+    for (const p of places) {
+      expect(pointInPolygon(p, position)).toBe(true);
+      // A place the drill hands out inside the outline is at each squad's own covered ground, or beside it.
+      expect(Math.min(...spots.map((s) => Math.hypot(s.x - p.x, s.y - p.y)))).toBeLessThanOrEqual(20);
+    }
+    // No dent in it, and no wider than the places and their margin.
+    const n = position.length;
+    for (let i = 0; i < n; i++) {
+      const [a, b, c] = [position[i]!, position[(i + 1) % n]!, position[(i + 2) % n]!];
+      expect((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)).toBeGreaterThanOrEqual(-1e-6);
+    }
+    for (const q of position) expect(Math.min(...places.map((p) => Math.hypot(q.x - p.x, q.y - p.y)))).toBeLessThanOrEqual(SUGGESTED.assaultMarginM + 1e-6);
+    // Squads starting further apart have places further apart, and the outline is the wider for it: no radius of ours.
+    const wide = { ...ground, assaultPlaces: [...places, { x: places[0]!.x + 300, y: places[0]!.y }] };
+    expect(areaOf(drawSuggestions(wide, FORM, extent).find((m) => m.kind === "assaultPosition")!.points)).toBeGreaterThan(areaOf(position) * 2);
+    // Ground that gives no squad a place: the ring round the last cover, as before; and none of either with "move up: none".
+    const ring = drawSuggestions({ ...ground, assaultPlaces: [] }, FORM, extent).find((m) => m.kind === "assaultPosition")!.points;
+    expect(ring).toHaveLength(12);
+    for (const q of ring) expect(Math.hypot(q.x - ground.assaultPosition!.x, q.y - ground.assaultPosition!.y)).toBeCloseTo(SUGGESTED.assaultPositionM, 6);
+    expect(drawSuggestions(ground, { ...FORM, moveUp: "no" }, extent).some((m) => m.kind === "assaultPosition")).toBe(false);
+    // One place is its own ring.
+    expect(hullRound([{ x: 100, y: 100 }], 30)).toHaveLength(8);
+    expect(areaOf(hullRound([{ x: 100, y: 100 }, { x: 100, y: 100 }], 30))).toBeCloseTo(areaOf(ringRound({ x: 100, y: 100 }, 30, 8)), 6);
   });
 
   it("draws the form's lines where the form's own measures are: the same limit, the same lanes, the same objective", () => {

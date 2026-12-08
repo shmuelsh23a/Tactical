@@ -302,6 +302,13 @@ describe("an OPORD battle, saved and resumed", () => {
     otherChart.opord!.choices.chart![0]!.points[0] = { x: 210, y: 700 };
     expect(() => parseSession(JSON.stringify(otherChart))).not.toThrow();
     expect(() => resumeBattle(parseSession(JSON.stringify(otherChart)), listing)).toThrow(SessionError);
+    // The places the form draws from are read as any other part of a save: a squad's place that is no point is refused,
+    // and a save from before the form kept them is read.
+    const badPlaces = structuredClone(good) as unknown as { opord: { places: { assaultPlaces?: unknown } } };
+    badPlaces.opord.places.assaultPlaces = [{ x: 600, y: "700" }];
+    expect(() => parseSession(JSON.stringify(badPlaces))).toThrow(SessionError);
+    delete badPlaces.opord.places.assaultPlaces;
+    expect(() => resumeBattle(parseSession(JSON.stringify(badPlaces)), listing)).not.toThrow();
     // An OPORD part with no computer holding the defence.
     const alone = structuredClone(good);
     delete alone.computer;

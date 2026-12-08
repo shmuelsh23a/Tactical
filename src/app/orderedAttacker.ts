@@ -1,6 +1,6 @@
 import { type Game, type IndirectFireResult, type Point, type Side, type Unit } from "../engine/index.js";
 import { AskedAttacker, observationPoints, type AskedSnapshot } from "./askedCompany.js";
-import { assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround } from "./company.js";
+import { assaultPlacesFrom, assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround } from "./company.js";
 import { attackerPlan, placeCaches, tubesOf } from "./computerSide.js";
 import {
   DrillState,
@@ -55,6 +55,11 @@ export interface OrderGround {
   flanks: { side: "west" | "east"; at: Point }[];
   /** Roughly where the company would move up to: the last cover short of the objective. */
   assaultPosition: Point | undefined;
+  /**
+   * Each squad's own place in that move-up, from where it starts: the covered ground an assault position is drawn round
+   * (decision 134). Not in a battle saved before 2026-12-08, whose order was given already.
+   */
+  assaultPlaces?: Point[];
   /** The registered points of the fire plan: the centre, its west, its east. */
   planned: readonly Point[];
   /** The side's platoons, as the order names them. */
@@ -88,6 +93,7 @@ export function orderGround(g: Game, side: Side, ground: { mapWidth: number; map
     observationPoints: observationPoints(g, side, objective, suspected, ground.mapWidth, ground.mapHeight).candidates,
     flanks: flankPointsFrom(home, objective, suspected, at),
     assaultPosition: assaultPointFrom(home, objective, suspected, at),
+    assaultPlaces: assaultPlacesFrom(infantry.map((u) => u.position), objective, suspected, at),
     planned,
     platoons: [...new Set(g.units.filter((u) => u.side === side && u.kind !== "command").map((u) => platoonKey(u.id)))],
   };
