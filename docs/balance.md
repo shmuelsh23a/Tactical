@@ -6628,6 +6628,108 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The drawn measures, built and measured, 2026-12-08 (decision 134, step 2)
+
+The author's rulings (cards, 2026-12-08; README decision 134, *Step 2*):
+the battle reads the drawn form of the measures it already carried out —
+the boundary by its two sides, the limit of advance and the final
+coordination line as lines, checkpoints as a route, the assault position
+gone by on the way in, the support-by-fire position stayed inside, the
+objective and a sector of fire as their outlines.
+
+**Nothing drawn is as before**: `jev-sim --opord parity --seed 1000 --n
+20`, the eight reference plans as orders against their `--rule` form,
+question by question — 8 of 8 the same.
+
+`jev-sim --scenario telAzekaAssault --opord ref:<plan> [--drawn] --tally
+--seed 1000 --n 200`, the reference drill, the scenario's own three to
+one. *Drawn*: on each seed's ground the order's form is drawn on the
+chart as "התחל מהצעות המשחק" draws it (`drawSuggestions`), and the order
+is made of that. `--tally` plays each battle once, about a quarter of a
+second (the logged run replays the battle for every question). *Down*:
+men down a battle, attacker / defender.
+
+| Plan | As written | End turn | Down | Drawn beside the objective | Form drawn | End turn | Down | Change |
+|---|---|---|---|---|---|---|---|---|
+| A calibrated | 75.0% | 36 | 11.6 / 10.6 | — | 75.5% | 36 | 11.6 / 10.7 | +0.5 |
+| C hasty | 68.0% | 31 | 12.6 / 10.1 | — | 68.0% | 31 | 12.6 / 10.0 | 0 |
+| A + flank | 60.0% | 40 | 10.2 / 9.3 | checkpoint | 58.5% | 38 | 10.8 / 9.4 | −1.5 |
+| B deliberate | 48.5% | 35 | 12.8 / 9.6 | final coordination line | 47.5% | 36 | 12.9 / 9.8 | −1.0 |
+| D flank | 50.0% | 38 | 12.1 / 8.9 | final coordination line, checkpoint | 48.5% | 39 | 12.8 / 8.7 | −1.5 |
+| E fire-heavy | 47.0% | 45 | 12.6 / 9.4 | final coordination line | 42.0% | 45 | 13.0 / 9.2 | −5.0 |
+| A + move-up | 61.0% | 30 | 11.6 / 10.0 | assault position | 49.5% | 37 | 11.3 / 8.6 | **−11.5** |
+| B + move-up | 42.5% | 31 | 13.7 / 9.8 | final coordination line, assault position | 46.5% | 37 | 12.8 / 9.3 | +4.0 |
+
+- **Seven rows of eight are inside a cell's ±7.** The objective's ring
+  (100 m, the drill's own `nothingWithin`) and a checkpoint at the
+  flank's place are the form's by another name. The final coordination
+  line leans worse (−1, −1.5, −5): it is a line on the ground 200 m short
+  of the enemy's briefed place, where the form's tick holds each squad
+  200 m from the nearest enemy it knows of — the author's ruling, not a
+  place to tune.
+- **The assault position is outside it, and it is the meaning that
+  changed, not the place.** Under A nothing holds the assault, so the
+  squads only go by the drawn ring (40 m round the last cover) on the way
+  in, where the form moved the company up to it before H-hour; the attack
+  ends seven turns later and a quarter fewer win. (A with no assault
+  position at all: 75.0%.) Under B the hold makes the ring where the
+  squads wait, and nothing is lost. Put to the author with these figures
+  (2026-12-08): **the form's "move up" stays in force beside a drawn
+  position** — the drawing says where, the form when. This table is the
+  build before that ruling.
+- **A support-by-fire position is not shown to pay on this ground.** The
+  suggestions drew one at first — a ring of 60 m on the line of attack,
+  220 m from the objective — and it alone cost a supporting plan 11 to
+  13 points (B 48.5 → 35.5, D 50.0 → 37.5, B + move-up 42.5 → 31.5).
+  Plan B, one measure at a time (200 battles each):
+
+  | Plan B, drawn | Wins |
+  |---|---|
+  | nothing (as written) | 48.5% |
+  | the objective only | 48.0% |
+  | the final coordination line only | 47.5% |
+  | the support-by-fire ring only | 37.0% |
+  | everything but the ring | 47.5% |
+  | everything but the line | 37.0% |
+  | the ring 340 m back on the line of attack | 42.5% |
+  | the ring at the ground's best view of the objective, 150–300 m | 44.0% |
+  | the ring 260 m back (40 m radius); 140 m to a side; 100 m radius | 42.0%; 40.5%; 41.0% |
+
+  (The last row was run before the fix that keeps a supporting platoon
+  on a taken objective; the two above it after, on a scratch harness not
+  kept in the repo.) One battle traced (B, seed 1000): the ring pulled
+  the machine-gun teams in from about 400 m to 260 m — one was wiped out
+  — and the squads 30–40 m closer, and the platoon then broke contact to
+  348 m. The drill's own base of fire stops each squad where it first has
+  the enemy in reach and in sight, its machine guns far back; a single
+  outline gathers them. So **the button draws none**, and every placement
+  tried is below no position at all (the best two inside the noise): a
+  player-facing choice with no way shown to pay. Open for the author.
+- **Not measured**: a boundary, a limit of advance or a sector drawn (the
+  reference plans have none: their geometry is tested to be the form's,
+  and one battle with a drawn boundary to be the same battle, request for
+  request); a second window of seeds; two to one; any ground but Tel
+  Azeka.
+
+Every number here is ours and tentative:
+
+| What | Value | Where |
+|---|---|---|
+| The suggested objective, a ring | 100 m radius | `SUGGESTED.objectiveM` (`orderForm.ts`) |
+| The suggested assault position, a ring | 40 m radius | `SUGGESTED.assaultPositionM` |
+| A suggested line, each way from the line of attack | 400 m | `SUGGESTED.lineHalfM` |
+| Places inside an outline: the grid, and in from the edge | 20 m, 12 m | `spotsInside`, `SPOT_MARGIN_M` (`polyline.ts`) |
+| Squads apart in a drawn position | 15 m | `DRAWN_POST_GAP_M` (`drill.ts`) |
+| A squad is at its place | within 10 m, inside the outline | `DRAWN_POST_REACHED_M` |
+| A checkpoint is passed | within 60 m (the form's axis point's) | `VIA_PASSED_M` |
+| Held at the drawn final coordination line | within 30 m short of it | `HELD_AT_LINE_M` (`orderTask.ts`) |
+| Stopped short of a drawn line | 5 m (the form's limit's) | `LOA_SHORT_M` |
+| A move toward a bent line is walked | 5 m a step, 16 to 1,024 steps | `SHORT_STEPS_LEAST`, `SHORT_STEPS_MOST` |
+| The least line, the least outline | 1 m, 1 m² | `MIN_LINE_M`, `MIN_GROUND_M2` (`polyline.ts`) |
+| The most spots searched in one outline | 4,000 | `MAX_SPOT_GRID` |
+| The furthest a drawn point may be | 100 km | `MAX_DRAWN_COORD_M` (`order.ts`) |
+| A thin outline's middle: the grid, the hair inside an edge | 10 m; 0.25 m, then 0.02 m | `middleOf` |
+
 ## Friendly fire and masked fire, built and measured, 2026-11-25 (decision 133)
 
 The author's rulings (two rounds of cards): a small-arms miss can hit a

@@ -4721,10 +4721,193 @@ on the stated reasoning, still awaiting the author's word.
         route of two points or more. Anything else is not an order.
       - In the debrief a fire position's arrows are not drawn: the
         recording does not hold where the tasking put the enemy.
-      - A drawn final coordination line is written as "hold until the
-        fires lift" and a drawn assault position as "occupied at once" —
-        the order's types need a value, and neither is acted on yet. Step
-        2 asks the author before either means anything.
+      - (Settled by step 2, below: a drawn final coordination line holds
+        the assault until the fires lift, and a drawn assault position is
+        gone by on the way in; neither has a setting.)
+
+    **Step 2: the battle reads the drawn measures** (the author,
+    2026-12-08, two rounds of cards). ✅ Built: the battle carries out the
+    drawn form of the boundary, the limit of advance, the checkpoint, the
+    assault position, the support-by-fire position, the objective, the
+    sector of fire and the final coordination line; "start from the game's
+    suggestions" draws what the order form says as measures the player
+    moves.
+    - **The author's rulings:**
+      - **Several drawn checkpoints are a route, in the order drawn.**
+      - **A boundary: "Each side of a line gets a force designation in
+        planning. This side is this force's side, no matter the direction
+        the line curves to."** Not west and east: the line's two sides as
+        it was drawn, a platoon on one, the other, or neither (free).
+      - **An assault position, as doctrine: on the way in.** The assaulting
+        squads go by it, each through covered ground inside it, and halt in
+        it only while the assault is held — the support not yet set, the
+        fires not yet lifted. No setting on the chart. The order form's own
+        "move up" stays what it was (ATP 3-21.8 paras 4-114, 4-147, 4-148;
+        ATP 3-21.10 paras 2-169, 2-172; FM 3-90 paras A-44, 5-71).
+      - **A final coordination line, as doctrine, built now.** The
+        assaulting squads do not cross the drawn line until the fires
+        lift; it takes the place of the drill's own 200 m from the enemy.
+        No setting (FM 3-90 para A-52; ATP 3-21.10 paras 2-171, 2-173;
+        ATP 3-21.8 para 4-114).
+      - **The outline is the objective.** Taken when an assaulting force
+        is inside it and no known enemy is; its centre is where the
+        company heads, and where the fire plan, the observation points and
+        "enemy found" are worked out from (FM 3-90 paras A-29, B-57).
+      - **A support-by-fire position: the platoon stays inside the
+        outline**, each squad at the spot inside that sees the enemy
+        best; with nothing inside that sees, it stays, blind — a badly
+        drawn position is the plan's mistake (FM 3-90 paras A-58,
+        B-58–B-60).
+    - **Built** (`polyline.ts`, `orderTask.ts`, `drill.ts`, `chart.ts`,
+      `orderForm.ts`): one compile step turns an order's measures into the
+      drill's task (`orderTask`), shared by the browser's company and the
+      headless runner, so an order is the same battle in both. The chart's
+      boundary carries its two sides and names them on the map (צד א, צד
+      ב); a selected boundary lists each platoon with its side. A drawn
+      measure **stands in for the order form's own of its kind**, whose
+      control is then switched off and marked "משורטט במפת הקרב";
+      deleting the drawing gives the form's back. The order form's places
+      (the fire plan, the observation points) are worked out afresh round
+      a drawn objective's centre. A saved battle keeps where each squad is
+      on the route and in its position (`DrillState`).
+    - **Still drawn only** (the temporary rule above, unchanged): the
+      kinds the battle does not carry out yet — line of departure, phase
+      line, probable line of deployment, trigger line, axis of advance,
+      direction of attack, point of departure, target reference point,
+      attack-by-fire position, battle position, engagement area, the fire
+      support coordination measures — and **a surplus drawing of a kind it
+      carries out one of**: a second assault position, limit of advance,
+      final coordination line or boundary, a platoon's second
+      support-by-fire position or sector, and an objective outline the
+      mission does not name.
+    - **Measured** (Tel Azeka, the eight reference plans as orders, 200
+      battles a cell, seeds 1000–1199, `jev-sim --opord ref:<plan>
+      [--drawn] --tally`; a cell's ±7; balance.md, *The drawn measures*),
+      as written → with its form drawn by "התחל מהצעות המשחק": A 75.0 →
+      75.5 and C 68.0 → 68.0 (the objective's ring); A + flank 60.0 → 58.5
+      (and the checkpoint); B 48.5 → 47.5, D 50.0 → 48.5, E 47.0 → 42.0
+      (and the final coordination line); **A + move-up 61.0 → 49.5**, B +
+      move-up 42.5 → 46.5 (and the assault position). With nothing drawn
+      every order is the same battle as before, question by question (8
+      of 8). Only the assault position's cell is outside the noise, and
+      there it is the meaning that changed, not the place — gone by on the
+      way in where the form moved the company up — which the author then
+      ruled on (below). A support-by-fire ring on the line of attack,
+      since taken out of the suggestions, took B from 48.5 to 35.5; no
+      placement tried for one did better than 44.0, against 48.5 with
+      none: **a drawn support-by-fire position is not shown to pay on this
+      ground** — open for the author.
+    - **The author, after the table (2026-12-08, two cards):**
+      - **The order form's "move up" stays in force beside a drawn assault
+        position**: the drawing says where, the form when — the company
+        moves up to the drawn outline when the form says (enemy found, or
+        at once) and assaults from there; with "move up: none" the drawn
+        position is gone by on the way in, as ruled before. *As committed
+        here a drawn position still switches the form's "move up" off;
+        the ruling is built in the commit after.*
+      - **The Break Contact drill still applies to a platoon in its drawn
+        support-by-fire position**: the position says where it supports
+        from, not that it holds there under effective fire.
+    - **⚠️ Ours:**
+      - **A drawn line's ends run on straight** (a limit of advance and a
+        final coordination line bind past where they were drawn to), and
+        "past" such a line is the side away from the start line, whichever
+        way it was drawn. A force is stopped 5 m short of a line, as of
+        the form's; a move toward a bent one stops at the first place it
+        meets it (the move walked 5 m at a time), and a force already at
+        a bent line is never sent further past it than it stands.
+      - **A drawn boundary is read from its end nearer the start line**,
+        and its lanes stop at its far end (past it nobody is in a lane),
+        as the form's stop 100 m short of the objective. A granted request
+        moves the whole drawn line sideways, bodily — until step 3, when
+        the player redraws it.
+      - **A new boundary opens with each platoon on the side it starts
+        on**; the sides' names (צד א the left as drawn, צד ב the right)
+        are ours.
+      - **A drawn sector's primary is everything inside the outline**;
+        outside it is the secondary, as the other half was.
+      - **A drawn measure replaces the form's own of its kind** — a drawn
+        assault position the form's "move up", drawn checkpoints the
+        form's axis, a drawn final coordination line the form's
+        hold-short tick (the order still waits for the fires to lift), a
+        platoon's drawn sector its half. The two never both act. (The
+        assault position is the exception by the author's ruling above,
+        once built.)
+      - **A surplus drawing is drawn only, not refused**; a checkpoint
+        route may not mix drawn points with a place the game offers
+        (refused).
+      - **A support-by-fire position is a supporting platoon's**: given to
+        a platoon without the support task the order is refused. The
+        platoon goes straight to it. (That the Break Contact drill still
+        takes it out under effective fire is now the author's, above.)
+      - **Places inside an outline**: a 20 m grid of spots at least 12 m
+        in from its edge (any inside it where it is narrower; its centre
+        where narrower still), squads 15 m apart where there is room, a
+        squad there once within 10 m of its spot and inside the outline.
+        In an assault position a squad takes the nearest spot out of the
+        known enemy's sight, chosen once; a checkpoint is passed within
+        60 m, as the form's axis point is. A squad within 30 m short of
+        the drawn final coordination line counts as held at it.
+      - **"Start from the game's suggestions"** draws: the objective as a
+        ring of 100 m radius round the tasking's place for the enemy
+        (always); the limit of advance and the final coordination line
+        (200 m short of that place) as straight lines 400 m each way; the
+        boundary from the start line to 100 m short; a sector as the
+        rectangle of its half; the flank's or a scout post's checkpoint;
+        the assault position as a ring of 40 m round the last cover. The
+        lines and the boundary are where the form's own are; **a drawn
+        assault position and a drawn final coordination line do not mean
+        what the form's choice did** (on the way in, not "move up"; a
+        line on the ground, not 200 m from the nearest enemy), and the
+        objective's ring is taken by being inside it.
+      - **It draws no support-by-fire position.** The game has no place
+        to suggest for one: its base of fire stops where each squad first
+        has the enemy in reach and in sight, its machine guns far back. A
+        ring tried on the line of attack, 220 m from the objective, cost
+        a supporting plan 11 to 13 points in 100 (balance.md, *The drawn
+        measures*); a supporting platoon's position is the player's to
+        draw.
+      - **A drawn objective's centre is the middle of its area**, and
+        where that falls outside the outline (an L, a crescent) the spot
+        inside it nearest that; in an outline too thin for any spot of a
+        10 m grid, a hair inside the middle of an edge.
+      - **A team split off a squad goes on from where its squad was** on
+        the drawn route and past the assault position — a team split off
+        a team from that team's, one step up at a time. (The form's single
+        axis point does not do this yet: an old weakness, left so the
+        tables do not move.)
+      - **While the assault is held a squad halts at its own spot in the
+        assault position; when nothing holds it, it has gone by once it
+        is inside the outline.**
+      - **A supporting squad keeps its spot while it sees any enemy from
+        it**, and looks for the best again only when it sees none; the
+        spot is chosen by line of sight within the drill's fire range,
+        where "the support is set" is judged by the engine's own test
+        (`canEngage`) within the weapon's full reach. Once the objective
+        is taken the platoon moves up onto it, as one with no position
+        drawn does — **and the position is done with**: an objective lost
+        again does not send the platoon back to it, it fights from where
+        it stands as the drill's base of fire does. One phase in which
+        the objective reads as taken (the known enemy inside it lost from
+        view with an assaulting squad inside) is enough to release it.
+      - **What may be drawn, on the chart or in a file**: a point within
+        100 km of the map's corner, a line with a point 1 m from its
+        first, an outline with 1 m² inside it (its signed area: one
+        crossed over itself into two equal lobes has none); anything else
+        is not an order. The chart finishes and keeps no other — a draft
+        too small is not finished, and the status line says why ("הקו קצר
+        מדי", "אין שטח בתוך התחום"); an edit that would flatten a drawing
+        is not taken; a saved chart with one is not read — so no order
+        made in the app is refused for its shape. An outline wider than
+        4,000 spots of the 20 m grid is searched on a coarser one.
+      - **The order's version is new** (`2026-12-08.1`): an order or a
+        saved OPORD battle written before is read only if it draws
+        nothing; a draft of the order form from before is dropped.
+      - **A switched-off control of the order form shows what is in
+        force** (nothing of the form's), not the choice left under it,
+        which comes back when the drawing is deleted.
+      - In the runner an order's own measures win over the command line's
+        (`--loa`, `--sectors`, `--boundary`).
 
 Still modelled by reasonable assumption (flag if you want them changed):
 
@@ -5076,10 +5259,11 @@ Each is intended to be an independent, toggleable module:
     debrief: built 2026-11-30.)
 
     **The drawn battle chart (decision 134), in four steps:** (1) ✅ the
-    tabs and the drawing tools, 2026-11-30; (2) the battle reads the drawn
-    form of the measures it already carries out; (3) a granted boundary
-    request redrawn by the player; (4) the measures not carried out yet,
-    one at a time. Then the UX/UI pass.
+    tabs and the drawing tools, 2026-11-30; (2) ✅ the battle reads the
+    drawn form of the measures it already carried out, and of the final
+    coordination line, 2026-12-08; (3) a granted boundary request redrawn
+    by the player; (4) the measures not carried out yet, one at a time.
+    Then the UX/UI pass.
 
     **⏳ TEMPORARY RULE, to be removed when step 4 is done:** an order
     with drawn measures the battle does not carry out yet is given, each
