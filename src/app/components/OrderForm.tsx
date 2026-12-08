@@ -1,7 +1,8 @@
 import type { OrderTask } from "../order.js";
 import type { ReferenceOrder } from "../referenceOrders.js";
 import { GO_ASKED_EVERY } from "../order.js";
-import { choicesOf, scoutCount, effectivePosts, postAsTaken, type HHour, type OrderChoices } from "../orderForm.js";
+import { choicesOf, formInForce, replacedByChart, scoutCount, effectivePosts, postAsTaken, type HHour, type OrderChoices } from "../orderForm.js";
+import { ON_CHART_HE } from "../chartText.js";
 import type { OrderGround } from "../orderedAttacker.js";
 import { AXIS_HE, HHOUR_KIND_HE, LANE_HE, MOVE_UP_HE, POLICY_HE, PRIORITY_HE, SECTOR_HE, TASK_HE, WAIT_HE } from "../orderText.js";
 
@@ -40,6 +41,11 @@ const TEMPLATE_HE: Record<string, string> = {
 
 export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, templates, problems, timeLimit, onSubmit }: OrderFormProps) {
   const set = (patch: Partial<OrderChoices>) => onChange({ ...c, ...patch });
+  // What the battle chart draws in the form's place (decision 134, step 2): the form's own of that kind is off while it is drawn.
+  const over = replacedByChart(c.chart);
+  // A control whose measure is drawn shows what is in force — nothing of the form's — not the choice left standing under it.
+  const shown = formInForce(c);
+  const onChart = <span className="on-chart">{ON_CHART_HE}</span>;
   const scouts = scoutCount(c, ground.platoons.length);
   // As the battle will take them: a point the ground does not offer is its best one.
   const posts = effectivePosts(c, ground.platoons.length).map((r) => postAsTaken(r, ground.observationPoints.length));
@@ -215,23 +221,25 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h4>תנועה והסתערות</h4>
         <label>
           עמדת הסתערות:{" "}
-          <select value={c.moveUp} onChange={(e) => set({ moveUp: e.target.value as OrderChoices["moveUp"] })}>
+          <select value={shown.moveUp} disabled={over.assaultPosition} onChange={(e) => set({ moveUp: e.target.value as OrderChoices["moveUp"] })}>
             {Object.entries(MOVE_UP_HE).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
+          {over.assaultPosition && onChart}
         </label>
         <label>
           ציר:{" "}
-          <select value={c.axis} onChange={(e) => set({ axis: e.target.value as OrderChoices["axis"] })}>
+          <select value={shown.axis} disabled={over.checkpoint} onChange={(e) => set({ axis: e.target.value as OrderChoices["axis"] })}>
             {Object.entries(AXIS_HE).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
+          {over.checkpoint && onChart}
         </label>
         {ground.platoons.map((p) => (
           <label key={p}>
@@ -256,12 +264,13 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <label>
           <input type="checkbox" checked={c.bound} onChange={(e) => set({ bound: e.target.checked })} /> המחלקות המסתערות מדלגות בתורן
         </label>
-        <h5>גבול גזרה</h5>
+        <h5>גבול גזרה {over.boundary && onChart}</h5>
         {ground.platoons.map((p) => (
           <label key={`lane-${p}`}>
             מחלקה {p}:{" "}
             <select
-              value={c.lanes[p] ?? "none"}
+              value={shown.lanes[p] ?? "none"}
+              disabled={over.boundary}
               onChange={(e) => {
                 const lanes = { ...c.lanes };
                 if (e.target.value === "none") delete lanes[p];
@@ -275,14 +284,14 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
             </select>
           </label>
         ))}
-        {Object.keys(c.lanes).length > 0 && (
+        {Object.keys(c.lanes).length > 0 && !over.boundary && (
           <p className="hint">
             מקו היציאה ועד 100 מ' לפני מרכז היעד. מחלקה נעה רק בנתיבה, ויורה מעבר לגבול רק כשאין כוח שלנו בסכנה. כשהגבול עוצר אותה, היא מבקשת ממך לשנות אותו.
           </p>
         )}
         <label>
           קו גבול התקדמות:{" "}
-          <select value={c.loa} onChange={(e) => set({ loa: Number(e.target.value) })}>
+          <select value={shown.loa} disabled={over.limitOfAdvance} onChange={(e) => set({ loa: Number(e.target.value) })}>
             <option value={0}>ללא</option>
             {[100, 200, 300, 400].map((m) => (
               <option key={m} value={m}>
@@ -290,10 +299,12 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
               </option>
             ))}
           </select>
+          {over.limitOfAdvance && onChart}
         </label>
-        {c.loa > 0 && <p className="hint">אף כוח לא עובר את הקו; כשהיעד נכבש, כיתה רעננה נדחפת אליו לאבטחה.</p>}
+        {c.loa > 0 && !over.limitOfAdvance && <p className="hint">אף כוח לא עובר את הקו; כשהיעד נכבש, כיתה רעננה נדחפת אליו לאבטחה.</p>}
         <label>
-          <input type="checkbox" checked={c.holdShort} onChange={(e) => set({ holdShort: e.target.checked })} /> קו תיאום אחרון: ההסתערות ממתינה עד הרמת האש
+          <input type="checkbox" checked={c.holdShort || over.finalCoordinationLine} disabled={over.finalCoordinationLine} onChange={(e) => set({ holdShort: e.target.checked })} /> קו תיאום אחרון:
+          ההסתערות ממתינה עד הרמת האש {over.finalCoordinationLine && onChart}
         </label>
 
         <h4>אש</h4>
@@ -325,7 +336,8 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
           <label key={`sector-${p}`}>
             מחלקה {p}:{" "}
             <select
-              value={c.sectors[p] ?? "whole"}
+              value={shown.sectors[p] ?? "whole"}
+              disabled={over.sectors.includes(p)}
               onChange={(e) => {
                 const sectors = { ...c.sectors };
                 if (e.target.value === "whole") delete sectors[p];
@@ -337,6 +349,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
               <option value="west">{SECTOR_HE.west}</option>
               <option value="east">{SECTOR_HE.east}</option>
             </select>
+            {over.sectors.includes(p) && onChart}
           </label>
         ))}
         {Object.keys(c.sectors).length > 0 && <p className="hint">מחלקה יורה קודם בגזרתה, ועוברת לחצי השני רק כשאין בה מטרה בטווח. מי שיורה עליה — היא משיבה אש לכל כיוון.</p>}

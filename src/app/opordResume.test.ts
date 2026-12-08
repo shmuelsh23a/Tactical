@@ -4,7 +4,8 @@ import { ComputerDefender, attackerPlan } from "./computerSide.js";
 import { buildActivations } from "./hotseat.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
-import { defaultChoices, orderOf, type OrderChoices } from "./orderForm.js";
+import { defaultChoices, drawSuggestions, orderOf, type OrderChoices } from "./orderForm.js";
+import { orderObjective } from "./orderTask.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
 import { stateDigest, type Game } from "../engine/index.js";
 import { plannedName } from "./askedCompany.js";
@@ -23,12 +24,46 @@ const listing = telAzekaAssaultListing;
 const CHOICES: OrderChoices = {
   ...defaultChoices(REFERENCE_ORDERS),
   lanes: { "BLUE-1": "west", "BLUE-2": "east" },
-  // A battle chart beside the order (decision 134): drawn only for now, so the battle is the same one, and the save carries it.
+  // A battle chart beside the order (decision 134), of measures drawn only for now, so the battle is the same one, and the save carries it.
   chart: [
     { id: "m1", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 500, y: 690 }, { x: 800, y: 710 }] },
-    { id: "m2", kind: "objective", name: "יעד 1", points: [{ x: 450, y: 420 }, { x: 600, y: 420 }, { x: 600, y: 540 }, { x: 450, y: 540 }] },
+    { id: "m2", kind: "engagementArea", name: "שטח השמדה 1", points: [{ x: 450, y: 420 }, { x: 600, y: 420 }, { x: 600, y: 540 }, { x: 450, y: 540 }] },
   ],
 };
+/**
+ * An order whose drawn measures the battle acts on (decision 134, step 2): the
+ * objective as an outline, a route of two checkpoints, an assault position, a
+ * final coordination line, BLUE-3's support-by-fire position and a limit of
+ * advance. What the drill
+ * remembers of them — where each squad is on the route and in its position —
+ * is what a save must carry.
+ */
+const DRAWN: OrderChoices = {
+  ...defaultChoices(REFERENCE_ORDERS),
+  tasks: { "BLUE-3": "support" },
+  chart: [
+    { id: "m1", kind: "objective", name: "יעד 1", points: [{ x: 440, y: 370 }, { x: 600, y: 370 }, { x: 600, y: 520 }, { x: 440, y: 520 }] },
+    { id: "m2", kind: "checkpoint", name: "נקודת ציון 1", points: [{ x: 560, y: 800 }] },
+    { id: "m3", kind: "checkpoint", name: "נקודת ציון 2", points: [{ x: 520, y: 690 }] },
+    { id: "m4", kind: "assaultPosition", name: "עמדת הסתערות 1", points: [{ x: 470, y: 600 }, { x: 590, y: 600 }, { x: 590, y: 660 }, { x: 470, y: 660 }] },
+    { id: "m5", kind: "finalCoordinationLine", name: "קו תיאום אחרון 1", points: [{ x: 250, y: 590 }, { x: 850, y: 570 }] },
+    { id: "m6", kind: "supportByFirePosition", name: "עמדת חיפוי באש 1", platoon: "BLUE-3", points: [{ x: 650, y: 620 }, { x: 760, y: 620 }, { x: 760, y: 720 }, { x: 650, y: 720 }] },
+    { id: "m7", kind: "limitOfAdvance", name: "קו גבול התקדמות 1", points: [{ x: 200, y: 280 }, { x: 500, y: 250 }, { x: 900, y: 290 }] },
+  ],
+};
+/**
+ * `CHOICES` with its boundary drawn where the form's own is ("start from the
+ * game's suggestions"), a platoon on each side: the same battle, so the same
+ * request granted on turn 15 — and the line the save must bring back is the
+ * drawn one, moved.
+ */
+function drawnBoundary(): OrderChoices {
+  const built = listing.build(SEED);
+  const ground = orderGround(built.game, "BLUE", built, built.reserves ?? []);
+  const { chart: _, ...form } = CHOICES;
+  const boundary = drawSuggestions(ground, form, { width: built.mapWidth, height: built.mapHeight }).filter((m) => m.kind === "boundary");
+  return { ...form, chart: boundary };
+}
 const SEED = 1001;
 
 interface Battle {
@@ -38,14 +73,14 @@ interface Battle {
   places: ReturnType<typeof orderGround>;
 }
 
-function start(seed: number): Battle {
+function start(seed: number, choices: OrderChoices = CHOICES): Battle {
   const built = listing.build(seed);
   const g = built.game;
   const defender = new ComputerDefender(g, "RED", built);
   defender.plan(g);
-  // Read before anything moves, as the form does.
-  const places = orderGround(g, "BLUE", built, built.reserves ?? []);
-  const order = orderOf(CHOICES, listing.id, "BLUE", g.timeLimit);
+  const order = orderOf(choices, listing.id, "BLUE", g.timeLimit);
+  // Read before anything moves, as the form does: round the objective the order draws, where it draws one.
+  const places = orderGround(g, "BLUE", built, built.reserves ?? [], orderObjective(order));
   const ordered = new OrderedAttacker(g, "BLUE", order, built, listing.brief, built.reserves ?? []);
   g.beginTurn();
   return { g, defender, ordered, places };
@@ -82,7 +117,7 @@ function steps(b: Battle, from: number, to: number) {
 }
 
 /** The save the browser writes (`App.tsx`), as text. */
-function save(b: Battle): string {
+function save(b: Battle, choices: OrderChoices = CHOICES): string {
   const session: Session = {
     format: SESSION_FORMAT,
     version: SESSION_VERSION,
@@ -91,16 +126,16 @@ function save(b: Battle): string {
     digest: stateDigest(b.g),
     ui: { stage: "initiative", activations: buildActivations(b.g.initiativeOrder), actIndex: 0, planningIndex: 0, planned: true, log: [], missionsUsed: {}, reported: [], toldDown: [] },
     computer: b.defender.snapshot(),
-    opord: { choices: CHOICES, places: b.places, attacker: b.ordered.snapshot(), notesTold: b.ordered.notes.length },
+    opord: { choices, places: b.places, attacker: b.ordered.snapshot(), notesTold: b.ordered.notes.length },
   };
   return JSON.stringify(session);
 }
 
-function resume(text: string): Battle {
+function resume(text: string, choices: OrderChoices = CHOICES): Battle {
   const back = resumeBattle(parseSession(text), listing);
   expect(back.ai).toBeInstanceOf(ComputerDefender);
   // The form comes back as written, its chart with it.
-  expect(back.session.opord?.choices).toEqual(CHOICES);
+  expect(back.session.opord?.choices).toEqual(choices);
   expect(back.ordered).toBeDefined();
   const s = back.session.opord!;
   return { g: back.game, defender: back.ai as ComputerDefender, ordered: back.ordered!, places: s.places };
@@ -130,6 +165,54 @@ describe("an OPORD battle, saved and resumed", () => {
       expect(back.ordered.notes).toEqual(straight.ordered.notes);
       expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
     }
+  }, 300_000);
+
+  it("goes on from the save the same with drawn measures at work: each squad's place on the route and in its position kept", () => {
+    const END = 216;
+    const straight = start(SEED, DRAWN);
+    steps(straight, 0, END);
+    const want = straight.g.toRecording();
+    // The battle had what a resume must carry: squads along the drawn route, in the drawn assault position and past it, and in the support position.
+    const memory = straight.ordered.snapshot().drill;
+    expect(memory.routeAt?.some(([, k]) => k === 2)).toBe(true);
+    expect(memory.assaultPosts?.length).toBeGreaterThan(0);
+    expect(memory.passedAssaultPosition?.length).toBeGreaterThan(0);
+    expect(memory.supportPosts?.length).toBeGreaterThan(0);
+    // Saved once the company is on its way (the first squad past the first checkpoint), on a turn's boundary and mid-turn either side of its movement.
+    const probe = start(SEED, DRAWN);
+    let onTheWay = 0;
+    while (onTheWay < END && !probe.ordered.snapshot().drill.routeAt?.length) steps(probe, onTheWay, (onTheWay += 6));
+    expect(onTheWay).toBeLessThan(END - 12);
+    for (const SAVE_AT of [onTheWay + 12, onTheWay + 14, onTheWay + 16]) {
+      const before = start(SEED, DRAWN);
+      steps(before, 0, SAVE_AT);
+      const back = resume(save(before, DRAWN), DRAWN);
+      expect(back.ordered.snapshot().drill, `saved at activation ${SAVE_AT}`).toEqual(before.ordered.snapshot().drill);
+      steps(back, SAVE_AT, END);
+      expect(back.g.toRecording(), `saved at activation ${SAVE_AT}`).toEqual(want);
+      expect(back.ordered.notes).toEqual(straight.ordered.notes);
+    }
+  }, 300_000);
+
+  it("brings a drawn boundary back where the grants moved it", () => {
+    const choices = drawnBoundary();
+    expect(choices.chart).toHaveLength(1);
+    const END = 126;
+    const straight = start(SEED, choices);
+    steps(straight, 0, END);
+    const grant = straight.ordered.boundaryAnswers.find((a) => a.granted && a.to !== a.from)!;
+    expect(grant).toBeDefined();
+    expect(straight.ordered.boundaryDrawn).toEqual({ moved: true });
+    const before = start(SEED, choices);
+    steps(before, 0, grant.turn * 6 + 2);
+    expect(before.ordered.boundaryDrawn).toEqual({ moved: true });
+    const back = resume(save(before, choices), choices);
+    expect(back.ordered.boundaryDrawn).toEqual({ moved: true });
+    expect(back.ordered.boundaryLine()).toEqual(before.ordered.boundaryLine());
+    steps(back, grant.turn * 6 + 2, END);
+    expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+    expect(back.ordered.boundaryAnswers).toEqual(straight.ordered.boundaryAnswers);
+    expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
   }, 300_000);
 
   it("keeps a request waiting on the commander through the save", () => {

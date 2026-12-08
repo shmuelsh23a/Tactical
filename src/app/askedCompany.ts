@@ -579,13 +579,15 @@ export function askPlatoons(
     const at = [...company.platoons(g)]
       .filter(([key]) => company.platoonTask(key) === "assault")
       .flatMap(([, us]) => us.filter(fighting))
-      .filter((u) => marks.some((e) => distance(u.position, e.position) <= HOLD_SHORT_M + 10));
+      // …or where the order holds the assault: its drawn assault position, its drawn final coordination line (decision 134).
+      .filter((u) => company.heldAtLine(u.position) || marks.some((e) => distance(u.position, e.position) <= HOLD_SHORT_M + 10));
     if (at.length) {
+      const where = at.some((u) => company.heldAtLine(u.position)) ? "where your order holds the assault" : `at the hold-short line, ${HOLD_SHORT_M} m from the enemy`;
       const lift = question({
         id: `lift.${g.turn}`,
         kind: "noul",
         ask:
-          `${at.map((u) => u.id).join(", ")} ${at.length === 1 ? "is" : "are"} at the hold-short line, ${HOLD_SHORT_M} m from the enemy, waiting for the fires to lift. ` +
+          `${at.map((u) => u.id).join(", ")} ${at.length === 1 ? "is" : "are"} ${where}, waiting for the fires to lift. ` +
           `Lift the fires and go in now? (Fire missions left: ${missionsLeft(g, side)}.)`,
         options: [
           { id: "yes", label: "yes: lift the fires, the assault goes in" },

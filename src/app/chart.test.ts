@@ -12,10 +12,10 @@ import {
   chartMeasure,
   chartMeasures,
   chartOf,
+  drawnOnlyIds,
   finishedPoints,
   insideArea,
   isChart,
-  isDrawnOnly,
   measureAt,
   minPoints,
   moved,
@@ -34,7 +34,7 @@ import {
 } from "./chart.js";
 import { defaultName, kindHe, kindsByShape } from "./chartText.js";
 import { contourSegments } from "./contours.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, boundaryLanes, drawnOnlyMeasures, limitOfAdvanceM, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, boundaryLanes, carriedOut, drawnOnlyMeasures, limitOfAdvanceM, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { choicesOf, defaultChoices, orderOf, type OrderChoices } from "./orderForm.js";
 import { orderParagraphsHe } from "./orderText.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
@@ -48,7 +48,9 @@ import { stateDigest, type Point } from "../engine/index.js";
  * The battle chart (decision 134; the author, 2026-11-30): every control
  * measure with a place drawn on the map as doctrine draws it, kept in the
  * order, and — until the battle carries its drawn form out — marked drawn
- * only and ignored.
+ * only and ignored. Since step 2 (2026-12-08) the battle carries out the
+ * drawn form of the measures it already carried out; what each then does is
+ * `drawnMeasures.test.ts`'s.
  */
 
 const POINTS: Record<ChartShape, Point[]> = {
@@ -62,7 +64,15 @@ function everyMeasure(): ChartMeasure[] {
   const out: ChartMeasure[] = [];
   const add = (m: Omit<ChartMeasure, "id" | "name" | "points">) => {
     const shape = shapeOf(m);
-    out.push({ id: nextChartId(out), name: defaultName(out, m.kind, m.fscm), points: POINTS[shape].map((p) => ({ ...p })), ...m, ...(needsPlatoon(m.kind) ? { platoon: "BLUE-2" } : {}) });
+    out.push({
+      id: nextChartId(out),
+      name: defaultName(out, m.kind, m.fscm),
+      points: POINTS[shape].map((p) => ({ ...p })),
+      ...m,
+      ...(needsPlatoon(m.kind) ? { platoon: "BLUE-2" } : {}),
+      // A boundary's two sides, each given a platoon (decision 134, step 2).
+      ...(m.kind === "boundary" ? { left: ["BLUE-1"], right: ["BLUE-3"] } : {}),
+    });
   };
   for (const kind of CHART_KINDS) add({ kind });
   for (const fscm of FSCM_TYPES) add({ kind: "fscm", fscm });
@@ -70,7 +80,11 @@ function everyMeasure(): ChartMeasure[] {
 }
 
 const CHOICES: OrderChoices = defaultChoices(REFERENCE_ORDERS);
-const withChart = (chart: ChartMeasure[]): OrderChoices => ({ ...CHOICES, chart });
+/** BLUE-2 supports: the chart's support-by-fire position is drawn for it, and a position is given only to a platoon on that task. */
+const SUPPORTING: OrderChoices = { ...CHOICES, tasks: { "BLUE-2": "support" } };
+const withChart = (chart: ChartMeasure[]): OrderChoices => ({ ...SUPPORTING, chart });
+/** The drawn measures the battle does not carry out yet: every kind but the eight step 2 made act. */
+const notCarriedOut = (chart: ChartMeasure[]) => chart.filter((m) => !carriedOut(chartMeasure(m)));
 const order = (c: OrderChoices) => orderOf(c, telAzekaAssaultListing.id, "BLUE", 60);
 
 describe("the battle chart in the order (decision 134)", () => {
@@ -91,24 +105,36 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(back.map(({ id: _id, ...m }) => m)).toEqual(chart.map(({ id: _id, widthM: _w, ...m }) => (m.kind === "axisOfAdvance" ? { ...m, widthM: 60 } : m)));
     // …and the form's own choices come back untouched by the chart beside them.
     const { chart: _chart, ...form } = choicesOf(read)!;
-    expect(form).toEqual(choicesOf(order(CHOICES)));
+    expect(form).toEqual(choicesOf(order(SUPPORTING)));
     // The order made from what was read is the order that was written.
     expect(order(choicesOf(read)!)).toEqual(read);
   });
 
-  it("reads the form's own measures past drawn ones of the same kind, wherever they stand in the order", () => {
-    // The form's lanes and limit of advance, and on the chart a drawn boundary and limit — written first, as a file may.
-    const laned: OrderChoices = { ...CHOICES, lanes: { "BLUE-1": "west", "BLUE-2": "east" }, loa: 200, moveUp: "found", holdShort: true };
+  it("writes a drawn measure in place of the form's own of its kind, and the form's again once the drawing is gone", () => {
+    // The form's lanes, limit of advance, assault position and final coordination line — and on the chart one of each, drawn.
+    const laned: OrderChoices = { ...SUPPORTING, lanes: { "BLUE-1": "west", "BLUE-2": "east" }, loa: 200, moveUp: "found", holdShort: true, axis: "west", sectors: { "BLUE-2": "east", "BLUE-3": "west" } };
     const written = order({ ...laned, chart: everyMeasure() });
-    const drawn = written.execution.measures.filter((m) => drawnOnlyMeasures(written).includes(m));
-    const formed = written.execution.measures.filter((m) => !drawn.includes(m));
-    const drawnFirst: CompanyOrder = { ...written, execution: { ...written.execution, measures: [...drawn, ...formed] } };
-    expect(validateOrder(drawnFirst, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    expect(limitOfAdvanceM(drawnFirst)).toBe(200);
-    expect(boundaryLanes(drawnFirst)).toEqual(laned.lanes);
-    const { chart, ...form } = choicesOf(drawnFirst)!;
-    expect(form).toEqual(choicesOf(order(laned)));
-    expect(chart).toHaveLength(everyMeasure().length);
+    expect(validateOrder(written, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+    const inForce = measuresInForce(written);
+    const drawn = (m: ControlMeasure) => "line" in m || "area" in m || ("at" in m && ("area" in m.at || "at" in m.at));
+    // One of each, and it is the drawn one: the battle is never given the same measure twice.
+    for (const kind of ["objective", "limitOfAdvance", "boundary", "assaultPosition", "finalCoordinationLine", "checkpoint", "supportByFirePosition"] as const) {
+      const of = inForce.filter((m) => m.kind === kind);
+      expect(of.map(drawn), kind).toEqual([true]);
+    }
+    // The mission names the objective drawn.
+    expect(written.mission.objective).toBe("יעד 1");
+    expect(limitOfAdvanceM(written)).toBeUndefined();
+    expect(boundaryLanes(written)).toEqual({});
+    // A sector drawn for one platoon replaces that platoon's half only.
+    expect(inForce.flatMap((m) => (m.kind === "sectorOfFire" ? [[m.platoon, m.primary ?? "drawn"]] : []))).toEqual([["BLUE-3", "west"], ["BLUE-2", "drawn"]]);
+    // The form's own choices were not touched: with the chart cleared they are the order again.
+    const cleared = order({ ...laned, chart: [] });
+    expect(limitOfAdvanceM(cleared)).toBe(200);
+    expect(boundaryLanes(cleared)).toEqual(laned.lanes);
+    expect(cleared.mission.objective).toBe("OBJ");
+    // Read back, the order makes itself again.
+    expect(order(choicesOf(written)!)).toEqual(written);
   });
 
   it("names a new measure by its kind and the next number, and numbers a kind apart from the others", () => {
@@ -124,13 +150,21 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // Today no drawn form is carried out: every one is marked. The mark comes off a kind the day it is.
-    expect(chart.every(isDrawnOnly)).toBe(true);
-    expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(chart));
+    // The mark is off the eight kinds the battle now carries out as drawn (step 2), and on every other still.
+    const acted = ["boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
+    expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
+    // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.
+    const more: ChartMeasure[] = [...chart, { ...chart.find((m) => m.kind === "limitOfAdvance")!, id: "x1", name: "קו גבול התקדמות 2" }, { ...chart.find((m) => m.kind === "objective")!, id: "x2", name: "יעד 2" }];
+    expect([...drawnOnlyIds(more)].filter((id) => id.startsWith("x"))).toEqual(["x1", "x2"]);
+    expect(validateOrder(order(withChart(more)), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
     const text = orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
     expect(text).toContain("מפת קרב");
     expect(text).toContain("קו בקרה 1 — קו בקרה · משורטט בלבד");
     expect(text).toContain("(מחלקה BLUE-2)");
+    // A measure acted on carries no mark, and a boundary says who is on each of its sides.
+    expect(text).not.toMatch(/יעד 1 — יעד.*משורטט בלבד/);
+    expect(text).toContain("גבול גזרה 1 — גבול גזרה (צד א — BLUE-1 · צד ב — BLUE-3)");
     // The form's own words are still the form's: the chart beside them does not make the order "outside the form".
     expect(text).not.toContain("מחוץ לטופס");
     expect(orderParagraphsHe(order(CHOICES)).some((p) => p.title === "מפת קרב")).toBe(false);
@@ -157,9 +191,9 @@ describe("the battle chart in the order (decision 134)", () => {
       }
       return stateDigest(g);
     };
-    // The lanes carried out from the form, and on the chart a drawn boundary, limit of advance, assault position and the rest.
+    // The lanes carried out from the form, and on the chart every measure the battle does not carry out yet.
     const laned: OrderChoices = { ...CHOICES, lanes: { "BLUE-1": "west", "BLUE-2": "east" }, loa: 200 };
-    expect(play({ ...laned, chart: everyMeasure() })).toBe(play(laned));
+    expect(play({ ...laned, chart: notCarriedOut(everyMeasure()) })).toBe(play(laned));
   }, 240_000);
 
   it("reads a chart from a save as untrusted input", () => {

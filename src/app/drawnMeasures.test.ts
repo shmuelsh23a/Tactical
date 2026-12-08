@@ -1,0 +1,826 @@
+import { describe, expect, it } from "vitest";
+import { Game, makeInfantry, pointInPolygon, type Point } from "../engine/index.js";
+import { finishedPoints, isChart, sideOf, sidesByStart, soundPoints, withMeasure, withPointAt, withSide, type ChartMeasure } from "./chart.js";
+import type { CompanyOrders } from "./company.js";
+import { ComputerDefender } from "./computerSide.js";
+import {
+  DOCTRINAL_DRILL,
+  DrillState,
+  PLAIN_SCRIPT,
+  boundaryAlong,
+  boundaryFrom,
+  boundaryPath,
+  drillMovement,
+  laneOf,
+  limitAlong,
+  limitOfAdvanceFrom,
+  onObjective,
+  pastLimit,
+  sectorOf,
+  sectorsFrom,
+  seizedBy,
+  shortOfLimit,
+  westOfBoundary,
+  type DrillTask,
+  type SquadDrill,
+} from "./drill.js";
+import { buildActivations } from "./hotseat.js";
+import { MAX_DRAWN_COORD_M, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
+import { SUGGESTED, choicesOf, defaultChoices, drawSuggestions, formInForce, formMarks, orderOf, replacedByChart, type OrderChoices } from "./orderForm.js";
+import { HELD_AT_LINE_M, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
+import { MAX_SPOT_GRID, SPOT_MARGIN_M, against, areaOf, centreOf, clipAreaToMap, clipSegmentToMap, fromEdge, middleOf, nearestOnLine, offsetLine, ringRound, spotsInside } from "./polyline.js";
+import { isDrillSnapshot } from "./session.js";
+import { REFERENCE_ORDERS } from "./referenceOrders.js";
+import { telAzekaAssaultListing as listing } from "./scenarios/telAzekaAssault.js";
+
+/**
+ * The battle reads the drawn form of the measures it already carried out
+ * (rules decision 134, step 2; the author's rulings of 2026-12-08): the
+ * boundary by its two sides, the limit of advance and the final coordination
+ * line as lines, checkpoints as a route, the assault position gone by on the
+ * way in, the support-by-fire position stayed inside, the objective and a
+ * sector of fire as their outlines.
+ *
+ * The map is drawn with y downward, so "left as drawn" of a line running up
+ * the map (y falling) is the lesser x. Here the line of attack runs from
+ * y 100 to y 500 on open, flat ground.
+ */
+const start: Point = { x: 0, y: 100 };
+const objective: Point = { x: 0, y: 500 };
+const company = (over: Partial<CompanyOrders> = {}): CompanyOrders => ({ scouts: new Map(), scoutsLieUp: true, hold: false, waitAt: new Map(), fallBackTo: start, ...over });
+const trained: SquadDrill = { ...DOCTRINAL_DRILL, fireTeams: undefined };
+const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+
+/** A game on open ground with BLUE's squads where given, and RED's. */
+function field(blue: [string, Point][], red: Point[] = []) {
+  const g = new Game({ seed: 3, trackIntel: false, enforceC2: false });
+  const us = blue.map(([id, at]) => g.addUnit(makeInfantry(id, "BLUE", "squad", at, 9)));
+  const them = red.map((at, i) => g.addUnit(makeInfantry(`R${i + 1}`, "RED", "squad", at, 9)));
+  g.beginTurn();
+  return { g, us, them };
+}
+/** `turns` movement phases of the drill, `each` called after every one. */
+function run(g: Game, task: DrillTask, drill: SquadDrill, state: DrillState, turns: number, each: () => void = () => {}) {
+  for (let t = 0; t < turns; t++) {
+    g.advanceToPhase("movement");
+    drillMovement(g, task, drill, state);
+    each();
+    g.advanceToPhase("summary");
+  }
+}
+
+describe("a drawn line, as the battle reads it", () => {
+  // Up the map, then bending to the right of the page.
+  const bent: Point[] = [{ x: 0, y: 400 }, { x: 0, y: 200 }, { x: 200, y: 200 }];
+
+  it("has a left and a right as it was drawn, whichever way it bends, and both ends run on straight", () => {
+    // Going up the map (y falling), the left hand is the lesser x.
+    expect(against(bent, { x: -50, y: 300 }).left).toBeCloseTo(50);
+    expect(against(bent, { x: 50, y: 300 }).left).toBeCloseTo(-50);
+    // Round the bend the left is the top of the page, though that is no compass side of the first stretch.
+    expect(against(bent, { x: 100, y: 150 }).left).toBeCloseTo(50);
+    expect(against(bent, { x: 100, y: 250 }).left).toBeCloseTo(-50);
+    // Off either end the line runs on: a point behind its first point still has a side.
+    const behind = against(bent, { x: -30, y: 600 });
+    expect(behind.left).toBeCloseTo(30);
+    expect(behind.before).toBe(true);
+    expect(behind.past).toBe(false);
+    const beyond = against(bent, { x: 500, y: 230 });
+    expect(beyond.left).toBeCloseTo(-30);
+    expect(beyond.past).toBe(true);
+    // Square to the line, into its left.
+    expect(against(bent, { x: 50, y: 300 }).normal.x).toBeCloseTo(-1);
+    // In the corner's own angle the side is the corner's, not either stretch's guess.
+    expect(against(bent, { x: -40, y: 160 }).left).toBeGreaterThan(0);
+    expect(against(bent, { x: 40, y: 240 }).left).toBeLessThan(0);
+  });
+
+  it("is moved bodily to a side, found the nearest point of, and cut to the map", () => {
+    expect(offsetLine([{ x: 0, y: 400 }, { x: 0, y: 200 }], 20)).toEqual([{ x: -20, y: 400 }, { x: -20, y: 200 }]);
+    expect(nearestOnLine(bent, { x: 90, y: 150 })).toEqual({ x: 90, y: 200 });
+    // Not run on: past its end the nearest point is the end.
+    expect(nearestOnLine(bent, { x: 500, y: 230 })).toEqual({ x: 200, y: 200 });
+    expect(clipSegmentToMap({ x: -100, y: 50 }, { x: 300, y: 50 }, 200, 100)).toEqual([{ x: 0, y: 50 }, { x: 200, y: 50 }]);
+    expect(clipSegmentToMap({ x: -100, y: 500 }, { x: 300, y: 500 }, 200, 100)).toBeUndefined();
+    // An outline half off the map keeps the half that is on it.
+    const cut = clipAreaToMap(box(-50, 20, 50, 80), 200, 100);
+    expect(Math.min(...cut.map((p) => p.x))).toBe(0);
+    expect(Math.max(...cut.map((p) => p.x))).toBe(50);
+    expect(clipAreaToMap(box(300, 20, 400, 80), 200, 100)).toHaveLength(0);
+  });
+
+  it("gives an outline its centre and the spots inside it, never none", () => {
+    expect(centreOf(box(0, 0, 100, 60))).toEqual({ x: 50, y: 30 });
+    const spots = spotsInside(box(0, 0, 100, 60));
+    expect(spots.length).toBeGreaterThan(6);
+    // Clear of its edge, so a force come up to its spot is inside the outline and not on its line.
+    expect(spots.every((p) => fromEdge(box(0, 0, 100, 60), p) >= SPOT_MARGIN_M)).toBe(true);
+    expect(fromEdge(box(0, 0, 100, 60), { x: 50, y: 70 })).toBeCloseTo(10);
+    // Too narrow for that, it still has the grid's spots inside it.
+    expect(spotsInside(box(0, 0, 100, 20)).every((p) => p.y >= 0 && p.y <= 20)).toBe(true);
+    expect(spotsInside(box(0, 0, 100, 20)).length).toBeGreaterThan(3);
+    // Narrower than the grid: its centre.
+    expect(spotsInside(box(3, 3, 9, 9))).toEqual([{ x: 6, y: 6 }]);
+    const ring = ringRound({ x: 100, y: 100 }, 40);
+    expect(ring).toHaveLength(12);
+    for (const p of ring) expect(Math.hypot(p.x - 100, p.y - 100)).toBeCloseTo(40);
+  });
+});
+
+describe("a drawn limit of advance and final coordination line (FM 3-90 A-52, A-53)", () => {
+  it("reads a straight drawn line as the form's own line at the same place", () => {
+    const form = limitOfAdvanceFrom(start, objective, 200);
+    const drawn = limitAlong([{ x: -400, y: 700 }, { x: 400, y: 700 }], start, objective);
+    for (const p of [{ x: 0, y: 650 }, { x: 250, y: 705 }, { x: -900, y: 100 }, { x: 30, y: 900 }]) expect(pastLimit(drawn, p)).toBeCloseTo(pastLimit(form, p));
+    // Drawn the other way round it is the same limit: past it is the side away from the start line, not a side of the pen.
+    const reversed = limitAlong([{ x: 400, y: 700 }, { x: -400, y: 700 }], start, objective);
+    expect(pastLimit(reversed, { x: 0, y: 750 })).toBeCloseTo(50);
+    expect(reversed.at).toEqual({ x: 0, y: 700 });
+    expect(reversed.beyond.y).toBeCloseTo(1);
+  });
+
+  it("stops a move at a bent line where the move meets it, and past its drawn ends too", () => {
+    // A chevron pointing away from the company: nearer on the flanks than on the line of attack.
+    const loa = limitAlong([{ x: -300, y: 600 }, { x: 0, y: 700 }, { x: 300, y: 600 }], start, objective);
+    expect(pastLimit(loa, { x: 0, y: 690 })).toBeLessThan(0);
+    expect(pastLimit(loa, { x: -250, y: 690 })).toBeGreaterThan(0);
+    const stop = shortOfLimit(loa, { x: -250, y: 500 }, { x: -250, y: 800 });
+    expect(pastLimit(loa, stop)).toBeCloseTo(-5, 0);
+    // Wide of where it was drawn to, its last stretch runs on.
+    expect(pastLimit(loa, { x: 600, y: 520 })).toBeGreaterThan(0);
+  });
+
+  it("stops an untrained squad chasing a fled enemy at the drawn limit, where it would have run on", () => {
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company() };
+    const chase = field([["BLUE-1-1", { x: 0, y: 495 }]], [{ x: 0, y: 780 }]);
+    run(chase.g, task, PLAIN_SCRIPT, new DrillState(), 6);
+    expect(chase.us[0]!.position.y).toBeGreaterThan(720);
+    const loa = limitAlong([{ x: -300, y: 660 }, { x: 0, y: 700 }, { x: 300, y: 660 }], start, objective);
+    const held = field([["BLUE-1-1", { x: 0, y: 495 }]], [{ x: 0, y: 780 }]);
+    run(held.g, { ...task, limitOfAdvance: loa }, PLAIN_SCRIPT, new DrillState(), 6, () => expect(pastLimit(loa, held.us[0]!.position)).toBeLessThanOrEqual(0));
+    expect(held.us[0]!.position.y).toBeGreaterThan(650); // it went as far as the line
+  });
+
+  it("holds the assaulting squads at the drawn final coordination line until the fires lift, in place of the drill's 200 m", () => {
+    // 110 m from the enemy: nearer than the drill's own hold-short distance, so stopping there is the line's doing.
+    const fcl = limitAlong([{ x: -300, y: 395 }, { x: 300, y: 385 }], start, objective);
+    const orders = company({ holdShort: true });
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: orders, finalCoordinationLine: fcl };
+    const { g, us } = field([["BLUE-1-1", { x: -20, y: 120 }], ["BLUE-1-2", { x: 20, y: 120 }]], [objective]);
+    const state = new DrillState();
+    run(g, task, trained, state, 14, () => {
+      for (const u of us) expect(pastLimit(fcl, u.position), u.id).toBeLessThanOrEqual(0);
+    });
+    // Up against the line, past where the 200 m rule would have stopped them.
+    for (const u of us) {
+      expect(u.position.y, u.id).toBeGreaterThan(320);
+      expect(pastLimit(fcl, u.position), u.id).toBeGreaterThan(-HELD_AT_LINE_M);
+    }
+    // …and the company counts them as held at its line (how long it waits for its support, when it lifts).
+    const holds = orderHoldLine({ finalCoordinationLine: fcl })!;
+    expect(us.every((u) => holds(u.position))).toBe(true);
+    expect(holds(start)).toBe(false);
+    // The fires lifted: in they go.
+    task.company = company();
+    run(g, task, trained, state, 4);
+    expect(us.some((u) => pastLimit(fcl, u.position) > 0)).toBe(true);
+  });
+
+  it("without a drawn line the drill's own distance from the enemy still holds the assault", () => {
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company({ holdShort: true }) };
+    const { g, us } = field([["BLUE-1-1", { x: 0, y: 120 }]], [objective]);
+    run(g, task, trained, new DrillState(), 14);
+    expect(us[0]!.position.y).toBeLessThan(330);
+  });
+});
+
+describe("drawn checkpoints: a route, in the order drawn (the author, 2026-12-08)", () => {
+  it("takes a force by each checkpoint in turn on its way to the objective", () => {
+    const route: Point[] = [{ x: 250, y: 200 }, { x: -200, y: 350 }];
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company(), route };
+    const { g, us } = field([["BLUE-1-1", { x: 0, y: 100 }]]);
+    const state = new DrillState();
+    const near: number[] = [Infinity, Infinity];
+    const firstAt: number[] = [-1, -1];
+    let turn = 0;
+    run(g, task, trained, state, 16, () => {
+      turn++;
+      route.forEach((cp, i) => {
+        const d = Math.hypot(us[0]!.position.x - cp.x, us[0]!.position.y - cp.y);
+        near[i] = Math.min(near[i]!, d);
+        if (d <= 60 && firstAt[i]! < 0) firstAt[i] = turn;
+      });
+    });
+    // By the first, then the second — well off the straight line between the start and the objective — and on to the objective.
+    expect(near[0]).toBeLessThanOrEqual(60);
+    expect(near[1]).toBeLessThanOrEqual(60);
+    expect(firstAt[0]).toBeLessThan(firstAt[1]!);
+    expect(state.routeAt.get("BLUE-1-1")).toBe(2);
+    expect(Math.hypot(us[0]!.position.x - objective.x, us[0]!.position.y - objective.y)).toBeLessThan(150);
+  });
+
+  it("is the drill's, not the company's axis: a saved drill carries where each force is on it", () => {
+    const state = new DrillState();
+    state.routeAt.set("BLUE-1-1", 1);
+    state.assaultPosts.set("BLUE-1-1", { x: 10, y: 20 });
+    state.passedAssaultPosition.add("BLUE-1-2");
+    state.supportPosts.set("BLUE-2-1", { x: 30, y: 40 });
+    const back = DrillState.restore(JSON.parse(JSON.stringify(state.snapshot())) as ReturnType<DrillState["snapshot"]>);
+    expect(back.snapshot()).toEqual(state.snapshot());
+    expect(back.routeAt.get("BLUE-1-1")).toBe(1);
+    expect(back.passedAssaultPosition.has("BLUE-1-2")).toBe(true);
+    // A save from before the drill read a drawing has none of it, and restores to none.
+    expect(new DrillState().snapshot().routeAt).toBeUndefined();
+  });
+});
+
+describe("a drawn assault position (ATP 3-21.8 para 4-114; the author, 2026-12-08: on the way in)", () => {
+  const position = box(-60, 300, 60, 360);
+
+  it("is gone by on the way in when nothing holds the assault", () => {
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company(), assaultPosition: position };
+    const { g, us } = field([["BLUE-1-1", { x: 150, y: 100 }]]);
+    const state = new DrillState();
+    let inside = 0;
+    run(g, task, trained, state, 12, () => {
+      if (pointInPolygon(us[0]!.position, position)) inside++;
+    });
+    // Through it — it started well to one side of the straight way in — and on, without waiting there.
+    expect(inside).toBeGreaterThan(0);
+    expect(inside).toBeLessThan(4);
+    expect(state.passedAssaultPosition.has("BLUE-1-1")).toBe(true);
+    expect(us[0]!.position.y).toBeGreaterThan(400);
+  });
+
+  it("is halted in while the assault is held, each squad at its own place inside, and left when the hold ends", () => {
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company({ holdShort: true }), assaultPosition: position };
+    const { g, us } = field([["BLUE-1-1", { x: -20, y: 100 }], ["BLUE-1-2", { x: 20, y: 100 }]]);
+    const state = new DrillState();
+    run(g, task, trained, state, 12);
+    for (const u of us) expect(pointInPolygon(u.position, position), u.id).toBe(true);
+    const posts = [...state.assaultPosts.values()];
+    expect(posts).toHaveLength(2);
+    expect(Math.hypot(posts[0]!.x - posts[1]!.x, posts[0]!.y - posts[1]!.y)).toBeGreaterThanOrEqual(15);
+    expect(state.passedAssaultPosition.size).toBe(0);
+    const holds = orderHoldLine({ assaultPosition: position })!;
+    expect(us.every((u) => holds(u.position))).toBe(true);
+    // Still there while held, however long.
+    run(g, task, trained, state, 4);
+    for (const u of us) expect(pointInPolygon(u.position, position), u.id).toBe(true);
+    task.company = company();
+    run(g, task, trained, state, 6);
+    expect(state.passedAssaultPosition.size).toBe(2);
+    for (const u of us) expect(u.position.y, u.id).toBeGreaterThan(400);
+  });
+});
+
+describe("a drawn support-by-fire position (FM 3-90 A-58; the author, 2026-12-08: stays inside the outline)", () => {
+  it("takes the supporting platoon into its outline and keeps it there, further off than the drill would have closed to", () => {
+    // 370 to 430 m from the enemy: the drill's own base of fire closes to its fire range, 300 m.
+    const position = box(100, 80, 220, 140);
+    const orders = company({ platoonOf: new Map([["BLUE-2-1", "BLUE-2"], ["BLUE-2-2", "BLUE-2"], ["BLUE-1-1", "BLUE-1"]]), platoonTasks: new Map([["BLUE-2", "support"]]) });
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: orders, supportPositions: { "BLUE-2": position } };
+    const { g, us } = field([["BLUE-2-1", { x: -100, y: 60 }], ["BLUE-2-2", { x: -60, y: 60 }], ["BLUE-1-1", { x: 0, y: 100 }]], [objective]);
+    const state = new DrillState();
+    run(g, task, trained, state, 8);
+    const [a, b, assault] = us;
+    for (const u of [a!, b!]) expect(pointInPolygon(u.position, position), u.id).toBe(true);
+    expect(Math.hypot(a!.position.x - b!.position.x, a!.position.y - b!.position.y)).toBeGreaterThanOrEqual(15);
+    // The assaulting platoon is not sent there.
+    expect(pointInPolygon(assault!.position, position)).toBe(false);
+    const held = us.slice(0, 2).map((u) => ({ ...u.position }));
+    run(g, task, trained, state, 6);
+    expect(us.slice(0, 2).map((u) => ({ ...u.position }))).toEqual(held);
+    // Without the drawing the same platoon closes to its fire range.
+    const free = field([["BLUE-2-1", { x: -100, y: 60 }]], [objective]);
+    run(free.g, { ...task, supportPositions: {} }, trained, new DrillState(), 8);
+    expect(Math.hypot(free.us[0]!.position.x - objective.x, free.us[0]!.position.y - objective.y)).toBeLessThan(330);
+  });
+});
+
+describe("a drawn objective and a drawn sector of fire: the outline is the measure (FM 3-90 A-29, A-83)", () => {
+  const outline = box(-40, 440, 160, 520);
+  const drill = trained;
+
+  it("is taken when an assaulting force is inside the outline with no known enemy inside it", () => {
+    const { g, us, them } = field([["BLUE-1-1", { x: 100, y: 480 }]], [{ x: -60, y: 500 }]);
+    const round: DrillTask = { side: "BLUE", attacking: true, objective };
+    const drawn: DrillTask = { ...round, objectiveArea: outline };
+    // 60 m from the centre: on the objective by the drill's radius, outside it as drawn.
+    expect(onObjective(round, them[0]!.position, 100)).toBe(true);
+    expect(onObjective(drawn, them[0]!.position, 100)).toBe(false);
+    expect(seizedBy(round, drill, them, us, undefined, true)).toBe(false);
+    expect(seizedBy(drawn, drill, them, us, undefined, true)).toBe(true);
+    // An enemy inside the outline, and it is not taken; nor with nobody of ours inside it.
+    them[0]!.position = { x: 150, y: 450 };
+    expect(seizedBy(drawn, drill, them, us, undefined, true)).toBe(false);
+    them[0]!.position = { x: -60, y: 500 };
+    us[0]!.position = { x: -90, y: 500 };
+    expect(onObjective(round, us[0]!.position, 100)).toBe(true);
+    expect(seizedBy(drawn, drill, them, us, undefined, true)).toBe(false);
+    void g;
+  });
+
+  it("is a platoon's primary sector where one is drawn, everything outside it secondary", () => {
+    const { us, them } = field([["BLUE-1-1", start], ["BLUE-2-1", start]], [{ x: 100, y: 480 }, { x: -200, y: 480 }]);
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, sectors: sectorsFrom(start, objective, { "BLUE-2": "west" }, { "BLUE-1": outline }) };
+    const mine = sectorOf(task, us[0]!)!;
+    expect(mine(them[0]!)).toBe(true);
+    expect(mine(them[1]!)).toBe(false);
+    // The other platoon's half is still a half.
+    expect(sectorOf(task, us[1]!)).toBeDefined();
+  });
+});
+
+describe("a drawn boundary: each side is a force's side (the author, 2026-12-08)", () => {
+  it("gives the platoons its left and its right as drawn, and reads the same from either end", () => {
+    // Up the map from the start line, then bending to the right of the page.
+    const line: Point[] = [{ x: 0, y: 100 }, { x: 0, y: 300 }, { x: 150, y: 400 }];
+    const b = boundaryAlong(line, { left: ["BLUE-1"], right: ["BLUE-2"] }, start);
+    // Going down the page (y rising), the left hand is the greater x.
+    const leftSide = { x: 60, y: 200 };
+    const rightSide = { x: -60, y: 200 };
+    expect(laneOf(b, leftSide)).toBe(b.byPlatoon["BLUE-1"]);
+    expect(laneOf(b, rightSide)).toBe(b.byPlatoon["BLUE-2"]);
+    expect(b.byPlatoon["BLUE-1"]).not.toBe(b.byPlatoon["BLUE-2"]);
+    // Round the bend the same platoon's side is still its side.
+    expect(laneOf(b, { x: 130, y: 330 })).toBe(b.byPlatoon["BLUE-1"]);
+    expect(laneOf(b, { x: 40, y: 400 })).toBe(b.byPlatoon["BLUE-2"]);
+    // Past where it was drawn to there are no lanes; behind its first point there still are.
+    expect(laneOf(b, { x: 300, y: 520 })).toBeUndefined();
+    expect(laneOf(b, { x: 60, y: 20 })).toBe(b.byPlatoon["BLUE-1"]);
+    // Drawn from the far end, the sides are the pen's the other way round — and the ground each platoon is given is the same.
+    const back = boundaryAlong([...line].reverse(), { left: ["BLUE-2"], right: ["BLUE-1"] }, start);
+    for (const p of [leftSide, rightSide, { x: 130, y: 330 }, { x: 40, y: 400 }]) expect(laneOf(back, p) === back.byPlatoon["BLUE-1"], JSON.stringify(p)).toBe(laneOf(b, p) === b.byPlatoon["BLUE-1"]);
+    expect(laneOf(back, { x: 300, y: 520 })).toBeUndefined();
+  });
+
+  it("reads a straight drawn line as the form's own boundary at the same place", () => {
+    const form = boundaryFrom(start, objective, { "BLUE-1": "west", "BLUE-2": "east" });
+    // The form's west is the lesser x; going down the page that is the line's right.
+    const drawn = boundaryAlong([start, { x: 0, y: 400 }], { left: ["BLUE-2"], right: ["BLUE-1"] }, start);
+    for (const p of [{ x: -30, y: 200 }, { x: 45, y: 380 }, { x: 10, y: 50 }, { x: -5, y: 450 }]) {
+      const mine = (b: typeof form, k: string) => laneOf(b, p) === b.byPlatoon[k];
+      expect(mine(drawn, "BLUE-1"), JSON.stringify(p)).toBe(mine(form, "BLUE-1"));
+      expect(laneOf(drawn, p) === undefined).toBe(laneOf(form, p) === undefined);
+      expect(Math.abs(westOfBoundary(drawn, p))).toBeCloseTo(Math.abs(westOfBoundary(form, p)));
+    }
+    expect(boundaryPath(drawn)).toEqual([start, { x: 0, y: 400 }]);
+  });
+
+  it("keeps a platoon on its own side of a bent line as it goes for the objective", () => {
+    // The line bends across the straight way in: the platoon on its right has the objective on the other side of it.
+    const line: Point[] = [{ x: 0, y: 100 }, { x: 0, y: 250 }, { x: -200, y: 420 }];
+    const b = boundaryAlong(line, { left: ["BLUE-2"], right: ["BLUE-1"] }, start);
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company(), boundary: b };
+    const { g, us } = field([["BLUE-1-1", { x: -40, y: 110 }]]);
+    const own = b.byPlatoon["BLUE-1"];
+    run(g, task, trained, new DrillState(), 10, () => {
+      const lane = laneOf(b, us[0]!.position);
+      expect(lane === undefined || lane === own, JSON.stringify(us[0]!.position)).toBe(true);
+    });
+    // Without the boundary the same squad goes straight in.
+    const free = field([["BLUE-1-1", { x: -40, y: 110 }]]);
+    run(free.g, { ...task, boundary: undefined } as DrillTask, trained, new DrillState(), 10);
+    expect(free.us[0]!.position.y).toBeGreaterThan(us[0]!.position.y);
+  });
+
+  it("opens with each platoon on the side it starts on, and a platoon is moved from side to side or freed", () => {
+    const line: Point[] = [{ x: 0, y: 900 }, { x: 0, y: 500 }];
+    const sides = sidesByStart(line, { "BLUE-1": { x: -200, y: 950 }, "BLUE-2": { x: 150, y: 950 }, "BLUE-3": { x: 400, y: 950 } });
+    // Going up the map, the left is the lesser x.
+    expect(sides).toEqual({ left: ["BLUE-1"], right: ["BLUE-2", "BLUE-3"] });
+    const m: ChartMeasure = { id: "m1", kind: "boundary", name: "גבול", points: line, ...sides };
+    expect(sideOf(m, "BLUE-3")).toBe("right");
+    const moved = withSide(m, "BLUE-3", "left");
+    expect([moved.left, moved.right]).toEqual([["BLUE-1", "BLUE-3"], ["BLUE-2"]]);
+    const freed = withSide(moved, "BLUE-1", "");
+    expect(sideOf(freed, "BLUE-1")).toBe("");
+    expect([freed.left, freed.right]).toEqual([["BLUE-3"], ["BLUE-2"]]);
+  });
+});
+
+describe("the order's drawn measures, written and checked", () => {
+  const PLATOONS = ["BLUE-1", "BLUE-2", "BLUE-3"];
+  const A = REFERENCE_ORDERS[0]!.order;
+  const withMeasures = (measures: ControlMeasure[]): CompanyOrder => ({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, ...measures] } });
+  const codes = (o: CompanyOrder) => validateOrder(o, PLATOONS).map((p) => p.code);
+  const line = { name: "L", points: [{ x: 0, y: 300 }, { x: 100, y: 300 }] };
+
+  it("takes a drawn boundary by its two sides only, each platoon on one", () => {
+    expect(codes(withMeasures([{ kind: "boundary", lanes: {}, line, sides: { left: ["BLUE-1"], right: ["BLUE-2"] } }]))).toEqual([]);
+    // No sides, lanes beside sides, a platoon on both, a platoon the side does not have, nobody on either.
+    expect(codes(withMeasures([{ kind: "boundary", lanes: {}, line }]))).toEqual(["shape"]);
+    expect(codes(withMeasures([{ kind: "boundary", lanes: { "BLUE-1": "west" }, sides: { left: [], right: [] } }]))).toEqual(["shape"]);
+    expect(codes(withMeasures([{ kind: "boundary", lanes: { "BLUE-1": "west" }, line, sides: { left: [], right: ["BLUE-2"] } }]))).toEqual(["shape"]);
+    expect(codes(withMeasures([{ kind: "boundary", lanes: {}, line, sides: { left: ["BLUE-1"], right: ["BLUE-1"] } }]))).toEqual(["shape"]);
+    expect(codes(withMeasures([{ kind: "boundary", lanes: {}, line, sides: { left: ["BLUE-9"], right: [] } }]))).toEqual(["noSuchPlatoon"]);
+    expect(codes(withMeasures([{ kind: "boundary", lanes: {}, line, sides: { left: [], right: [] } }]))).toEqual(["boundaryEmpty"]);
+  });
+
+  it("takes drawn checkpoints as a route, but not one mixed with a place the engine offers", () => {
+    const pin = (x: number): ControlMeasure => ({ kind: "checkpoint", name: `CP ${x}`, at: { at: { x, y: 300 } } });
+    expect(codes(withMeasures([pin(1), pin(2), pin(3)]))).toEqual([]);
+    expect(codes(withMeasures([pin(1), { kind: "checkpoint", name: "CP", at: { suggested: "flank" } }]))).toEqual(["onlyOneCheckpoint"]);
+    expect(orderTask(withMeasures([pin(1), pin(2)]), start, objective).route).toEqual([{ x: 1, y: 300 }, { x: 2, y: 300 }]);
+  });
+
+  it("sends the company to the objective the mission names where it is drawn, and holds a second one as drawn only", () => {
+    const area = box(400, 300, 600, 500);
+    const drawn: CompanyOrder = { ...A, execution: { ...A.execution, measures: [A.execution.measures[0]!, { kind: "objective", name: A.mission.objective, at: { area } }] } };
+    expect(codes(drawn)).toEqual([]);
+    expect(orderObjective(drawn)).toEqual({ x: 500, y: 400 });
+    expect(orderTask(drawn, start, orderObjective(drawn)!).objectiveArea).toEqual(area);
+    expect(orderObjective(A)).toBeUndefined();
+    // Drawn beside the tasking's own under the same name: two objectives in force.
+    expect(codes(withMeasures([{ kind: "objective", name: A.mission.objective, at: { area } }]))).toEqual(["oneObjective"]);
+    // Under another name it is not the one the company is sent to: given, and ignored.
+    const other = withMeasures([{ kind: "objective", name: "OTHER", at: { area } }]);
+    expect(codes(other)).toEqual([]);
+    expect(orderObjective(other)).toBeUndefined();
+  });
+
+  it("gives a support-by-fire position only to a platoon on the support task, and a platoon one position", () => {
+    const sbf = (platoon: string, name = "SBF"): ControlMeasure => ({ kind: "supportByFirePosition", name, platoon, at: { area: box(0, 0, 50, 50) } });
+    expect(codes(withMeasures([sbf("BLUE-1")]))).toEqual(["supportNotTasked"]);
+    const supporting: CompanyOrder = { ...A, execution: { ...A.execution, tasks: { "BLUE-1": "support" }, measures: [...A.execution.measures, sbf("BLUE-1"), sbf("BLUE-1", "SBF 2")] } };
+    expect(codes(supporting)).toEqual([]);
+    expect(Object.keys(orderTask(supporting, start, objective).supportPositions ?? {})).toEqual(["BLUE-1"]);
+  });
+});
+
+describe("the order form beside the chart (decision 134, step 2)", () => {
+  const built = listing.build(1001);
+  const ground = orderGround(built.game, "BLUE", built, built.reserves ?? []);
+  const extent = { width: built.mapWidth, height: built.mapHeight };
+  const order = (c: OrderChoices) => orderOf(c, listing.id, "BLUE", 60);
+  const FORM: OrderChoices = {
+    ...defaultChoices(REFERENCE_ORDERS),
+    lanes: { "BLUE-1": "west", "BLUE-2": "east" },
+    loa: 200,
+    holdShort: true,
+    moveUp: "found",
+    axis: "west",
+    tasks: { "BLUE-3": "support" },
+    sectors: { "BLUE-1": "west" },
+  };
+
+  it("starts from the game's suggestions: what the form says, drawn where the game puts it, as an order that plays", () => {
+    const chart = drawSuggestions(ground, FORM, extent);
+    // Everything the form gives a place for — and no support-by-fire position for its supporting platoon: the game has no place for one.
+    expect(chart.map((m) => m.kind)).toEqual(["objective", "limitOfAdvance", "finalCoordinationLine", "boundary", "sectorOfFire", "checkpoint", "assaultPosition"]);
+    const drawn = order({ ...FORM, chart });
+    expect(validateOrder(drawn, ground.platoons)).toEqual([]);
+    // Every one of them in force, and none of the form's own of those kinds left beside it.
+    expect(replacedByChart(chart)).toEqual({ objective: true, assaultPosition: true, finalCoordinationLine: true, limitOfAdvance: true, boundary: true, checkpoint: true, support: [], sectors: ["BLUE-1"] });
+    expect(formInForce({ ...FORM, chart })).toMatchObject({ lanes: {}, loa: 0, holdShort: false, moveUp: "no", axis: "straight", sectors: {} });
+    // Every point of it on the map, and each measure named.
+    for (const m of chart) {
+      expect(m.name, m.kind).toBeTruthy();
+      for (const p of m.points) expect(p.x >= 0 && p.x <= extent.width && p.y >= 0 && p.y <= extent.height, m.kind).toBe(true);
+    }
+    // Asked again, there is nothing more to draw; and a blank form draws the objective alone.
+    expect(drawSuggestions(ground, { ...FORM, chart }, extent)).toEqual(chart);
+    expect(drawSuggestions(ground, defaultChoices(REFERENCE_ORDERS), extent).map((m) => m.kind)).toEqual(["objective"]);
+    // The form's marks for what is now drawn are gone from its map: the chart shows them.
+    const kinds = formMarks(ground, { ...FORM, chart }).map((m) => m.kind);
+    for (const k of ["objective", "loa", "boundary", "sector", "flank", "assault"]) expect(kinds, k).not.toContain(k);
+    expect(formMarks(ground, FORM).map((m) => m.kind)).toEqual(expect.arrayContaining(["objective", "loa", "boundary", "sector", "flank", "assault"]));
+    // The order reads back into the same form and chart.
+    expect(order(choicesOf(drawn)!)).toEqual(drawn);
+  });
+
+  it("draws the form's lines where the form's own measures are: the same limit, the same lanes, the same objective", () => {
+    const chart = drawSuggestions(ground, FORM, extent);
+    const form = orderTask(order(FORM), ground.startLine, ground.objective);
+    const drawnOrder = order({ ...FORM, chart });
+    const centre = orderObjective(drawnOrder)!;
+    // The suggested outline is round the tasking's place for the enemy: the company is sent where it was.
+    expect(centre.x).toBeCloseTo(ground.objective.x, 6);
+    expect(centre.y).toBeCloseTo(ground.objective.y, 6);
+    const drawn = orderTask(drawnOrder, ground.startLine, centre);
+    const samples: Point[] = [];
+    for (let x = 100; x < extent.width; x += 150) for (let y = 100; y < extent.height; y += 150) samples.push({ x, y });
+    for (const p of samples) {
+      expect(pastLimit(drawn.limitOfAdvance!, p), JSON.stringify(p)).toBeCloseTo(pastLimit(form.limitOfAdvance!, p), 4);
+      const mine = (b: NonNullable<typeof form.boundary>, k: string) => (laneOf(b, p) === undefined ? "none" : laneOf(b, p) === b.byPlatoon[k]);
+      // A point on the line itself is in either lane by a hair of arithmetic: off it, the lanes are the same ground.
+      if (Math.abs(westOfBoundary(form.boundary!, p)) > 1e-6) for (const k of ["BLUE-1", "BLUE-2"]) expect(mine(drawn.boundary!, k), `${k} ${JSON.stringify(p)}`).toBe(mine(form.boundary!, k));
+      // On the objective by the drill's radius, inside the outline as drawn — but for the sliver between a ring's corners and the circle.
+      const d = Math.hypot(p.x - ground.objective.x, p.y - ground.objective.y);
+      if (d < SUGGESTED.objectiveM * 0.96 || d > SUGGESTED.objectiveM) expect(pointInPolygon(p, drawn.objectiveArea!)).toBe(d <= SUGGESTED.objectiveM);
+    }
+    // The final coordination line as far from the objective's centre as the drill's own hold-short distance.
+    expect(pastLimit(drawn.finalCoordinationLine!, ground.objective)).toBeCloseTo(200, 4);
+    // The supporting platoon is left to the drill's own base of fire.
+    expect(drawn.supportPositions).toBeUndefined();
+    expect(validateOrder(drawnOrder, ground.platoons)).toEqual([]);
+  });
+
+  it("is the same battle with the form's boundary drawn where the form puts it: the same requests, granted the same, the line moved the same", () => {
+    const LANES: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), lanes: { "BLUE-1": "west", "BLUE-2": "east" } };
+    const boundary = drawSuggestions(ground, LANES, extent).filter((m) => m.kind === "boundary");
+    expect(boundary).toHaveLength(1);
+    const play = (c: OrderChoices) => {
+      const b = listing.build(1001);
+      const g = b.game;
+      const defender = new ComputerDefender(g, "RED", b);
+      defender.plan(g);
+      const ordered = new OrderedAttacker(g, "BLUE", order(c), b, listing.brief, b.reserves ?? []);
+      g.beginTurn();
+      for (let turn = 1; turn <= 26; turn++) {
+        for (const act of buildActivations(g.initiativeOrder)) {
+          if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+          const side = act.side === "BLUE" ? ordered : defender;
+          if (act.phase === "targeting") side.targeting(g);
+          else if (act.phase === "movement") side.movement(g);
+          else side.combat(g);
+        }
+        ordered.heard(g.advanceToPhase("initiative").resolved);
+        for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) ordered.answer(g, r.platoon, true);
+      }
+      return { ordered, at: g.units.map((u) => ({ id: u.id, x: u.position.x, y: u.position.y, fit: (u.soldiers ?? []).filter((s) => !s.neutralized).length })) };
+    };
+    const form = play(LANES);
+    const drawn = play({ ...LANES, chart: boundary });
+    // A request was made and granted, and one refused: the line was at work.
+    expect(form.ordered.boundaryAnswers.some((a) => a.granted && a.to !== a.from)).toBe(true);
+    expect(drawn.ordered.boundaryAnswers.map((a) => [a.platoon, a.turn, a.granted, !!a.blocked])).toEqual(form.ordered.boundaryAnswers.map((a) => [a.platoon, a.turn, a.granted, !!a.blocked]));
+    drawn.ordered.boundaryAnswers.forEach((a, i) => expect(a.to).toBeCloseTo(form.ordered.boundaryAnswers[i]!.to, 6));
+    expect(drawn.ordered.boundaryDrawn).toEqual({ moved: true });
+    expect(form.ordered.boundaryDrawn).toBeUndefined();
+    const [fl, dl] = [form.ordered.boundaryLine()!, drawn.ordered.boundaryLine()!];
+    expect(dl).toHaveLength(fl.length);
+    dl.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(fl[i]!.x, 6);
+      expect(p.y).toBeCloseTo(fl[i]!.y, 6);
+    });
+    // …and every force where it was, as strong as it was.
+    expect(drawn.at.map((u) => [u.id, u.fit])).toEqual(form.at.map((u) => [u.id, u.fit]));
+    drawn.at.forEach((u, i) => {
+      expect(u.x, u.id).toBeCloseTo(form.at[i]!.x, 4);
+      expect(u.y, u.id).toBeCloseTo(form.at[i]!.y, 4);
+    });
+  }, 240_000);
+
+  it("plays an order of drawn measures on the tel: nobody past the limit, the support in its position, the company sent to the outline", () => {
+    const chart: ChartMeasure[] = [
+      { id: "m1", kind: "objective", name: "יעד 1", points: box(440, 370, 600, 520) },
+      { id: "m2", kind: "checkpoint", name: "נקודת ציון 1", points: [{ x: 560, y: 800 }] },
+      { id: "m3", kind: "checkpoint", name: "נקודת ציון 2", points: [{ x: 520, y: 690 }] },
+      { id: "m4", kind: "assaultPosition", name: "עמדת הסתערות 1", points: box(470, 600, 590, 660) },
+      { id: "m5", kind: "finalCoordinationLine", name: "קו תיאום אחרון 1", points: [{ x: 250, y: 590 }, { x: 850, y: 570 }] },
+      { id: "m6", kind: "supportByFirePosition", name: "עמדת חיפוי באש 1", platoon: "BLUE-3", points: box(650, 620, 760, 720) },
+      { id: "m7", kind: "limitOfAdvance", name: "קו גבול התקדמות 1", points: [{ x: 200, y: 280 }, { x: 500, y: 250 }, { x: 900, y: 290 }] },
+    ];
+    const written = order({ ...defaultChoices(REFERENCE_ORDERS), tasks: { "BLUE-3": "support" }, chart });
+    const b = listing.build(1001);
+    const g = b.game;
+    const defender = new ComputerDefender(g, "RED", b);
+    defender.plan(g);
+    const ordered = new OrderedAttacker(g, "BLUE", written, b, listing.brief, b.reserves ?? []);
+    // Sent to the outline's centre, its plan made round it.
+    expect(ordered.snapshot().objective).toEqual({ x: 520, y: 445 });
+    const task = orderTask(written, ordered.snapshot().startLine, ordered.snapshot().objective);
+    const support = chart[5]!.points;
+    g.beginTurn();
+    let supportIn = 0;
+    for (let turn = 1; turn <= 36; turn++) {
+      for (const act of buildActivations(g.initiativeOrder)) {
+        if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+        const side = act.side === "BLUE" ? ordered : defender;
+        if (act.phase === "targeting") side.targeting(g);
+        else if (act.phase === "movement") side.movement(g);
+        else side.combat(g);
+      }
+      ordered.heard(g.advanceToPhase("initiative").resolved);
+      const blue = g.units.filter((u) => u.side === "BLUE" && u.kind !== "command" && !u.neutralized && !u.routing && !u.surrendered);
+      for (const u of blue) expect(pastLimit(task.limitOfAdvance!, u.position), `${u.id} turn ${turn}`).toBeLessThanOrEqual(0);
+      supportIn = Math.max(supportIn, blue.filter((u) => u.id.startsWith("BLUE-3") && pointInPolygon(u.position, support)).length);
+    }
+    const memory = ordered.snapshot().drill;
+    // The supporting platoon went into its position — three of its five elements there at once: under effective fire the
+    // platoon's Break Contact drill still takes it back out, as it does a platoon with no position drawn — and every
+    // place it was given is inside the outline. The assaulting squads went by both checkpoints and through the assault position.
+    expect(supportIn).toBeGreaterThanOrEqual(3);
+    expect(memory.supportPosts).toHaveLength(5);
+    expect(memory.supportPosts?.every(([id, p]) => id.startsWith("BLUE-3") && pointInPolygon(p, support))).toBe(true);
+    expect(memory.routeAt?.filter(([, k]) => k === 2).length).toBeGreaterThanOrEqual(3);
+    expect(memory.routeAt?.some(([id]) => id.startsWith("BLUE-3"))).toBe(false);
+    expect(memory.assaultPosts?.every(([, p]) => pointInPolygon(p, chart[3]!.points))).toBe(true);
+    expect(memory.passedAssaultPosition?.length).toBeGreaterThanOrEqual(2);
+  }, 240_000);
+});
+
+describe("what the review of step 2 found (2026-12-08)", () => {
+  it("leaves a supporting platoon on the objective once it is taken: it is not sent back to its drawn position", () => {
+    const position = box(100, 180, 220, 260);
+    const orders = company({ platoonOf: new Map([["BLUE-2-1", "BLUE-2"], ["BLUE-1-1", "BLUE-1"]]), platoonTasks: new Map([["BLUE-2", "support"]]) });
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: orders, supportPositions: { "BLUE-2": position } };
+    // The assaulting squad stands on the objective, nobody of the enemy's known near it: taken.
+    const { g, us } = field([["BLUE-2-1", { x: 160, y: 220 }], ["BLUE-1-1", { x: 0, y: 495 }]]);
+    const state = new DrillState();
+    state.objectiveFound = true;
+    const support = us[0]!;
+    const where: Point[] = [];
+    run(g, task, trained, state, 14, () => where.push({ ...support.position }));
+    // Up onto the objective (step 14b), and from the turn it is there it stays on it — consolidation may shift it about the
+    // objective, but it is never sent back to its drawn position (it used to go to and fro between the two for good).
+    const on = (p: Point) => onObjective(task, p, trained.consolidate!.nothingWithin);
+    const arrived = where.findIndex(on);
+    expect(arrived).toBeGreaterThanOrEqual(0);
+    expect(arrived).toBeLessThan(8);
+    for (let i = arrived; i < where.length; i++) expect(on(where[i]!), `turn ${i + 1}`).toBe(true);
+    // Not hurrying back out either: once it has left the outline it is not in it again.
+    const left = where.findIndex((p) => !pointInPolygon(p, position));
+    for (let i = left; i < where.length; i++) expect(pointInPolygon(where[i]!, position), `turn ${i + 1}`).toBe(false);
+  });
+
+  it("has a team split off a squad go on from where the squad was: not back to the assault position, nor to the route's start", () => {
+    const position = box(-60, 200, 60, 260);
+    const route: Point[] = [{ x: 200, y: 150 }, { x: 0, y: 190 }];
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company(), route, assaultPosition: position };
+    const play = (squadHasGoneBy: boolean) => {
+      // The team stands past both: 100 m beyond the assault position, on the way in.
+      const { g, us } = field([["BLUE-1-1/t1", { x: 0, y: 360 }]]);
+      const state = new DrillState();
+      if (squadHasGoneBy) {
+        state.routeAt.set("BLUE-1-1", 2);
+        state.passedAssaultPosition.add("BLUE-1-1");
+      }
+      run(g, task, trained, state, 3);
+      return us[0]!.position;
+    };
+    // Its squad went by the checkpoints and the position before it was split off: on it goes.
+    expect(play(true).y).toBeGreaterThan(400);
+    // (With no such squad's memory it is a force that has still to go by them, and turns back.)
+    expect(play(false).y).toBeLessThan(360);
+  });
+
+  it("stops a move short of a bent line wherever the two meet, not where a straight line would have had it", () => {
+    const lines: Point[][] = [
+      [{ x: -300, y: 600 }, { x: 0, y: 700 }, { x: 300, y: 600 }],
+      [{ x: -300, y: 700 }, { x: 0, y: 560 }, { x: 300, y: 700 }],
+      [{ x: -300, y: 650 }, { x: -100, y: 560 }, { x: 60, y: 720 }, { x: 300, y: 600 }],
+    ];
+    for (const points of lines) {
+      const loa = limitAlong(points, start, objective);
+      for (let fx = -280; fx <= 280; fx += 70)
+        for (let tx = -280; tx <= 280; tx += 40)
+          for (const fy of [300, 450, 540]) {
+            const from = { x: fx, y: fy };
+            if (pastLimit(loa, from) > -5) continue;
+            const stop = shortOfLimit(loa, from, { x: tx, y: 800 });
+            expect(pastLimit(loa, stop), `${JSON.stringify(points[1])} from ${fx},${fy} to ${tx},800`).toBeLessThanOrEqual(-5 + 1e-4);
+          }
+    }
+    // A straight line is as it was: the stop on the way, exactly.
+    const straight = limitOfAdvanceFrom(start, objective, 200);
+    expect(shortOfLimit(straight, { x: 50, y: 500 }, { x: 50, y: 800 })).toEqual({ x: 50, y: 695 });
+  });
+
+  it("sends a company to a point inside an outline drawn round a corner, and searches a huge outline no longer than a small one", () => {
+    // An L: the middle of its corners, and the centre of its area, are both in the notch.
+    const ell: Point[] = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 60 }, { x: 60, y: 60 }, { x: 60, y: 300 }, { x: 0, y: 300 }];
+    const middle = middleOf(ell);
+    expect(pointInPolygon(middle, ell)).toBe(true);
+    expect(pointInPolygon({ x: 110, y: 110 }, ell)).toBe(false);
+    expect(middleOf(box(400, 300, 600, 500))).toEqual({ x: 500, y: 400 });
+    expect(areaOf(box(0, 0, 100, 60))).toBe(6000);
+    const A = REFERENCE_ORDERS[0]!.order;
+    const drawn: CompanyOrder = { ...A, execution: { ...A.execution, measures: [A.execution.measures[0]!, { kind: "objective", name: A.mission.objective, at: { area: ell } }] } };
+    expect(pointInPolygon(orderObjective(drawn)!, ell)).toBe(true);
+    const huge = spotsInside(box(0, 0, 90_000, 90_000));
+    expect(huge.length).toBeGreaterThan(100);
+    expect(huge.length).toBeLessThanOrEqual(MAX_SPOT_GRID);
+  });
+
+  it("refuses a drawing that is no line and no outline, or far off any map, and a saved place on a route that is no place", () => {
+    const A = REFERENCE_ORDERS[0]!.order;
+    const codes = (m: ControlMeasure) => validateOrder({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, m] } }, ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code);
+    const spot = { x: 300, y: 300 };
+    expect(codes({ kind: "limitOfAdvance", line: { name: "L", points: [spot, { x: 400, y: 300 }] } })).toEqual([]);
+    expect(codes({ kind: "limitOfAdvance", line: { name: "L", points: [spot, { ...spot }, { ...spot }] } })).toEqual(["shape"]);
+    expect(codes({ kind: "assaultPosition", name: "AP", at: { area: [spot, { x: 400, y: 300 }, { x: 500, y: 300 }] } })).toEqual(["shape"]);
+    expect(codes({ kind: "assaultPosition", name: "AP", at: { area: [spot, { x: 400, y: 300 }, { x: 1e7, y: 1e7 }] } })).toEqual(["shape"]);
+    expect(codes({ kind: "checkpoint", name: "CP", at: { at: { x: MAX_DRAWN_COORD_M + 1, y: 0 } } })).toEqual(["shape"]);
+    // The drill's memory in a save: how far along the route a force is, a whole place of it.
+    const state = new DrillState();
+    state.routeAt.set("BLUE-1-1", 1);
+    const snap = JSON.parse(JSON.stringify(state.snapshot())) as { routeAt: [string, number][] };
+    expect(isDrillSnapshot(snap)).toBe(true);
+    for (const bad of [-1, 0.5, Number.NaN]) expect(isDrillSnapshot({ ...snap, routeAt: [["BLUE-1-1", bad]] }), String(bad)).toBe(false);
+  });
+});
+
+describe("what the review's second round found (2026-12-08)", () => {
+  it("draws nothing on the chart that an order would refuse: no line a pace long, no outline without ground", () => {
+    const A = REFERENCE_ORDERS[0]!.order;
+    const codes = (m: ControlMeasure) => validateOrder({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, m] } }, ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code);
+    const [W, H] = [1000, 1000];
+    // Two clicks a pace apart, zoomed in: both points are kept, and it is no line.
+    expect(finishedPoints([{ x: 300, y: 300 }, { x: 300.6, y: 300 }], "line", W, H, 0.2)).toBeUndefined();
+    // An outline drawn wholly past the map's edge is held to the edge, flat.
+    expect(finishedPoints([{ x: -80, y: 100 }, { x: -20, y: 100 }, { x: -20, y: 200 }, { x: -80, y: 200 }], "area", W, H)).toBeUndefined();
+    // Whatever is finished, the order takes.
+    const line = finishedPoints([{ x: 300, y: 300 }, { x: 301.5, y: 300 }], "line", W, H, 0.2)!;
+    const outline = finishedPoints([{ x: 300, y: 300 }, { x: 302, y: 300 }, { x: 302, y: 302 }], "area", W, H, 0.2)!;
+    expect(codes({ kind: "limitOfAdvance", line: { name: "L", points: line } })).toEqual([]);
+    expect(codes({ kind: "assaultPosition", name: "AP", at: { area: outline } })).toEqual([]);
+    // An edit that would spoil a drawing is not taken, and the measure is as it was; any other edit is.
+    const chart: ChartMeasure[] = [
+      { id: "m1", kind: "limitOfAdvance", name: "L", points: [{ x: 100, y: 100 }, { x: 200, y: 100 }] },
+      { id: "m2", kind: "assaultPosition", name: "AP", points: [{ x: 300, y: 300 }, { x: 400, y: 300 }, { x: 350, y: 380 }] },
+    ];
+    expect(withMeasure(chart, "m1", (m) => withPointAt(m, 1, { x: 100.2, y: 100 }))).toEqual(chart);
+    expect(withMeasure(chart, "m2", (m) => withPointAt(m, 2, { x: 350, y: 300 }))).toEqual(chart);
+    expect(withMeasure(chart, "m1", (m) => withPointAt(m, 1, { x: 150, y: 120 }))[0]!.points[1]).toEqual({ x: 150, y: 120 });
+    expect(withMeasure(chart, "m2", (m) => ({ ...m, name: "AP 2" }))[1]!.name).toBe("AP 2");
+    // A saved chart is held to it too.
+    expect(isChart(chart)).toBe(true);
+    expect(isChart([{ ...chart[0]!, points: [{ x: 100, y: 100 }, { x: 100, y: 100.5 }] }])).toBe(false);
+    expect(isChart([{ ...chart[1]!, points: [{ x: 300, y: 300 }, { x: 350, y: 300 }, { x: 400, y: 300 }] }])).toBe(false);
+    expect(soundPoints("point", [{ x: 1, y: 1 }])).toBe(true);
+    // A suggestion the map's edge cuts to nothing is not drawn: none of them is a drawing an order refuses.
+    const built = listing.build(1001);
+    const ground = orderGround(built.game, "BLUE", built, built.reserves ?? []);
+    const all: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), loa: 200, holdShort: true, moveUp: "found", lanes: { "BLUE-1": "west", "BLUE-2": "east" }, sectors: { "BLUE-1": "west" } };
+    for (const extent of [{ width: built.mapWidth, height: built.mapHeight }, { width: ground.objective.x + 0.5, height: ground.objective.y + 0.5 }, { width: 40, height: 40 }]) {
+      const drawn = drawSuggestions(ground, all, extent);
+      for (const m of drawn) expect(isChart([m]), `${m.kind} on a map ${Math.round(extent.width)} m wide`).toBe(true);
+      if (extent.width === built.mapWidth) expect(drawn.length).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("stops a move at the first place it meets a line that zigs across it, and never past a corner bent toward it", () => {
+    // A tooth of the limit reaches back toward the attacker at x -50: a move slanting across it is past the line inside the
+    // tooth, short of it again beyond, and past it for good further on.
+    const tooth: Point[] = [{ x: -300, y: 700 }, { x: -100, y: 700 }, { x: -50, y: 560 }, { x: 0, y: 700 }, { x: 300, y: 700 }];
+    const loa = limitAlong(tooth, start, objective);
+    const from = { x: -150, y: 600 };
+    const to = { x: 150, y: 760 };
+    const on = (x: number): Point => ({ x, y: from.y + ((x - from.x) * (to.y - from.y)) / (to.x - from.x) });
+    expect(pastLimit(loa, on(-50))).toBeGreaterThan(0);
+    expect(pastLimit(loa, on(20))).toBeLessThan(-5);
+    expect(pastLimit(loa, to)).toBeGreaterThan(0);
+    // It meets the tooth's near flank at x -78.
+    const stop = shortOfLimit(loa, from, to);
+    expect(stop.x).toBeLessThan(-78);
+    expect(stop.x).toBeGreaterThan(-95);
+    // Nothing of the way to it is past the line.
+    for (let k = 0; k <= 50; k++) {
+      const p = { x: from.x + ((stop.x - from.x) * k) / 50, y: from.y + ((stop.y - from.y) * k) / 50 };
+      expect(pastLimit(loa, p), `step ${k}`).toBeLessThanOrEqual(-5 + 1e-4);
+    }
+    // A force standing at the line, sent along it past a corner bent toward it: where it stops is no further past than it stood.
+    const at = { x: -120, y: 698 };
+    const along = shortOfLimit(loa, at, { x: -40, y: 698 });
+    expect(pastLimit(loa, along)).toBeLessThanOrEqual(Math.max(pastLimit(loa, at), -5 + 1e-4));
+  });
+
+  it("keeps the supporting platoon forward when the objective is lost again: its drawn position has done its work", () => {
+    const position = box(100, 180, 220, 260);
+    const orders = company({ platoonOf: new Map([["BLUE-2-1", "BLUE-2"], ["BLUE-1-1", "BLUE-1"]]), platoonTasks: new Map([["BLUE-2", "support"]]) });
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: orders, supportPositions: { "BLUE-2": position } };
+    const { g, us } = field([["BLUE-2-1", { x: 160, y: 220 }], ["BLUE-1-1", { x: 0, y: 495 }]]);
+    let state = new DrillState();
+    state.objectiveFound = true;
+    const support = us[0]!;
+    run(g, task, trained, state, 8);
+    expect(onObjective(task, support.position, trained.consolidate!.nothingWithin)).toBe(true);
+    expect(state.supportReleased).toBe(true);
+    // The save carries it, and a spoilt one is refused.
+    const snap = JSON.parse(JSON.stringify(state.snapshot())) as { supportReleased?: unknown };
+    expect(snap.supportReleased).toBe(true);
+    expect(isDrillSnapshot(snap)).toBe(true);
+    expect(isDrillSnapshot({ ...snap, supportReleased: "yes" })).toBe(false);
+    state = DrillState.restore(snap as ReturnType<DrillState["snapshot"]>);
+    // The enemy comes back onto the objective: it is no longer taken.
+    g.addUnit(makeInfantry("R1", "RED", "squad", { x: 10, y: 520 }, 9));
+    const where: Point[] = [];
+    run(g, task, trained, state, 6, () => where.push({ ...support.position }));
+    // The platoon is not walked back the 300 m to its drawn position: it never comes near it again.
+    for (const [i, p] of where.entries()) {
+      expect(pointInPolygon(p, position), `turn ${i + 1}`).toBe(false);
+      expect(p.y, `turn ${i + 1}`).toBeGreaterThan(330);
+    }
+  });
+
+  it("reads a team's place off the force it was split from, one step up at a time, and finds a point inside the thinnest outline", () => {
+    const position = box(-60, 200, 60, 260);
+    const route: Point[] = [{ x: 200, y: 150 }, { x: 0, y: 190 }];
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company(), route, assaultPosition: position };
+    // A team split off a team that has gone by the checkpoints and the position, where the squad left behind as the base of fire has not.
+    const { g, us } = field([["BLUE-1-1/t1/t2", { x: 0, y: 360 }]]);
+    const state = new DrillState();
+    state.routeAt.set("BLUE-1-1/t1", 2);
+    state.passedAssaultPosition.add("BLUE-1-1/t1");
+    run(g, task, trained, state, 3);
+    expect(us[0]!.position.y).toBeGreaterThan(400);
+    // A C-shaped strip 5 m wide: its centre is in the gap, and no spot of the 10 m grid is inside it.
+    const thin: Point[] = [{ x: 3, y: 3 }, { x: 203, y: 3 }, { x: 203, y: 8 }, { x: 8, y: 8 }, { x: 8, y: 193 }, { x: 203, y: 193 }, { x: 203, y: 198 }, { x: 3, y: 198 }];
+    expect(spotsInside(thin, 10, 0).filter((p) => pointInPolygon(p, thin))).toEqual([]);
+    expect(pointInPolygon(middleOf(thin), thin)).toBe(true);
+  });
+});

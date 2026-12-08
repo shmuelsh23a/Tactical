@@ -1,5 +1,7 @@
 import type { Point } from "../../engine/index.js";
 import { DEFAULT_AXIS_WIDTH_M, centroid, dist, minPoints, shapeOf, type ChartMeasure } from "../chart.js";
+import { SIDE_HE } from "../chartText.js";
+import { against } from "../polyline.js";
 
 /**
  * A control measure as doctrine draws it (FM 1-02.2's tactical graphics; the
@@ -167,6 +169,19 @@ export function MeasureGraphic({
     );
   }
 
+  // A boundary's two sides, each named beside the line with the platoons given it (decision 134, step 2):
+  // its left and its right as drawn, so the map itself says which side is whose, whichever way the line bends.
+  const sides: React.ReactNode[] = [];
+  if (m.kind === "boundary") {
+    const mid = midway(pts);
+    const n = against(pts, mid).normal;
+    // Further out where the line runs up the map, so the words stand clear of it.
+    const off = (28 + Math.abs(n.x) * 55) * z;
+    for (const [side, s] of [["left", 1], ["right", -1]] as const) {
+      const who = m[side] ?? [];
+      sides.push(label({ x: mid.x + n.x * off * s, y: mid.y + n.y * off * s }, `${SIDE_HE[side]}${who.length ? `: ${who.join(", ")}` : ""}`, side));
+    }
+  }
   return (
     <g className={cls} strokeWidth={stroke}>
       <path d={path(pts, false)} strokeDasharray={dash} />
@@ -176,6 +191,7 @@ export function MeasureGraphic({
           •••
         </text>
       )}
+      {sides}
       {ends}
     </g>
   );

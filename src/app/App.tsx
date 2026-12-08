@@ -118,11 +118,12 @@ import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { validateOrder } from "./order.js";
 import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
-import { applyMark, battleMarks, defaultChoices, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
+import { BOUNDARY_MOVED_HE, applyMark, battleMarks, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
+import { orderObjective } from "./orderTask.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
-import { CHART_HISTORY, isDrawnOnly, type ChartMeasure } from "./chart.js";
+import { CHART_HISTORY, drawnOnlyIds, type ChartMeasure } from "./chart.js";
 import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
@@ -301,7 +302,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const orderSide: Side = game.attackers[0] ?? "BLUE";
   /** Where the battle will offer the order's places, read once before anything moves. */
   // A resumed battle's are the ones saved: the forces have moved since.
-  const [orderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
+  const [orderPlaces, setOrderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
   // …or, for a fresh battle, the order as it was last being written here (its chart with it), if one was kept.
   const [orderChoices, setOrderChoices] = useState<OrderChoices>(
     () => resume?.opord?.choices ?? (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? defaultChoices(REFERENCE_ORDERS),
@@ -347,6 +348,25 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   useEffect(() => writeDraft, []);
   const placing = orderPlaces ? Math.min(placingRaw, Math.max(1, scoutCount(orderChoices, orderPlaces.platoons.length))) : 1;
   const writtenOrder = orderOf(orderChoices, scenario.id, orderSide, game.timeLimit);
+  // An objective drawn on the chart is where the company is sent (decision 134, step 2): the plan's places — the
+  // observation points, the flanks, the fire plan — are made round its centre, as the company given the order makes them.
+  // Worked out once the player pauses, not on every move of a drag; never once the order is given (the forces have moved).
+  const drawnObjective = opord ? orderObjective(writtenOrder) : undefined;
+  const drawnKey = drawnObjective ? `${drawnObjective.x.toFixed(1)},${drawnObjective.y.toFixed(1)}` : "";
+  /** The objective `orderPlaces` was last worked out for: "" for the tasking's own. */
+  const placesFor = useRef("");
+  const placesNow = () => {
+    if (!opord || !orderPlaces || ordered.current || placesFor.current === drawnKey) return orderPlaces;
+    placesFor.current = drawnKey;
+    const next = orderGround(game, orderSide, scn, scn.reserves ?? [], drawnObjective);
+    setOrderPlaces(next);
+    return next;
+  };
+  useEffect(() => {
+    if (placesFor.current === drawnKey) return;
+    const t = setTimeout(placesNow, DRAFT_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [drawnKey]);
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons).map(orderProblemHe) : [];
   const [autoplay, setAutoplay] = useState(false);
   const [autoplaySpeed, setAutoplaySpeed] = useState(1);
@@ -814,6 +834,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    */
   function handleIssueOrder() {
     if (!opord || ordered.current) return;
+    // The form's places as the company is about to make them, if a drawn objective was moved a moment ago.
+    placesNow();
     try {
       ordered.current = new OrderedAttacker(game, orderSide, writtenOrder, scn, scenario.brief, scn.reserves ?? []);
     } catch (e) {
@@ -828,7 +850,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     clearOrderDraft();
     pushLog("הפקודה הוצאה — הפלוגה פועלת לפיה", "info", onlyFor(orderSide));
     // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
-    const drawnOnly = chart.filter(isDrawnOnly).map((m) => m.name || kindHe(m.kind, m.fscm));
+    const ignored = drawnOnlyIds(chart);
+    const drawnOnly = chart.filter((m) => ignored.has(m.id)).map((m) => m.name || kindHe(m.kind, m.fscm));
     if (drawnOnly.length) pushLog(drawnOnlyNoticeHe(drawnOnly), "info", onlyFor(orderSide));
     logIntentNotes();
     handleEndPlanning();
@@ -1987,6 +2010,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onMark={(id) => setOrderChoices((c) => applyMark(c, id, placing, orderPlaces.platoons.length))}
               platoons={orderPlaces.platoons}
               objective={orderPlaces.objective}
+              suggested={drawSuggestions(orderPlaces, orderChoices, { width: scn.mapWidth, height: scn.mapHeight })}
             />
           ) : (
             <div className="order-tab">
@@ -2084,7 +2108,14 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onTargetAt={handleTargetAt}
               {...(opord && ordered.current && orderPlaces
                 ? // The order's lines stay on the map once it is given (decision 130), and so does its chart (decision 134).
-                  { orderMarks: battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes), chart, chartToward: orderPlaces.objective }
+                  // A drawn boundary is the chart's to show, until a granted request moves it: then where it now runs is drawn too.
+                  {
+                    orderMarks: ordered.current.boundaryDrawn
+                      ? battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryDrawn.moved ? ordered.current.boundaryLine() : undefined, {}, BOUNDARY_MOVED_HE)
+                      : battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes),
+                    chart,
+                    chartToward: orderPlaces.objective,
+                  }
                 : {})}
             />
           )}

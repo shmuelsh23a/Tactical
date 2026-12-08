@@ -54,7 +54,39 @@ export function kindsByShape(shape: ChartShape): ChartKind[] {
  * battle carries its drawn form out.
  */
 export const DRAWN_ONLY_SHORT_HE = "משורטט בלבד";
+/** Beside a control of the order form whose measure the chart draws: the drawing is the one in force. */
+export const ON_CHART_HE = "— משורטט במפת הקרב";
+/** A draft with the points for its shape that is still no drawing: why it cannot be finished. */
+export const TOO_SMALL_HE: Readonly<Record<"point" | "line" | "area", string>> = { point: "", line: "· הקו קצר מדי", area: "· אין שטח בתוך התחום" };
 export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצע: מוצג בקרב ובתחקיר, אך הכוחות אינם פועלים לפיו.";
+
+/**
+ * A drawn boundary's two sides (decision 134, step 2; the author, 2026-12-08:
+ * each side of the line is given its forces, whichever way it bends). Named
+ * א and ב — its left and its right as it was drawn — and written on the map
+ * beside the line, so no compass side is ever claimed for a line that bends.
+ * ⚠️ Ours: the two letters.
+ */
+export const SIDE_HE = { left: "צד א", right: "צד ב" } as const;
+export const SIDE_FREE_HE = "חופשית";
+
+/** A boundary's sides in words: who is on each. */
+export function boundarySidesHe(left: readonly string[], right: readonly string[]): string {
+  const of = (side: "left" | "right", who: readonly string[]) => `${SIDE_HE[side]} — ${who.length ? who.join(", ") : "אין"}`;
+  return `${of("left", left)} · ${of("right", right)}`;
+}
+
+/** What a drawn measure the battle now acts on means, said where it is selected (decision 134, step 2). */
+export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
+  objective: "היעד הוא קו המתאר: נכבש כשכוח מסתער בתוכו ואין בו אויב ידוע. הפלוגה, האש והתצפיות מכוונות למרכזו.",
+  checkpoint: "נקודות הציון הן ציר: הכוחות עוברים בהן לפי סדר השרטוט, בדרך ליעד.",
+  assaultPosition: "הכוחות המסתערים עוברים בעמדה בדרך ליעד, ונעצרים בה רק כל עוד הסיוע לא ערוך או האש לא הורמה.",
+  finalCoordinationLine: "הכוחות המסתערים אינם חוצים את הקו עד שהאש מורמת.",
+  supportByFirePosition: "המחלקה המסייעת נכנסת לעמדה ונשארת בתוכה, כל כיתה בנקודה שרואה את האויב הכי טוב. למחלקה במשימת סיוע בלבד.",
+  limitOfAdvance: "אף כוח אינו עובר את הקו; אחרי כיבוש היעד נדחפת אליו כיתת אבטחה.",
+  sectorOfFire: "גזרת האש הראשית של המחלקה היא קו המתאר; כל השאר — משנית.",
+  boundary: "כל מחלקה נעה רק בצד שניתן לה, ויכולה לבקש להזיז את הקו. מחלקה שלא שויכה לצד נעה בחופשיות.",
+};
 
 /** The drawn-only measures of an order just given, told to its side once. */
 export function drawnOnlyNoticeHe(names: readonly string[]): string {

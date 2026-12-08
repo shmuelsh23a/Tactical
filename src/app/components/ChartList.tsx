@@ -1,4 +1,4 @@
-import { isDrawnOnly, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
+import { drawnOnlyIds, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
 import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, kindHe } from "../chartText.js";
 import { MAX_NAME_LENGTH } from "../order.js";
 
@@ -22,7 +22,8 @@ export function ChartList({
   onShow: (id: string | null) => void;
   platoons: readonly string[];
 }) {
-  const anyDrawnOnly = chart.some(isDrawnOnly);
+  const ignored = drawnOnlyIds(chart);
+  const anyDrawnOnly = ignored.size > 0;
   return (
     <div className="chart-in-order">
       <h3>מפת קרב — אמצעי בקרה משורטטים ({chart.length})</h3>
@@ -43,7 +44,7 @@ export function ChartList({
                   ))}
                 </select>
               )}
-              {isDrawnOnly(m) && <span className="tag tag-drawn-only">{DRAWN_ONLY_SHORT_HE}</span>}
+              {ignored.has(m.id) && <span className="tag tag-drawn-only">{DRAWN_ONLY_SHORT_HE}</span>}
               <button className="btn-ghost" onClick={() => onShow(m.id)}>
                 הצג במפה
               </button>

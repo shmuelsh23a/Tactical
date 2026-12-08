@@ -73,6 +73,19 @@
  *   npm run jev-sim -- --opord ref:B --seed 1000 --n 20
  *   npm run jev-sim -- --opord my-order.json --seed 1000 --n 20
  *   npm run jev-sim -- --opord parity --seed 1000 --n 20
+ *
+ * `--drawn` plays the order as "start from the game's suggestions" writes it
+ * (decision 134, step 2; `drawSuggestions`): every measure its form gives —
+ * the objective, the limit of advance, the boundary, the sectors, the flank's
+ * checkpoint, the assault position, the hold-short line — drawn on the chart where the game puts it on each
+ * seed's ground, and the drawn form acted on in the form's place.
+ *   npm run jev-sim -- --opord ref:B --drawn --seed 1000 --n 200
+ *
+ * `--tally` (with `--opord`) plays each battle once, the order answering as
+ * it is asked, and prints the cell's figures only — no per-battle answers or
+ * logs, which cost a replay of the battle for every question. For measuring
+ * a cell of hundreds of battles.
+ *   npm run jev-sim -- --opord ref:B --drawn --tally --seed 1000 --n 200
  */
 import "./env.js";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -88,8 +101,10 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { boundaryLanes, drawnOnlyMeasures, limitOfAdvanceM, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
+import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
+import { orderGround } from "../src/app/orderedAttacker.js";
 
 const args = process.argv.slice(2);
 const value = (flag: string) => {
@@ -207,26 +222,44 @@ function platoonsOf(s: number): string[] {
 
 if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude") || opordArg) {
   // A commander for each battle: a Claude model with a plan or a memory keeps state between questions.
-  let commander: () => { ask: Asker; plan?: () => string | undefined; notes?: () => IntentNote[] };
+  let commander: (s?: number) => { ask: Asker; plan?: () => string | undefined; notes?: () => IntentNote[] };
   let framing = "rule";
   const order = ORDERS[id];
   let written: CompanyOrder | undefined;
-  let orderLoa: { limitOfAdvanceM?: number; sectors?: Record<string, "west" | "east">; boundary?: Record<string, "west" | "east"> } = {};
+  let orderLoa: { order?: CompanyOrder } = {};
+  // `--drawn`: the order's form drawn on the chart on each seed's own ground (the tasking's place for the enemy differs by seed).
+  const drawnForm = args.includes("--drawn");
+  if (drawnForm && !opordArg) throw new Error("--drawn: goes with --opord, an order to draw");
+  const drawnOrder = (o: CompanyOrder, s: number): CompanyOrder => {
+    const choices = choicesOf(o);
+    if (!choices) throw new Error("--drawn: the order is not one the order form writes");
+    const built = listing.build(s);
+    const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
+    const chart = drawSuggestions(ground, choices, { width: built.mapWidth, height: built.mapHeight });
+    return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
+  };
+  const orderAt = (s: number): CompanyOrder | undefined => (written && drawnForm ? drawnOrder(written, s) : written);
+  // What the order says of sectors and lanes, for the run's record and so the command line does not say it twice.
+  let orderSectors: Record<string, "west" | "east"> | undefined;
+  let orderLanes: Record<string, "west" | "east"> | undefined;
+  let orderDraws: string[] = [];
   if (opordArg) {
     const ref = opordArg.startsWith("ref:") ? REFERENCE_ORDERS.find((r) => `ref:${r.key}` === opordArg) : undefined;
     if (opordArg.startsWith("ref:") && !ref) throw new Error(`--opord: "${opordArg}" is not one of ${REFERENCE_ORDERS.map((r) => `ref:${r.key}`).join(", ")}`);
     if (ref && !ref.scenarios.includes(id)) throw new Error(`--opord: ${opordArg} is written for ${ref.scenarios.join(" and ")}, not ${id}`);
     // A reference order plays on each scenario it is written for, under that scenario's name.
     written = ref ? { ...ref.order, scenario: id } : (JSON.parse(readFileSync(opordArg, "utf8")) as CompanyOrder);
-    // The order's limit of advance reaches the drill (decision 130): nothing the order says is dropped.
-    const m = limitOfAdvanceM(written);
-    if (m !== undefined) orderLoa = { limitOfAdvanceM: m };
-    // …and so do its sectors of fire (decision 131).
+    // The order's measures reach the drill — its limit of advance, sectors and boundary (decisions 130-132), and
+    // what it draws on the battle chart (decision 134): nothing the order says is dropped.
+    orderLoa = { order: written };
     const sec = sectorsOfFire(written);
-    if (Object.keys(sec).length) orderLoa = { ...orderLoa, sectors: sec };
-    // …and its boundary (decision 132).
+    if (Object.keys(sec).length) orderSectors = sec;
     const lanes = boundaryLanes(written);
-    if (Object.keys(lanes).length) orderLoa = { ...orderLoa, boundary: lanes };
+    if (Object.keys(lanes).length) orderLanes = lanes;
+    const inForce = measuresInForce(written);
+    if (inForce.some((x) => x.kind === "sectorOfFire" && x.area) && sectorsCli) throw new Error("--sectors: the order draws its own sectors of fire; give them in one place");
+    if (inForce.some((x) => x.kind === "boundary" && x.line) && boundaryCli) throw new Error("--boundary: the order draws its own boundary; give it in one place");
+    orderDraws = inForce.filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
     // A measure drawn on the battle chart and not carried out yet is ignored, and said so (decision 134, temporary).
     const ignored = drawnOnlyMeasures(written);
     if (ignored.length) console.error(`--opord: ${ignored.length} drawn-only measure${ignored.length === 1 ? "" : "s"} not acted on: ${ignored.map((x) => x.kind).join(", ")}`);
@@ -236,11 +269,15 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     const attacking = listing.build(seed).game.attackers[0] ?? "BLUE";
     if (o.side !== attacking) throw new Error(`--opord: the order is ${o.side}'s, and ${attacking} attacks in ${id}`);
     const platoons = platoonsOf(seed);
-    commander = () => {
-      const d = orderDecider(o, platoons);
+    commander = (s) => {
+      const d = orderDecider((s !== undefined && orderAt(s)) || o, platoons);
       return { ask: async (q) => ({ answer: d(q), confidence: 1, model: "order" }), notes: () => d.notes };
     };
     framing = `order:${ref ? ref.key : opordArg}`;
+    if (drawnForm) {
+      framing += ", its form drawn";
+      orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
+    }
   } else if (args.includes("--claude")) {
     const model = value("--claude");
     if (!model || model.startsWith("--")) throw new Error("--claude: name a model, e.g. claude-haiku-4-5");
@@ -298,18 +335,19 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   const out =
     value("--out") ?? (opordArg ? "jev-runs/order" : args.includes("--rule") ? "jev-runs/rule" : args.includes("--claude") ? `jev-runs/${value("--claude")}` : "jev-runs");
   // The sectors a battle is fought with (decision 131), on every run's record; a platoon the side does not have is refused, not ignored.
-  const sectorsUsed = orderLoa.sectors ?? sectorsCli;
-  if (sectorsCli && orderLoa.sectors) throw new Error("--sectors: the order gives its own sectors of fire; give them in one place");
+  const sectorsUsed = orderSectors ?? sectorsCli;
+  if (sectorsCli && orderSectors) throw new Error("--sectors: the order gives its own sectors of fire; give them in one place");
   if (sectorsUsed) {
     checkSectors(sectorsUsed);
     framing += `, sectors ${sectorWords(sectorsUsed)}`;
   }
-  if (boundaryCli && orderLoa.boundary) throw new Error("--boundary: the order gives its own boundary; give it in one place");
-  const lanesUsed = orderLoa.boundary ?? boundaryCli;
+  if (boundaryCli && orderLanes) throw new Error("--boundary: the order gives its own boundary; give it in one place");
+  const lanesUsed = orderLanes ?? boundaryCli;
   if (lanesUsed) {
     checkSectors(lanesUsed, "--boundary");
     framing += `, boundary ${sectorWords(lanesUsed)}, requests ${boundaryRequests === "grant" ? "granted" : "refused"}`;
   }
+  if (orderDraws.length) framing += `, drawn: ${orderDraws.join(" ")}`;
   if (defenderPlan !== "dead") framing += `, defender plan ${defenderPlan}`;
   if (fireOnTheMove !== undefined) framing += `, fire on the move ×${fireOnTheMove}`;
   if (attackerBreakpoint !== undefined) framing += `, attacker breaks at ${Math.round(attackerBreakpoint * 100)}%`;
@@ -328,14 +366,15 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   const parallel = Math.max(1, Number(value("--parallel") ?? 1));
   const play = async (s: number) => {
     try {
-      const c = commander();
+      const c = commander(s);
+      const playedOrder = orderAt(s);
       const { result, answers: given, log } = await playWithAsker(
-        (d) => runScenarioBattle(listing, s, { drill, fire: DEFAULT_FIRE_CHOICES, ...engine, ...orderLoa, decide: d }),
+        (d) => runScenarioBattle(listing, s, { drill, fire: DEFAULT_FIRE_CHOICES, ...engine, ...orderLoa, ...(playedOrder ? { order: playedOrder } : {}), decide: d }),
         timed(c.ask),
       );
       const plan = c.plan?.();
       // An order's battle carries the order as written and what was taken by the intent (decision 126).
-      const ordered = written ? { order: written, byIntent: c.notes?.() ?? [] } : {};
+      const ordered = playedOrder ? { order: playedOrder, byIntent: c.notes?.() ?? [] } : {};
       writeFileSync(`${out}/${id}-${s}.answers.json`, JSON.stringify(given));
       writeFileSync(`${out}/${id}-${s}.log.json`, JSON.stringify({ scenario: id, seed: s, framing, ...(plan ? { plan } : {}), ...ordered, result, log }, null, 1));
       if (result.winner === attacker) wins++;
@@ -357,6 +396,33 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     }
   };
   const seeds = Array.from({ length: n }, (_, i) => seed + i);
+  if (args.includes("--tally")) {
+    if (!opordArg) throw new Error("--tally: goes with --opord (an order answers at once; the other commanders are asked over the network)");
+    const defender = attacker === "BLUE" ? "RED" : "BLUE";
+    const ends: number[] = [];
+    const down = { [attacker]: 0, [defender]: 0 } as Record<string, number>;
+    let late = 0;
+    let requests = 0;
+    let granted = 0;
+    for (const s of seeds) {
+      const o = orderAt(s)!;
+      const r = runScenarioBattle(listing, s, { drill, fire: DEFAULT_FIRE_CHOICES, ...engine, order: o, decide: orderDecider(o, platoonsOf(s)) });
+      if (r.winner === attacker) wins++;
+      if (r.outOfTime) late++;
+      ends.push(r.turns);
+      down[attacker] += r.down[attacker];
+      down[defender] += r.down[defender];
+      requests += r.boundaryRequests.length;
+      granted += r.boundaryRequests.filter((a) => a.granted).length;
+    }
+    ends.sort((a, b) => a - b);
+    console.log(
+      `TALLY ${id} (${framing}): the attack won ${wins} of ${n} (${((100 * wins) / n).toFixed(1)}%); median end turn ${ends[Math.floor(ends.length / 2)]}; ` +
+        `men down a battle: attacker ${(down[attacker]! / n).toFixed(1)}, defender ${(down[defender]! / n).toFixed(1)}; out of time ${late}; ` +
+        `boundary requests ${requests}, granted ${granted}.`,
+    );
+    process.exit(0);
+  }
   for (let i = 0; i < seeds.length; i += parallel) await Promise.all(seeds.slice(i, i + parallel).map(play));
   console.log(
     `JEV ${id} (${framing}): the attack won ${wins} of ${n} (${Math.round((100 * wins) / n)}%); ${calls} questions, ` +

@@ -1,0 +1,99 @@
+import { pointInPolygon, type Point } from "../engine/index.js";
+import { boundaryAlong, boundaryFrom, limitAlong, limitOfAdvanceFrom, pastLimit, sectorsFrom, type DrillTask, type SectorHalf } from "./drill.js";
+import { measuresInForce, type CompanyOrder } from "./order.js";
+import { middleOf } from "./polyline.js";
+
+/**
+ * An order's control measures as the squad drill reads them (rules decisions
+ * 130-132 and 134): one place that turns the order's lines, outlines and
+ * points — the form's, placed by the engine, and the battle chart's, drawn by
+ * the player — into the drill's task. The browser's company
+ * (`OrderedAttacker`) and the headless runner (`jev-sim --opord`) both build
+ * the task here, so an order means the same battle in both.
+ *
+ * Only measures in force are read (`measuresInForce`): one drawn and not yet
+ * carried out is left out here as everywhere.
+ */
+
+/** Where a drawn objective sends the company: its outline's middle, a point inside it (`middleOf`). Undefined when the order's objective is the tasking's own. */
+export function orderObjective(order: CompanyOrder): Point | undefined {
+  for (const m of measuresInForce(order)) if (m.kind === "objective" && "area" in m.at) return middleOf(m.at.area);
+  return undefined;
+}
+
+/** The parts of the drill's task the order's measures make. */
+export type MeasuresTask = Pick<
+  DrillTask,
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine"
+>;
+
+/**
+ * The order's measures as the drill's task, for a company starting at
+ * `startLine` and sent to `objective` (the drawn objective's centre where the
+ * order draws one, `orderObjective`; else where the tasking puts the enemy).
+ */
+export function orderTask(order: CompanyOrder, startLine: Point, objective: Point): MeasuresTask {
+  const out: MeasuresTask = {};
+  const halves: Record<string, SectorHalf> = {};
+  const areas: Record<string, readonly Point[]> = {};
+  const route: Point[] = [];
+  const support: Record<string, readonly Point[]> = {};
+  for (const m of measuresInForce(order)) {
+    switch (m.kind) {
+      case "limitOfAdvance":
+        if (m.line) out.limitOfAdvance = limitAlong(m.line.points, startLine, objective);
+        else if (m.beyondM !== undefined) out.limitOfAdvance = limitOfAdvanceFrom(startLine, objective, m.beyondM);
+        break;
+      case "sectorOfFire":
+        if (m.area) areas[m.platoon] = m.area.map((p) => ({ x: p.x, y: p.y }));
+        else if (m.primary) halves[m.platoon] = m.primary;
+        break;
+      case "boundary":
+        if (m.line && m.sides) out.boundary = boundaryAlong(m.line.points, m.sides, startLine);
+        else if (Object.keys(m.lanes).length) out.boundary = boundaryFrom(startLine, objective, m.lanes);
+        break;
+      case "objective":
+        if ("area" in m.at) out.objectiveArea = m.at.area.map((p) => ({ x: p.x, y: p.y }));
+        break;
+      case "checkpoint":
+        if ("at" in m.at) route.push({ x: m.at.at.x, y: m.at.at.y });
+        break;
+      case "assaultPosition":
+        if ("area" in m.at) out.assaultPosition = m.at.area.map((p) => ({ x: p.x, y: p.y }));
+        break;
+      case "supportByFirePosition":
+        if ("area" in m.at) support[m.platoon] = m.at.area.map((p) => ({ x: p.x, y: p.y }));
+        break;
+      case "finalCoordinationLine":
+        if (m.line) out.finalCoordinationLine = limitAlong(m.line.points, startLine, objective);
+        break;
+      default:
+        break;
+    }
+  }
+  // The order's sectors of fire: a half of the objective split by the line of attack (decision 131), or an outline drawn.
+  if (Object.keys(halves).length || Object.keys(areas).length) out.sectors = sectorsFrom(startLine, objective, halves, areas);
+  if (route.length) out.route = route;
+  if (Object.keys(support).length) out.supportPositions = support;
+  return out;
+}
+
+/** A squad this far short of a drawn final coordination line, or nearer, is held at it (ours: the drill stops it 5 m short, and the next squad a bound behind). */
+export const HELD_AT_LINE_M = 30;
+
+/**
+ * Where the order holds the assault, for the company (`ScriptedCompany.setHoldLine`):
+ * inside its drawn assault position, or up against its drawn final
+ * coordination line. Undefined when it draws neither: the drill's own
+ * distance from the enemy is then the only line.
+ */
+export function orderHoldLine(task: MeasuresTask): ((p: Point) => boolean) | undefined {
+  const { assaultPosition: position, finalCoordinationLine: line } = task;
+  if (!position && !line) return undefined;
+  return (p) => {
+    if (position && pointInPolygon(p, position)) return true;
+    if (!line) return false;
+    const past = pastLimit(line, p);
+    return past <= 0 && past >= -HELD_AT_LINE_M;
+  };
+}

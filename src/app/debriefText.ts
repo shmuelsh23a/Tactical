@@ -1306,7 +1306,9 @@ export function boundaryAnswerHe(a: BoundaryAnswer): string {
       ? `גבול הגזרה לא הוזז: כוחות הנתיב השכן עומדים במקום (בקשת מחלקה ${a.platoon})`
       : `בקשת מחלקה ${a.platoon} להזיז את גבול הגזרה נדחתה`;
   const metres = Math.round(Math.abs(a.to - a.from));
-  return `גבול הגזרה הוזז ${metres} מ' ${a.to < a.from ? "מזרחה" : "מערבה"}${a.partly ? " — רק בחלקו" : ""}, לבקשת מחלקה ${a.platoon}`;
+  // A drawn boundary has no west or east (decision 134): it moved into the neighbour's lane, which is all a grant ever does.
+  const where = a.drawn ? "לתוך נתיב השכן" : a.to < a.from ? "מזרחה" : "מערבה";
+  return `גבול הגזרה הוזז ${metres} מ' ${where}${a.partly ? " — רק בחלקו" : ""}, לבקשת מחלקה ${a.platoon}`;
 }
 
 /** An order's problem, worded for the player (`validateOrder`'s codes). */
@@ -1324,9 +1326,10 @@ export function orderProblemHe(p: OrderProblem): string {
     notCarriedOut: () => `${kind}: עדיין לא מבוצע במשחק`,
     formNotYet: () =>
       p.kind === "limitOfAdvance"
-        ? `${kind}: בינתיים רק במרחק ${LOA_RANGE_M.min} עד ${LOA_RANGE_M.max} מ' מעבר ליעד`
-        : `${kind}: בינתיים רק במקום שהמשחק מציע`,
-    onlyOneCheckpoint: () => "בינתיים מבוצעת נקודת ציון אחת בלבד",
+        ? `${kind}: קו משורטט, או מרחק של ${LOA_RANGE_M.min} עד ${LOA_RANGE_M.max} מ' מעבר ליעד`
+        : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
+    onlyOneCheckpoint: () => "נקודת ציון אחת שהמשחק מציע, או נקודות משורטטות כמסלול — לא שתיהן",
+    oneObjective: () => "יעד אחד לפלוגה, לעת עתה",
     oneAssaultPosition: () => "עמדת הסתערות אחת לפלוגה",
     oneFinalCoordinationLine: () => "קו תיאום אחרון אחד לפלוגה",
     oneLimitOfAdvance: () => "קו גבול התקדמות אחד לפלוגה",

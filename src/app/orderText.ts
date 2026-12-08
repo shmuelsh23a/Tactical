@@ -6,8 +6,8 @@ import {
 } from "../engine/index.js";
 import type { BoundaryAnswer, SectorHalf } from "./drill.js";
 import { boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
-import { chartOf, isDrawnOnly } from "./chart.js";
-import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, kindHe } from "./chartText.js";
+import { chartOf, drawnOnlyIds } from "./chart.js";
+import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   drawnOnlyMeasures,
   validateOrder,
@@ -181,12 +181,15 @@ export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
 function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
   const chart = chartOf(order.execution.measures);
   const ignored = drawnOnlyMeasures(order).length;
-  const others = ignored - chart.filter(isDrawnOnly).length;
+  // Asked of the order's own measures, in the chart's order: which are ignored depends on the mission's objective.
+  const marked = drawnOnlyIds(chart, order.mission.objective);
+  const others = ignored - marked.size;
   if (!chart.length && others <= 0) return undefined;
   const lines = chart.map((m) => {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${isDrawnOnly(m) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
+    const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
   });
   if (others > 0)
     lines.push(`ועוד ${others} שנכתבו מחוץ למפה · ${DRAWN_ONLY_SHORT_HE}`);

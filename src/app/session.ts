@@ -100,6 +100,8 @@ const isPoint = (x: unknown): boolean => isObject(x) && Number.isFinite(x.x) && 
 const isPairs = (x: unknown, value: (v: unknown) => boolean): boolean =>
   Array.isArray(x) && x.every((e) => Array.isArray(e) && e.length === 2 && typeof e[0] === "string" && value(e[1]));
 const isCount = (v: unknown): boolean => Number.isFinite(v);
+/** A place in a list (how far along a drawn route a force is): a whole number, not below zero. */
+const isIndex = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0;
 
 /** The computer's memory, every field the restore reads (`ComputerDefender.restore`, `DrillState.restore`). */
 function isComputerSnapshot(c: unknown): boolean {
@@ -109,7 +111,7 @@ function isComputerSnapshot(c: unknown): boolean {
 }
 
 /** The drill's memory, every field `DrillState.restore` reads. */
-function isDrillSnapshot(d: unknown): boolean {
+export function isDrillSnapshot(d: unknown): boolean {
   return (
     isObject(d) &&
     isPairs(d.strength, isCount) &&
@@ -129,7 +131,13 @@ function isDrillSnapshot(d: unknown): boolean {
     (d.screens === undefined || isCount(d.screens)) &&
     (d.following === undefined || isPairs(d.following, (v) => typeof v === "string")) &&
     (d.breaking === undefined || isPairs(d.breaking, (v) => isObject(v) && isPoint(v.to) && typeof v.mover === "string")) &&
-    (d.brokeContact === undefined || isStringArray(d.brokeContact))
+    (d.brokeContact === undefined || isStringArray(d.brokeContact)) &&
+    // The order's drawn measures (decision 134): where each force is on its route and in its positions.
+    (d.routeAt === undefined || isPairs(d.routeAt, isIndex)) &&
+    (d.assaultPosts === undefined || isPairs(d.assaultPosts, isPoint)) &&
+    (d.passedAssaultPosition === undefined || isStringArray(d.passedAssaultPosition)) &&
+    (d.supportPosts === undefined || isPairs(d.supportPosts, isPoint)) &&
+    (d.supportReleased === undefined || typeof d.supportReleased === "boolean")
   );
 }
 /** The attacking computer's memory, every field its restore reads (`ComputerAttacker.restore`). */
@@ -393,7 +401,7 @@ export const ORDER_DRAFT_KEY = "tactical.orderDraft";
  * The draft's own version: raised whenever the form's choices gain or change a field a screen reads, so a draft
  * written before is dropped rather than proved again by checks that do not know the new field.
  */
-export const ORDER_DRAFT_VERSION = 1;
+export const ORDER_DRAFT_VERSION = 2;
 
 /**
  * Keep the order being written and its battle chart (decision 134): a chart

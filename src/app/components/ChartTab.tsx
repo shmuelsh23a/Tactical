@@ -6,20 +6,23 @@ import {
   MAX_CHART_MEASURES,
   clampToMap,
   dist,
+  drawnOnlyIds,
   finishedPoints,
-  isDrawnOnly,
   measureAt,
   minPoints,
   movedWithin,
   needsPlatoon,
   nextChartId,
   shapeOf,
+  sideOf,
+  sidesByStart,
   simplify,
   smooth,
   snapPoint,
   withMeasure,
   withPointAfter,
   withPointAt,
+  withSide,
   withoutPoint,
   type ChartKind,
   type ChartMeasure,
@@ -27,7 +30,8 @@ import {
   type SnapKind,
   type SnapSources,
 } from "../chart.js";
-import { DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SNAP_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
 import { MAX_NAME_LENGTH, type FscmType } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
@@ -63,8 +67,10 @@ interface ChartTabProps {
   marks: readonly OrderMark[];
   onMark: (id: string) => void;
   platoons: readonly string[];
-  /** Where the tasking puts the enemy: what a fire position's arrows point at. */
+  /** Where the company is sent — the tasking's place for the enemy, or the drawn objective's centre: what a fire position's arrows point at. */
   objective: Point;
+  /** "Start from the game's suggestions" (decision 134, step 2): the chart with the form's measures drawn on it, to move. Absent: nothing to add. */
+  suggested?: ChartMeasure[];
 }
 
 /** What is in hand: nothing (select and edit), or a kind to draw. */
@@ -125,6 +131,8 @@ export function ChartTab(props: ChartTabProps) {
   const renaming = useRef<string | null>(null);
   /** A chart holds no more than a save may carry. */
   const full = chart.length >= MAX_CHART_MEASURES;
+  /** The measures the battle ignores for now, drawn fainter and marked. */
+  const ignored = drawnOnlyIds(chart);
 
   // The chart's size on screen: what a metre is in pixels, for symbols that read the same at any zoom.
   useEffect(() => {
@@ -195,6 +203,9 @@ export function ChartTab(props: ChartTabProps) {
     if (t) onSelect(null);
   }
 
+  /** Whether the draft, finished now, is a drawing: the points for its shape, and a line with length or an outline with ground. */
+  const finishable = !!shape && !!finishedPoints(draft, shape, width, height, 0.5 * z);
+
   /** The draft made a measure of, if it has the points for one; whether it did. */
   function finish(points: readonly Point[] = draft): boolean {
     if (!tool || !shape || full) return false;
@@ -209,6 +220,8 @@ export function ChartTab(props: ChartTabProps) {
       points: pts,
       ...kindFscm,
       ...(needsPlatoon(tool.kind) && props.platoons[0] ? { platoon: props.platoons[0] } : {}),
+      // A boundary opens with each platoon on the side it starts on; the player gives the sides from there.
+      ...(tool.kind === "boundary" ? sidesByStart(pts, platoonStarts()) : {}),
     };
     commit([...chart, m]);
     setDraft([]);
@@ -216,6 +229,16 @@ export function ChartTab(props: ChartTabProps) {
     setTool(null);
     onSelect(id);
     return true;
+  }
+
+  /** Where each platoon starts: the middle of its forces. */
+  function platoonStarts(): Record<string, Point> {
+    const out: Record<string, Point> = {};
+    for (const p of props.platoons) {
+      const own = props.units.filter((u) => u.kind !== "command" && platoonKey(u.id) === p);
+      if (own.length) out[p] = { x: own.reduce((t, u) => t + u.position.x, 0) / own.length, y: own.reduce((t, u) => t + u.position.y, 0) / own.length };
+    }
+    return out;
   }
 
   function remove(id: string) {
@@ -468,7 +491,7 @@ export function ChartTab(props: ChartTabProps) {
           </g>
 
           {chart.map((m) => (
-            <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} blocked={isDrawnOnly(m)} />
+            <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} blocked={ignored.has(m.id)} />
           ))}
 
           {/* The selected measure's corners, and a handle half-way along each side to pull a new corner from. */}
@@ -518,7 +541,9 @@ export function ChartTab(props: ChartTabProps) {
             {shape !== "point" && (
               <>
                 {" "}
-                <button onClick={() => finish()} disabled={draft.length < minPoints(shape)}>
+                {/* Enough points and still no drawing (a line a pace long, an outline with no ground): said, and not finished. */}
+                {draft.length >= minPoints(shape) && !finishable && <span className="chart-too-small">{TOO_SMALL_HE[shape]} </span>}
+                <button onClick={() => finish()} disabled={!finishable}>
                   סיים
                 </button>
                 <button onClick={() => setDraft(draft.slice(0, -1))} disabled={!draft.length}>
@@ -575,6 +600,15 @@ export function ChartTab(props: ChartTabProps) {
           <label className="chart-check">
             <input type="checkbox" checked={showMarks} onChange={(e) => setShowMarks(e.target.checked)} /> הצג את מקומות הפקודה שהמשחק מציע
           </label>
+          {/* The game's suggestions as measures to move (decision 134, step 2): what the form says, drawn where the game would put it. */}
+          <button
+            className="chart-suggest"
+            disabled={!props.suggested || props.suggested.length === chart.length}
+            title="משרטט את מה שנקבע בפקודה — היעד, קו גבול ההתקדמות, גבול הגזרה ושאר האמצעים — במקום שהמשחק היה מציב אותם, כדי להזיז אותם"
+            onClick={() => props.suggested && commit(props.suggested)}
+          >
+            התחל מהצעות המשחק
+          </button>
         </div>
 
         {selected && (
@@ -611,7 +645,21 @@ export function ChartTab(props: ChartTabProps) {
                 <input type="number" min={10} max={400} step={10} value={selected.widthM ?? 60} onChange={(e) => edit((m) => ({ ...m, widthM: Math.max(10, Math.min(400, Number(e.target.value) || 60)) }))} />
               </label>
             )}
-            {isDrawnOnly(selected) && <p className="hint warn">{DRAWN_ONLY_HE}</p>}
+            {selected.kind === "boundary" && (
+              <div className="chart-sides">
+                {props.platoons.map((p) => (
+                  <label key={p}>
+                    {p}
+                    <select value={sideOf(selected, p)} onChange={(e) => edit((m) => withSide(m, p, e.target.value as "left" | "right" | ""))}>
+                      <option value="left">{SIDE_HE.left}</option>
+                      <option value="right">{SIDE_HE.right}</option>
+                      <option value="">{SIDE_FREE_HE}</option>
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+            {ignored.has(selected.id) ? <p className="hint warn">{DRAWN_ONLY_HE}</p> : DRAWN_MEANING_HE[selected.kind] && <p className="hint">{DRAWN_MEANING_HE[selected.kind]}</p>}
             <div className="chart-tool-row">
               {shapeOf(selected) !== "point" && (
                 <button onClick={() => edit((m) => ({ ...m, points: smooth(m.points, shapeOf(m) === "area", z) }))} disabled={selected.points.length < 3}>

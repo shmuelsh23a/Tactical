@@ -349,7 +349,7 @@ function playLaned(seed: number, order: CompanyOrder, turns: number, grant: bool
         // The line as it runs this turn, redrawn by any grant before it.
         const b = { ...boundaryFrom(startLine, objective, lanes) };
         const line = ordered.boundaryLine()!;
-        b.shiftWestM = westOfBoundary(b, line[0]);
+        b.shiftWestM = westOfBoundary(b, line[0]!);
         // Only forces that take orders: a rout, or a force out of command, keeps the order it has and may cross (decision 6; ⚠️ decision 132).
         const takes = (u: Unit) => !u.routing && !u.surrendered && (g.isUnderOrders(u.id) || g.canReceiveOrders(u.id));
         const before = new Map(g.units.filter((u) => u.side === "BLUE" && lanes[u.id.split("-").slice(0, 2).join("-")] && takes(u)).map((u) => [u.id, { ...u.position }]));

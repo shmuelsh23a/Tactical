@@ -52,6 +52,8 @@ import {
 export { DEFAULT_FIRE_CHOICES, type FirePlanChoices };
 import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
+import type { CompanyOrder } from "../app/order.js";
+import { orderHoldLine, orderObjective, orderTask } from "../app/orderTask.js";
 export { askAttackerFire, notInSight } from "../app/askedCompany.js";
 import type { InteriorPlan } from "../engine/index.js";
 
@@ -105,6 +107,17 @@ export interface ScenarioBattleOptions {
   sectors?: Readonly<Record<string, SectorHalf>>;
   /** A boundary (decision 132): each named platoon's lane, west or east of the line of attack, to 100 m short of the objective. Absent: none. */
   boundary?: Readonly<Record<string, SectorHalf>>;
+  /**
+   * The order whose control measures the attacker's drill carries out
+   * (decisions 130-132 and 134; `orderTask`): its limit of advance, sectors
+   * and boundary — each in place of the option above where the order has
+   * one — and what it draws on the battle chart: the
+   * objective (the company is then sent to its outline's centre, in place of
+   * the tasking's place for the enemy), the checkpoints, the assault and
+   * support-by-fire positions, the final coordination line. Who answers the
+   * company's questions is still `decide`.
+   */
+  order?: CompanyOrder;
   /** How the commander answers a platoon's request to redraw the boundary, at the end of the turn it asked in: refused unless "grant" (the author, decision 132). */
   boundaryRequests?: "grant" | "refuse";
   /** Stop here. The mission's deadline (`timeLimit`, decision 58) unless given; 60 turns with none. */
@@ -329,9 +342,11 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   const own = g.units.filter((u) => u.side === attacker && u.kind !== "command");
   const truth = mean(defence);
   const startLine = mean(own);
-  const objective = opts.fire.planningError > 0
+  const briefed = opts.fire.planningError > 0
     ? estimateFrom(new Rng(unitSeed(g.seed, "#planning-error")), startLine, truth, opts.fire.planningError)
     : truth;
+  // An objective the order draws is where the company is sent, as in the browser (`OrderedAttacker`; decision 134).
+  const objective = (opts.order ? orderObjective(opts.order) : undefined) ?? briefed;
   // The plan: the points the mortars register and the points the scouts
   // look for (`attackerPlan`, shared with the computer the browser plays).
   const { planned, suspected } = attackerPlan(objective);
@@ -398,6 +413,9 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
     ? new AskedAttacker(g, attacker, objective, startLine, { planned, suspected }, ground, opts.decide, listing.brief, drillChoices)
     : undefined;
   const company = asked?.company ?? new ScriptedCompany(g, attacker, objective, suspected, { ...(opts.company ?? {}), ...drillChoices }, ground);
+  // The order's measures as the drill reads them, and where it holds the assault.
+  const measures = opts.order ? orderTask(opts.order, startLine, objective) : {};
+  company.setHoldLine(orderHoldLine(measures));
 
   const tasks: Record<Side, DrillTask> = {
     [attacker]: {
@@ -408,6 +426,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       ...(opts.limitOfAdvanceM !== undefined ? { limitOfAdvance: limitOfAdvanceFrom(startLine, objective, opts.limitOfAdvanceM) } : {}),
       ...(opts.sectors && Object.keys(opts.sectors).length ? { sectors: sectorsFrom(startLine, objective, opts.sectors) } : {}),
       ...(opts.boundary && Object.keys(opts.boundary).length ? { boundary: boundaryFrom(startLine, objective, opts.boundary) } : {}),
+      ...measures,
     },
     [defender]: { side: defender, attacking: false, objective: startLine, reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } },
   } as Record<Side, DrillTask>;

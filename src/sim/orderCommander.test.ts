@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { telAzekaAssaultListing } from "../app/scenarios/telAzekaAssault.js";
 import { REFERENCE_DRILL } from "../app/drill.js";
-import { ORDER_VERSION, drawnOnlyMeasures, limitOfAdvanceM, measuresInForce, validateOrder, type OrderProblem, type CompanyOrder, type ControlMeasure } from "../app/order.js";
+import { ORDER_VERSION, ORDER_VERSION_BEFORE_DRAWN, drawnOnlyMeasures, limitOfAdvanceM, measuresInForce, validateOrder, type OrderProblem, type CompanyOrder, type ControlMeasure } from "../app/order.js";
+import { orderTask } from "../app/orderTask.js";
 import type { Decider, Question } from "../app/companyQuestions.js";
 import { OrderRefused, orderDecider, triggered } from "../app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../app/referenceOrders.js";
@@ -44,28 +45,48 @@ describe("a company order (decisions 126 and 128)", () => {
 
   it("takes a drawn measure the engine does not carry out yet as drawn only: kept, reported, and not acted on (decision 134, temporary)", () => {
     const pl: ControlMeasure = { kind: "phaseLine", line: { name: "PL 1", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
-    // The limit of advance is carried out as a distance past the objective (decision 130), not yet as a drawn line.
+    // Since decision 134's step 2 the battle carries out a drawn limit of advance, assault position and final coordination line.
     const loa: ControlMeasure = { kind: "limitOfAdvance", line: { name: "LOA", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
-    const ap: ControlMeasure = { kind: "assaultPosition", name: "AP", at: { area: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }] }, occupy: { when: "atOnce" } };
+    const ap: ControlMeasure = { kind: "assaultPosition", name: "AP", at: { area: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }] } };
     const fcl: ControlMeasure = { kind: "finalCoordinationLine", line: { name: "FCL", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }, holdUntilLifted: true };
     const drawn = withMeasures(A, [...A.execution.measures, pl, loa, ap, fcl]);
     expect(validateOrder(drawn, PLATOONS)).toEqual([]);
-    expect(drawnOnlyMeasures(drawn)).toEqual([pl, loa, ap, fcl]);
-    expect(measuresInForce(drawn)).toEqual(A.execution.measures);
+    // The phase line is not carried out yet: kept, reported, not acted on. The other three are in force.
+    expect(drawnOnlyMeasures(drawn)).toEqual([pl]);
+    expect(measuresInForce(drawn)).toEqual([...A.execution.measures, loa, ap, fcl]);
     expect(drawnOnlyMeasures(A)).toEqual([]);
-    // The battle reads none of them: no limit of advance, and the order answers every question as it did without them.
+    // A drawn limit is a line, not a distance past the objective: the drill is given the line.
     expect(limitOfAdvanceM(drawn)).toBeUndefined();
+    const task = orderTask(drawn, { x: 50, y: 500 }, { x: 50, y: 100 });
+    expect(task.limitOfAdvance?.line).toEqual(loa.kind === "limitOfAdvance" ? loa.line!.points : []);
+    expect(task.finalCoordinationLine?.line).toBeDefined();
+    expect(task.assaultPosition).toHaveLength(3);
     const facts = { heldInSightTurns: 9, mortarLeft: 4 };
     const go = (id: string, options: string[]) => q({ id, turn: 9, options: options.map((o) => ({ id: o, label: o })), facts });
-    // A drawn assault position does not send the company up, nor a drawn final coordination line hold it for the lift.
-    for (const asked of [go("go.9", ["up", "yes", "no"]), go("go.lift.9", ["yes", "no"]), go("go.axis.9", ["straight", "flank:west"])])
-      expect(orderDecider(drawn, PLATOONS)(asked), asked.id).toBe(orderDecider(A, PLATOONS)(asked));
+    // A drawn assault position is gone by on the way in: it never sends the company up before H-hour (the author, 2026-12-08).
+    expect(orderDecider(drawn, PLATOONS)(go("go.9", ["up", "yes", "no"]))).toBe(orderDecider(A, PLATOONS)(go("go.9", ["up", "yes", "no"])));
     expect(orderDecider(drawn, PLATOONS)(go("go.9", ["up", "yes", "no"]))).not.toBe("up");
-    expect(orderDecider(drawn, PLATOONS)(go("go.lift.9", ["yes", "no"]))).toBe("no");
-    // A second limit of advance, drawn, is no clash with the one carried out — and the drawn one written first is not the one read.
+    // A drawn final coordination line holds the assault until the fires lift (FM 3-90 A-52), where plan A does not.
+    expect(orderDecider(A, PLATOONS)(go("go.lift.9", ["yes", "no"]))).toBe("no");
+    expect(orderDecider(drawn, PLATOONS)(go("go.lift.9", ["yes", "no"]))).toBe("yes");
+    // The axis is still the order's checkpoint, and it has none: the drawn route is the drill's.
+    expect(orderDecider(drawn, PLATOONS)(go("go.axis.9", ["straight", "flank:west"]))).toBe("straight");
+    // A drawn position with a trigger, or a drawn line that does not hold, is not one: a file is refused in shape.
+    const occupied = withMeasures(A, [...A.execution.measures, { ...ap, occupy: { when: "atOnce" } } as ControlMeasure]);
+    expect(validateOrder(occupied, PLATOONS).map((p) => p.code)).toEqual(["shape"]);
+    const loose = withMeasures(A, [...A.execution.measures, { ...fcl, holdUntilLifted: false } as ControlMeasure]);
+    expect(validateOrder(loose, PLATOONS).map((p) => p.code)).toEqual(["shape"]);
+    // One more drawn than the battle carries out is given and ignored (the temporary rule), whichever was drawn first being the one read.
+    const loa2: ControlMeasure = { kind: "limitOfAdvance", line: { name: "LOA 2", points: [{ x: 0, y: 50 }, { x: 100, y: 50 }] } };
+    const twoDrawn = withMeasures(A, [...A.execution.measures, loa, loa2]);
+    expect(validateOrder(twoDrawn, PLATOONS)).toEqual([]);
+    expect(drawnOnlyMeasures(twoDrawn)).toEqual([loa2]);
+    // A drawn one and the form's own are two in force: the battle is not given two limits (the form never writes both).
     const both = withMeasures(A, [loa, ...A.execution.measures, { kind: "limitOfAdvance", beyondM: 200 }]);
-    expect(validateOrder(both, PLATOONS)).toEqual([]);
-    expect(limitOfAdvanceM(both)).toBe(200);
+    expect(validateOrder(both, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
+    // An order of the version before the battle read a drawing still plays while it has none; with one it is refused, not re-read.
+    expect(validateOrder({ ...A, version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS)).toEqual([]);
+    expect(validateOrder({ ...withMeasures(A, [...A.execution.measures, pl]), version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS).map((p) => p.code)).toEqual(["version"]);
     // Two carried out still clash.
     const twice = withMeasures(A, [...A.execution.measures, { kind: "limitOfAdvance", beyondM: 200 }, { kind: "limitOfAdvance", beyondM: 300 }]);
     expect(validateOrder(twice, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);

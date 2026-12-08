@@ -101,11 +101,13 @@ export function orderDecider(order: CompanyOrder, platoons?: readonly string[]):
     if (q.id === "plan.priority") return PRIORITY[ex.fires.priorityTarget];
     if (/^go\.\d/.test(q.id)) {
       // The assault position first: the company moves up, makes its final preparations, then goes (FM 3-90 para A-44).
+      // A drawn one is gone by on the way in instead (decision 134): it carries no trigger, and the drill takes the company through it.
       const ap = measure("assaultPosition");
-      if (ap && has("up") && triggered(ap.occupy, q)) return "up";
+      if (ap?.occupy && has("up") && triggered(ap.occupy, q)) return "up";
       return triggered(ex.timeOfAttack, q) ? "yes" : "no";
     }
     if (q.id.startsWith("go.axis")) {
+      // Drawn checkpoints are a route the drill follows (`DrillTask.route`, decision 134): the question's own axis is left straight.
       const cp = measure("checkpoint");
       if (!cp || !("suggested" in cp.at)) return "straight";
       const flanks = q.options.filter((o) => o.id.startsWith("flank:"));

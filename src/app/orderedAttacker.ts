@@ -6,15 +6,12 @@ import {
   DrillState,
   REFERENCE_DRILL,
   answerBoundaryRequest,
-  boundaryEnds,
-  boundaryFrom,
+  boundaryPath,
   boundaryRedraw,
   designateBreachSquads,
   drillCombat,
   drillMovement,
-  limitOfAdvanceFrom,
   pruneBoundaryRequests,
-  sectorsFrom,
   type BoundaryAnswer,
   type BoundaryRequest,
   type DrillReport,
@@ -22,8 +19,9 @@ import {
   type DrillTask,
   type SquadDrill,
 } from "./drill.js";
-import { boundaryLanes, limitOfAdvanceM, sectorsOfFire, type CompanyOrder } from "./order.js";
+import type { CompanyOrder } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
+import { orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
 
 /**
@@ -68,10 +66,16 @@ const centre = (us: readonly Unit[]): Point => ({
   y: us.reduce((t, u) => t + u.position.y, 0) / us.length,
 });
 
-/** Where the attacker's plan puts things, for the order form. Reads the ground only; draws no rng. */
-export function orderGround(g: Game, side: Side, ground: { mapWidth: number; mapHeight: number }, reserves: readonly string[] = []): OrderGround {
+/**
+ * Where the attacker's plan puts things, for the order form. Reads the ground
+ * only; draws no rng. `drawnObjective` is the centre of an objective the order
+ * draws (decision 134; `orderObjective`): the plan is then made round it, as
+ * the company given the order makes it, in place of where the tasking puts
+ * the enemy.
+ */
+export function orderGround(g: Game, side: Side, ground: { mapWidth: number; mapHeight: number }, reserves: readonly string[] = [], drawnObjective?: Point): OrderGround {
   const defender = side === "RED" ? "BLUE" : "RED";
-  const objective = briefedObjective(g, side, defender, undefined, reserves);
+  const objective = drawnObjective ? { x: drawnObjective.x, y: drawnObjective.y } : briefedObjective(g, side, defender, undefined, reserves);
   const { planned, suspected } = attackerPlan(objective);
   const infantry = g.units.filter((u) => u.side === side && u.kind === "infantry");
   const home = infantry.length ? centre(infantry) : objective;
@@ -96,7 +100,7 @@ export class OrderedAttacker {
   private readonly task: DrillTask;
   private state = new DrillState();
   private readonly drill: SquadDrill;
-  /** Where the tasking put the enemy, and where the company started: what its lines are drawn from. */
+  /** Where the company is sent — the centre of the objective its order draws, else where the tasking put the enemy — and where it started: what its lines are drawn from. */
   private readonly objective: Point;
   private readonly startLine: Point;
 
@@ -121,7 +125,8 @@ export class OrderedAttacker {
   ) {
     this.drill = drill;
     const defender = side === "RED" ? "BLUE" : "RED";
-    const objective = restoreWith ? { ...restoreWith.objective } : briefedObjective(g, side, defender, undefined, reserves);
+    // An objective drawn on the chart is where the company is sent: its plan — fire, scouts, flanks — is made round the outline's centre (decision 134).
+    const objective = restoreWith ? { ...restoreWith.objective } : (orderObjective(order) ?? briefedObjective(g, side, defender, undefined, reserves));
     const plan = attackerPlan(objective);
     const own = g.units.filter((u) => u.side === side && u.kind !== "command");
     // The start line as the order was given: the company has moved since.
@@ -149,21 +154,12 @@ export class OrderedAttacker {
       placeCaches(g, side);
       designateBreachSquads(g, side, drill, (u) => this.asked.company.isScout(u));
     }
-    // The order's limit of advance, on the line from the start line through the objective (decision 130).
-    const loa = limitOfAdvanceM(order);
-    const sectors = sectorsOfFire(order);
-    const lanes = boundaryLanes(order);
-    this.task = {
-      side,
-      attacking: true,
-      objective,
-      extent: { width: ground.mapWidth, height: ground.mapHeight },
-      ...(loa !== undefined ? { limitOfAdvance: limitOfAdvanceFrom(startLine, objective, loa) } : {}),
-      // The order's sectors of fire, split by the same line of attack (decision 131).
-      ...(Object.keys(sectors).length ? { sectors: sectorsFrom(startLine, objective, sectors) } : {}),
-      // …and its boundary on the same line, ending short of the objective (decision 132).
-      ...(Object.keys(lanes).length ? { boundary: boundaryFrom(startLine, objective, lanes) } : {}),
-    };
+    // The order's measures as the drill reads them (decisions 130-132 and 134): the form's, on the line from the
+    // start line through the objective, and the chart's, where they were drawn.
+    const measures = orderTask(order, startLine, objective);
+    this.task = { side, attacking: true, objective, extent: { width: ground.mapWidth, height: ground.mapHeight }, ...measures };
+    // Where the order holds the assault: not part of a save, so set again on a restore.
+    this.asked.company.setHoldLine(orderHoldLine(measures));
     if (restoreWith) {
       // The line where granted requests left it (decision 132).
       if (this.task.boundary) this.task.boundary.shiftWestM = restoreWith.boundaryShiftWestM ?? 0;
@@ -239,9 +235,15 @@ export class OrderedAttacker {
     return this.state.boundaryAnswers;
   }
 
-  /** The boundary as it now runs, for the map; undefined with none. */
-  boundaryLine(): [Point, Point] | undefined {
-    return this.task.boundary ? boundaryEnds(this.task.boundary) : undefined;
+  /** The boundary as it now runs, for the map — a drawn one's every bend; undefined with none. */
+  boundaryLine(): Point[] | undefined {
+    return this.task.boundary ? boundaryPath(this.task.boundary) : undefined;
+  }
+
+  /** Whether the boundary is one drawn on the chart, and whether a granted request has moved it from where it was drawn. */
+  get boundaryDrawn(): { moved: boolean } | undefined {
+    const b = this.task.boundary;
+    return b?.line ? { moved: b.shiftWestM !== 0 } : undefined;
   }
 }
 

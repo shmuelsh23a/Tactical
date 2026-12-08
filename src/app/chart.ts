@@ -1,5 +1,6 @@
 import type { Point } from "../engine/index.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnly, type ControlMeasure, type FscmType, type MeasureKind } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, type ControlMeasure, type FscmType, type MeasureKind } from "./order.js";
+import { against, hasGround, hasLength } from "./polyline.js";
 
 /**
  * The battle chart (מפת קרב, rules decision 134): the order's control
@@ -88,6 +89,13 @@ export interface ChartMeasure {
   fscm?: FscmType;
   /** An axis of advance's width, in metres. */
   widthM?: number;
+  /**
+   * A boundary's two sides (decision 134, step 2; the author, 2026-12-08): the
+   * platoons given its left and its right as it was drawn, first point to
+   * last, whichever way it bends. A platoon on neither moves freely.
+   */
+  left?: string[];
+  right?: string[];
 }
 
 export function shapeOf(m: Pick<ChartMeasure, "kind" | "fscm">): ChartShape {
@@ -125,7 +133,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "triggerLine":
       return { kind: m.kind, line, ...(m.platoon ? { platoon: m.platoon } : {}) };
     case "boundary":
-      return { kind: m.kind, lanes: {}, line };
+      return { kind: m.kind, lanes: {}, line, sides: { left: [...(m.left ?? [])], right: [...(m.right ?? [])] } };
     case "finalCoordinationLine":
       return { kind: m.kind, line, holdUntilLifted: true };
     case "limitOfAdvance":
@@ -142,8 +150,8 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "objective":
       return { kind: m.kind, name: m.name, at: { area: pts } };
     case "assaultPosition":
-      // When it is occupied is the order's to say once a drawn position is carried out; until then, at once.
-      return { kind: m.kind, name: m.name, at: { area: pts }, occupy: { when: "atOnce" } };
+      // Gone by on the way in, on no trigger (decision 134, step 2): a drawn position has no `occupy`.
+      return { kind: m.kind, name: m.name, at: { area: pts } };
     case "supportByFirePosition":
     case "attackByFirePosition":
       return { kind: m.kind, name: m.name, platoon, at: { area: pts } };
@@ -190,6 +198,7 @@ export function chartOf(measures: readonly ControlMeasure[]): ChartMeasure[] {
       ...(platoon ? { platoon } : {}),
       ...(fscm ? { fscm } : {}),
       ...(m.kind === "axisOfAdvance" ? { widthM: m.widthM } : {}),
+      ...(m.kind === "boundary" && m.sides ? { left: [...m.sides.left], right: [...m.sides.right] } : {}),
     });
   }
   return out;
@@ -210,12 +219,23 @@ export function isChart(x: unknown): x is ChartMeasure[] {
     if (c.kind === "fscm" ? !(typeof c.fscm === "string" && Object.hasOwn(FSCM_SHAPE, c.fscm)) : c.fscm !== undefined) return false;
     if (c.platoon !== undefined && typeof c.platoon !== "string") return false;
     if (c.widthM !== undefined && !(Number.isFinite(c.widthM) && (c.widthM as number) > 0)) return false;
+    for (const side of [c.left, c.right]) if (side !== undefined && !(Array.isArray(side) && side.length <= MAX_MEASURES && side.every((k) => typeof k === "string" && k.length <= MAX_NAME_LENGTH))) return false;
     const shape = shapeOf(c as unknown as ChartMeasure);
     const pts = c.points;
     if (!Array.isArray(pts) || !pts.every(isXY) || pts.length > MAX_DRAWN_POINTS) return false;
     if (shape === "point" ? pts.length !== 1 : pts.length < minPoints(shape)) return false;
+    if (!soundPoints(shape, pts as Point[])) return false;
   }
   return true;
+}
+
+/**
+ * Whether a drawing is one an order takes (`validateOrder`): a line that
+ * goes somewhere, an outline with ground inside it. The chart finishes and
+ * keeps no other, so the order made of it is never refused for its shape.
+ */
+export function soundPoints(shape: ChartShape, points: readonly Point[]): boolean {
+  return shape === "point" ? points.length === 1 : shape === "line" ? points.length >= 2 && hasLength(points) : hasGround(points);
 }
 
 // ---- geometry: drawing, smoothing, snapping, picking ----
@@ -379,9 +399,17 @@ export function measureAt(chart: readonly ChartMeasure[], p: Point, reach: numbe
   return best?.m;
 }
 
-/** A chart with one measure changed. */
+/**
+ * A chart with one measure changed. A change that would leave its line
+ * without length or its outline without ground (a corner pulled onto the
+ * others) is not taken: the measure stays as it was.
+ */
 export function withMeasure(chart: readonly ChartMeasure[], id: string, change: (m: ChartMeasure) => ChartMeasure): ChartMeasure[] {
-  return chart.map((m) => (m.id === id ? change(m) : m));
+  return chart.map((m) => {
+    if (m.id !== id) return m;
+    const next = change(m);
+    return next.points === m.points || soundPoints(shapeOf(next), next.points) ? next : m;
+  });
 }
 
 /** `m` moved bodily. */
@@ -421,7 +449,9 @@ export function withPointAt(m: ChartMeasure, i: number, p: Point): ChartMeasure 
 /**
  * A draft's points as a finished shape's: points on top of the one before
  * them dropped (a double-click's second click), held to the map, no more than
- * a drawing may have. Undefined when too few are left to draw the shape.
+ * a drawing may have. Undefined when too few are left to draw the shape, or
+ * what is left is no drawing ({@link soundPoints}): a line a pace long, an
+ * outline squashed flat on the map's edge.
  */
 export function finishedPoints(draft: readonly Point[], shape: ChartShape, width: number, height: number, apart = 0.5): Point[] | undefined {
   const pts: Point[] = [];
@@ -430,14 +460,56 @@ export function finishedPoints(draft: readonly Point[], shape: ChartShape, width
   if (shape === "area" && pts.length > 1 && dist(pts[0]!, pts[pts.length - 1]!) <= apart) pts.pop();
   const kept = pts.length > MAX_DRAWN_POINTS ? simplify(pts, apart * 4).slice(0, MAX_DRAWN_POINTS) : pts;
   if (shape === "point") return kept.length ? [kept[0]!] : undefined;
-  return kept.length >= minPoints(shape) ? kept : undefined;
+  return kept.length >= minPoints(shape) && soundPoints(shape, kept) ? kept : undefined;
+}
+
+/** The objective a chart sends the company to: the first one drawn, by its name; undefined with none drawn. */
+export function chartObjective(chart: readonly ChartMeasure[]): ChartMeasure | undefined {
+  return chart.find((m) => m.kind === "objective");
 }
 
 /**
- * Whether the battle ignores `m` for now: drawn on the chart, not carried out
- * yet (`drawnOnly`; decision 134, temporary). The one place the chart's
- * screens ask it, so the mark comes off a measure the day it is carried out.
+ * The measures of `chart` the battle ignores for now, by id: drawn, and not
+ * carried out yet — or one more of a kind than the battle carries out
+ * (`drawnOnlyAmong`; decision 134, temporary). Asked of the whole chart, since
+ * a second limit of advance is ignored only because there is a first. The one
+ * place the chart's screens ask it, so the mark comes off a measure the day
+ * it is carried out. `missionObjective` is the objective an order names, where
+ * the chart is read back from one.
  */
-export function isDrawnOnly(m: ChartMeasure): boolean {
-  return drawnOnly(chartMeasure(m));
+export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: string): Set<string> {
+  // The objective the mission names: the first drawn, as the form writes it, unless an order written elsewhere says another.
+  const out = drawnOnlyAmong(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "");
+  return new Set(chart.filter((_, i) => out[i]).map((m) => m.id));
+}
+
+/** The measures of `chart` the battle reads. */
+export function chartInForce(chart: readonly ChartMeasure[]): ChartMeasure[] {
+  const ignored = drawnOnlyIds(chart);
+  return chart.filter((m) => !ignored.has(m.id));
+}
+
+/**
+ * The sides a boundary just drawn opens with (⚠️ ours): each platoon on the
+ * side of the line it starts on (`starts`, by platoon), so the line splits
+ * the company as it stands until the player says otherwise.
+ */
+export function sidesByStart(line: readonly Point[], starts: Readonly<Record<string, Point>>): { left: string[]; right: string[] } {
+  const left: string[] = [];
+  const right: string[] = [];
+  for (const [platoon, at] of Object.entries(starts)) (against(line, at).left >= 0 ? left : right).push(platoon);
+  return { left, right };
+}
+
+/** Which side of a boundary a platoon is given: its left as drawn, its right, or neither (it moves freely). */
+export function sideOf(m: ChartMeasure, platoon: string): "left" | "right" | "" {
+  return m.left?.includes(platoon) ? "left" : m.right?.includes(platoon) ? "right" : "";
+}
+
+/** `m`, a boundary, with `platoon` given `side`, or neither. */
+export function withSide(m: ChartMeasure, platoon: string, side: "left" | "right" | ""): ChartMeasure {
+  const without = (list: readonly string[] | undefined) => (list ?? []).filter((p) => p !== platoon);
+  const left = without(m.left);
+  const right = without(m.right);
+  return { ...m, left: side === "left" ? [...left, platoon] : left, right: side === "right" ? [...right, platoon] : right };
 }

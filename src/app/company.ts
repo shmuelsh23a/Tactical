@@ -361,6 +361,8 @@ export class ScriptedCompany {
   private home: Point;
   private bounding = false;
   private holdingShort = false;
+  /** Where the order holds the assault, in place of {@link HOLD_SHORT_M} from the enemy: its drawn assault position or final coordination line (decision 134). */
+  private holdLine: ((p: Point) => boolean) | undefined;
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
   firesLifted = false;
   /** The turn the rest were let go; undefined while they hold. */
@@ -770,8 +772,8 @@ export class ScriptedCompany {
       return;
     }
     // Waiting counts only while an assaulting squad is at the line, held.
-    const atTheLine = foes.length > 0 && [...this.platoons(game)].some(
-      ([key, squads]) => this.platoonTask(key) === "assault" && squads.some((u) => foes.some((f) => distance(u.position, f.position) <= HOLD_SHORT_M)),
+    const atTheLine = [...this.platoons(game)].some(
+      ([key, squads]) => this.platoonTask(key) === "assault" && squads.some((u) => this.heldAtLine(u.position) || foes.some((f) => distance(u.position, f.position) <= HOLD_SHORT_M)),
     );
     if (this.supportWaitTurns >= SUPPORT_SET_MAX_TURNS) {
       this.supportSetDone = true;
@@ -882,6 +884,22 @@ export class ScriptedCompany {
 
   get holdsShort(): boolean {
     return this.holdingShort;
+  }
+
+  /**
+   * Where the order holds the assault (decision 134): a drawn assault
+   * position, a drawn final coordination line. A squad there is "at the
+   * line" as one {@link HOLD_SHORT_M} from the enemy is — for how long the
+   * assault waits for its support, and for when the fires are lifted. Not
+   * part of a save: whoever builds the company from the order sets it again.
+   */
+  setHoldLine(at: ((p: Point) => boolean) | undefined): void {
+    this.holdLine = at;
+  }
+
+  /** Whether a squad at `p` is held where the order holds the assault. */
+  heldAtLine(p: Point): boolean {
+    return !!this.holdLine?.(p);
   }
 
   /** Lift the fires: the mortars stop, and an assault held short goes in. */

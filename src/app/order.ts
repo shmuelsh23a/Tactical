@@ -1,5 +1,6 @@
 import type { Point, Side } from "../engine/index.js";
 import type { SectorHalf } from "./drill.js";
+import { hasGround, hasLength } from "./polyline.js";
 
 /**
  * OPORD mode's order (backlog 13, rules decisions 126 and 128): a company
@@ -21,7 +22,14 @@ import type { SectorHalf } from "./drill.js";
  * Plain JSON throughout, so a recording can carry the order as written
  * (decision 126: the order, versioned, and the actions it produced).
  */
-export const ORDER_VERSION = "2026-11-23.1";
+export const ORDER_VERSION = "2026-12-08.1";
+/**
+ * The version before the battle read a drawn measure (decision 134, step 2).
+ * An order of it with nothing drawn means what it meant, and is still read;
+ * one with a drawing is not, since its drawn measures were given as ignored
+ * and would now be acted on.
+ */
+export const ORDER_VERSION_BEFORE_DRAWN = "2026-11-23.1";
 
 /** A place on the map: a pin, or one the engine offers the commander. */
 export type Place =
@@ -111,13 +119,21 @@ export type ControlMeasure =
    * One a company (decision 132): the line of attack from the start line to
    * 100 m short of the objective, and each named platoon's lane, west or
    * east of it; a platoon not named moves freely. `line` is one drawn on the
-   * battle chart (decision 134), typed and not yet carried out.
+   * battle chart (decision 134), and then the lanes are its two `sides`: the
+   * platoons given its left and its right as drawn, first point to last,
+   * whichever way it bends (the author, 2026-12-08), with `lanes` empty.
    */
-  | { kind: "boundary"; lanes: Record<string, SectorHalf>; line?: Line }
+  | { kind: "boundary"; lanes: Record<string, SectorHalf>; line?: Line; sides?: BoundarySides }
   // The final stage (2-134: "between the probable line of deployment and the objective").
   | { kind: "probableLineOfDeployment"; line: Line }
-  | { kind: "assaultPosition"; name?: string; at: Place; occupy: Trigger }
-  /** Lift or shift the supporting fires (ATP 3-21.10 para 2-171); no line: the drill's hold-short distance from the enemy. */
+  /**
+   * The engine's last cover, moved up to before H-hour on `occupy` (decision
+   * 128); or an outline drawn on the battle chart, gone by on the way in and
+   * halted in only while the assault is held (decision 134; ATP 3-21.8 (2024)
+   * para 4-114), which carries no `occupy`.
+   */
+  | { kind: "assaultPosition"; name?: string; at: Place; occupy?: Trigger }
+  /** Lift or shift the supporting fires (ATP 3-21.10 para 2-171); no line: the drill's hold-short distance from the enemy. A drawn line always holds (FM 3-90 A-52). */
   | { kind: "finalCoordinationLine"; line?: Line; holdUntilLifted: boolean }
   | { kind: "supportByFirePosition"; name: string; platoon: string; at: Place }
   | { kind: "attackByFirePosition"; name: string; platoon: string; at: Place }
@@ -142,6 +158,12 @@ export type ControlMeasure =
   | { kind: "battlePosition"; name: string; platoon: string; area: Point[] };
 
 export type MeasureKind = ControlMeasure["kind"];
+
+/** The platoons given each side of a drawn boundary: its left and its right as drawn, first point to last. */
+export interface BoundarySides {
+  left: string[];
+  right: string[];
+}
 
 /** Every kind of measure, so a misspelt one in a file is told apart from one not yet carried out. */
 const MEASURE_KINDS: Record<MeasureKind, true> = {
@@ -242,6 +264,7 @@ export type OrderProblemCode =
   | "notCarriedOut"
   | "formNotYet"
   | "onlyOneCheckpoint"
+  | "oneObjective"
   | "oneAssaultPosition"
   | "oneFinalCoordinationLine"
   | "oneLimitOfAdvance"
@@ -278,19 +301,20 @@ const problem = (code: OrderProblemCode, text: string, more: Omit<OrderProblem, 
  */
 const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | undefined>> = {
   lineOfDeparture: (m) => (m.kind === "lineOfDeparture" && isSuggested(m.at, "startLine") ? undefined : "only the start line the scenario gives, for now"),
-  objective: (m) => (m.kind === "objective" && isSuggested(m.at, "brief") ? undefined : "only the objective the tasking gives, for now"),
+  // Since decision 134's step 2 the seven below are carried out as the chart draws them too: an outline, a pin, a line.
+  objective: (m) => (m.kind === "objective" && (isSuggested(m.at, "brief") || isForm(m.at, "area")) ? undefined : "only the objective the tasking gives, or an outline drawn"),
   checkpoint: (m) =>
-    m.kind === "checkpoint" && (isSuggested(m.at, "flank") || isSuggested(m.at, "scoutPost")) ? undefined : "only a flank or a scout's post the engine offers, for now",
-  assaultPosition: (m) => (m.kind === "assaultPosition" && isSuggested(m.at, "lastCover") ? undefined : "only the last cover the engine finds, for now"),
-  finalCoordinationLine: (m) => (m.kind === "finalCoordinationLine" && !m.line ? undefined : "only at the drill's hold-short distance, not a drawn line, for now"),
+    m.kind === "checkpoint" && (isSuggested(m.at, "flank") || isSuggested(m.at, "scoutPost") || isForm(m.at, "at")) ? undefined : "only a flank or a scout's post the engine offers, or a point drawn",
+  assaultPosition: (m) => (m.kind === "assaultPosition" && (isSuggested(m.at, "lastCover") || isForm(m.at, "area")) ? undefined : "only the last cover the engine finds, or an outline drawn"),
+  finalCoordinationLine: () => undefined,
   supportByFirePosition: (m) =>
-    m.kind === "supportByFirePosition" && isSuggested(m.at, "smallArmsReach") ? undefined : "only where the base-of-fire drill stops, for now",
+    m.kind === "supportByFirePosition" && (isSuggested(m.at, "smallArmsReach") || isForm(m.at, "area")) ? undefined : "only where the base-of-fire drill stops, or an outline drawn",
   limitOfAdvance: (m) =>
-    m.kind === "limitOfAdvance" && !m.line && Number.isInteger(m.beyondM) && m.beyondM! >= LOA_RANGE_M.min && m.beyondM! <= LOA_RANGE_M.max
+    m.kind === "limitOfAdvance" && (m.line || (Number.isInteger(m.beyondM) && m.beyondM! >= LOA_RANGE_M.min && m.beyondM! <= LOA_RANGE_M.max))
       ? undefined
-      : `only a distance past the objective, ${LOA_RANGE_M.min} to ${LOA_RANGE_M.max} m, for now`,
-  sectorOfFire: (m) => (m.kind === "sectorOfFire" && !m.area ? undefined : "only a half of the objective, not a drawn sector, for now"),
-  boundary: (m) => (m.kind === "boundary" && !m.line ? undefined : "only along the line of attack, not a drawn line, for now"),
+      : `only a line drawn, or a distance past the objective, ${LOA_RANGE_M.min} to ${LOA_RANGE_M.max} m`,
+  sectorOfFire: () => undefined,
+  boundary: () => undefined,
 };
 
 /** Whether the battle carries `m` out as it is written: false for a kind not built yet, or a form of it (a drawn line) not built yet. */
@@ -312,14 +336,55 @@ export function drawnOnly(m: ControlMeasure): boolean {
   return drawnGeometry(m) !== undefined && !carriedOut(m);
 }
 
+/** The measures the battle carries out one of to a company, for now; a support-by-fire position and a sector of fire, one to a platoon. */
+const ONE_A_COMPANY: readonly MeasureKind[] = ["assaultPosition", "finalCoordinationLine", "limitOfAdvance", "boundary"];
+
+/**
+ * Which of `measures` are drawn only, each by its place in the list: one
+ * whose drawn form the battle does not carry out ({@link drawnOnly}), and —
+ * of the drawn measures it does carry out — every one past the first where
+ * the battle carries out one only (the same temporary rule: given, marked,
+ * ignored): a second assault position, limit of advance, final coordination
+ * line or boundary; a platoon's second support-by-fire position or sector;
+ * and every drawn objective but the first the mission names. Checkpoints are
+ * all carried out, as a route in the order drawn.
+ */
+export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjective: string): boolean[] {
+  const seen = new Set<string>();
+  return measures.map((m) => {
+    if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
+    if (!carriedOut(m)) return true;
+    const one =
+      m.kind === "objective"
+        ? m.name === missionObjective
+          ? "objective"
+          : null
+        : ONE_A_COMPANY.includes(m.kind)
+          ? m.kind
+          : m.kind === "supportByFirePosition" || m.kind === "sectorOfFire"
+            ? `${m.kind}:${m.platoon}`
+            : undefined;
+    // An objective the mission does not name is not the one the company is sent to.
+    if (one === null) return true;
+    if (one === undefined) return false;
+    if (seen.has(one)) return true;
+    seen.add(one);
+    return false;
+  });
+}
+
+const drawnOnlyOf = (order: CompanyOrder): boolean[] => drawnOnlyAmong(order.execution.measures, order.mission?.objective);
+
 /** The order's measures the battle reads: all but the drawn-only ones. */
 export function measuresInForce(order: CompanyOrder): ControlMeasure[] {
-  return order.execution.measures.filter((m) => !drawnOnly(m));
+  const out = drawnOnlyOf(order);
+  return order.execution.measures.filter((_, i) => !out[i]);
 }
 
 /** The order's drawn-only measures, for whoever shows the order: never dropped without a word. */
 export function drawnOnlyMeasures(order: CompanyOrder): ControlMeasure[] {
-  return order.execution.measures.filter(drawnOnly);
+  const out = drawnOnlyOf(order);
+  return order.execution.measures.filter((_, i) => out[i]);
 }
 
 /**
@@ -379,7 +444,7 @@ export function drawnGeometry(m: ControlMeasure): { shape: "point" | "line" | "a
   }
 }
 
-/** The order's lanes, each named platoon's (decision 132); empty with no boundary. */
+/** The order's lanes, each named platoon's (decision 132); empty with no boundary, or a drawn one (its lanes are its sides). */
 export function boundaryLanes(order: CompanyOrder): Record<string, SectorHalf> {
   const m = measuresInForce(order).find((x) => x.kind === "boundary");
   return m && m.kind === "boundary" ? { ...m.lanes } : {};
@@ -403,6 +468,11 @@ export const LOA_RANGE_M = { min: 100, max: 400 } as const;
 
 function isSuggested(p: Place | Line, what: string): boolean {
   return "suggested" in p && p.suggested === what;
+}
+
+/** Whether a place is in the form the chart draws it in: a pin (`at`), an outline (`area`). */
+function isForm(p: Place | Line, form: "at" | "area"): boolean {
+  return form in p;
 }
 
 function triggerProblems(t: Trigger | undefined, where: string): OrderProblem[] {
@@ -437,7 +507,10 @@ function needsNoScouts(t: Trigger): boolean {
   return t.when !== "enemyFound" && t.when !== "enemyFixed" && t.when !== "onOrder";
 }
 
-const isXY = (p: unknown): p is Point => !!p && typeof p === "object" && Number.isFinite((p as Point).x) && Number.isFinite((p as Point).y);
+/** The furthest from the map's corner a drawn point may be, each way: far past any map, and near enough that no search over a drawing is long. */
+export const MAX_DRAWN_COORD_M = 100_000;
+const isCoord = (v: unknown): boolean => Number.isFinite(v) && Math.abs(v as number) <= MAX_DRAWN_COORD_M;
+const isXY = (p: unknown): p is Point => !!p && typeof p === "object" && isCoord((p as Point).x) && isCoord((p as Point).y);
 /** The most bends a drawn line or outline may have: a file is untrusted input, and a chart is drawn by hand. */
 export const MAX_DRAWN_POINTS = 400;
 /** The most measures an order may hold, and the longest name one may carry: the same limits for a file as for the chart's own screen. */
@@ -451,9 +524,12 @@ export const MAX_NAME_LENGTH = 80;
  */
 function geometryProblem(m: ControlMeasure): string | undefined {
   const raw = m as unknown as Record<string, unknown>;
-  const points = (v: unknown, least: number) => Array.isArray(v) && v.length >= least && v.length <= MAX_DRAWN_POINTS && v.every(isXY);
+  const points = (v: unknown, least: number): v is Point[] => Array.isArray(v) && v.length >= least && v.length <= MAX_DRAWN_POINTS && v.every(isXY);
   const nameOk = (v: unknown) => typeof v === "string" && v.length <= MAX_NAME_LENGTH;
-  const lineOk = (v: unknown) => !!v && typeof v === "object" && nameOk((v as Line).name) && points((v as Line).points, 2);
+  // A line goes somewhere and an outline holds ground: every point on one spot has no sides, and an outline of no area is never entered.
+  // The chart holds its own drawings to the same two rules (`soundPoints`), so nothing drawn in the app is refused here.
+  const lineOk = (v: unknown) => !!v && typeof v === "object" && nameOk((v as Line).name) && points((v as Line).points, 2) && hasLength((v as Line).points);
+  const outlineOk = (v: unknown) => points(v, 3) && hasGround(v);
   const FORMS = ["points", "area", "at", "suggested"] as const;
   const placeOk = (v: unknown): boolean => {
     if (!v || typeof v !== "object") return false;
@@ -461,21 +537,29 @@ function geometryProblem(m: ControlMeasure): string | undefined {
     // One form a place: a pin that is also a suggestion would be read one way by the battle and another by the chart.
     if (FORMS.filter((f) => f in p).length !== 1) return false;
     if ("points" in p) return lineOk(p);
-    if ("area" in p) return points(p.area, 3);
+    if ("area" in p) return outlineOk(p.area);
     if ("at" in p) return isXY(p.at);
     return typeof p.suggested === "string";
   };
   const isPin = (v: unknown) => !!v && typeof v === "object" && "at" in (v as object);
   if (raw.name !== undefined && !nameOk(raw.name)) return `a name is text, ${MAX_NAME_LENGTH} characters at most`;
-  if (raw.at !== undefined && !placeOk(raw.at)) return "a place is a point, a drawn line or outline, or one the engine suggests";
-  if (raw.line !== undefined && !lineOk(raw.line)) return "a line has a name and two points or more";
-  if (raw.area !== undefined && !points(raw.area, 3)) return "an outline has three points or more";
+  if (raw.at !== undefined && !placeOk(raw.at)) return "a place is a point, a drawn line with length or an outline with ground inside it, or one the engine suggests";
+  if (raw.line !== undefined && !lineOk(raw.line)) return "a line has a name and two points or more, not all on one spot";
+  if (raw.area !== undefined && !outlineOk(raw.area)) return "an outline has three points or more and ground inside it";
   if (raw.via !== undefined && !(Array.isArray(raw.via) && raw.via.length <= MAX_DRAWN_POINTS && raw.via.every(placeOk))) return "a route is a list of places";
   // A route of pins is a drawn line (`drawnGeometry`), and a line has two points.
   if (Array.isArray(raw.via) && raw.via.length === 1 && isPin(raw.via[0])) return "a drawn route has two points or more";
   if (raw.widthM !== undefined && !(Number.isFinite(raw.widthM) && (raw.widthM as number) > 0)) return "a width in metres";
   if (raw.platoon !== undefined && typeof raw.platoon !== "string") return "a platoon is named by its key";
   return undefined;
+}
+
+/** A drawn boundary's sides as a file may give them: two lists of platoon keys, no platoon on both. */
+function sidesOk(s: unknown): s is BoundarySides {
+  if (!s || typeof s !== "object") return false;
+  const { left, right } = s as BoundarySides;
+  const keys = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_MEASURES && v.every((k) => typeof k === "string" && k.length <= MAX_NAME_LENGTH);
+  return keys(left) && keys(right) && new Set([...left, ...right]).size === left.length + right.length;
 }
 
 /** The shape a file must have: the type's promises checked at run time, for an order read from JSON. */
@@ -510,6 +594,11 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (PLACED.includes(m.kind) && (!(m as { at?: unknown }).at || typeof (m as { at?: unknown }).at !== "object"))
         out.push(problem("measureNoPlace", `${m.kind}: no place ("at")`, { kind: m.kind }));
       else if (m.kind === "finalCoordinationLine" && typeof m.holdUntilLifted !== "boolean") shape("finalCoordinationLine.holdUntilLifted", "true or false");
+      // A drawn line is where the fires are lifted for the assault (FM 3-90 A-52): one that does not hold is not a final coordination line.
+      else if (m.kind === "finalCoordinationLine" && m.line !== undefined && m.holdUntilLifted !== true) shape("finalCoordinationLine.holdUntilLifted", "a drawn line always holds: true");
+      else if (m.kind === "assaultPosition" && isForm(m.at, "area") && m.occupy !== undefined)
+        shape("assaultPosition.occupy", "a drawn assault position is gone by on the way in: it has no occupy");
+      else if (m.kind === "limitOfAdvance" && m.line !== undefined && m.beyondM !== undefined) shape("limitOfAdvance", "a line drawn, or a distance past the objective: not both");
       else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.area === undefined ? m.primary !== "west" && m.primary !== "east" : m.primary !== undefined)))
         shape("sectorOfFire", 'a platoon and its primary half, "west" or "east", or a drawn sector');
       else if (
@@ -517,6 +606,9 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
         (!m.lanes || typeof m.lanes !== "object" || Array.isArray(m.lanes) || Object.values(m.lanes).some((v) => v !== "west" && v !== "east"))
       )
         shape("boundary", 'each platoon\'s lane, "west" or "east"');
+      else if (m.kind === "boundary" && (m.line === undefined) !== (m.sides === undefined)) shape("boundary.sides", "a drawn boundary has its two sides, and only a drawn one");
+      else if (m.kind === "boundary" && m.sides !== undefined && (!sidesOk(m.sides) || Object.keys(m.lanes).length > 0))
+        shape("boundary.sides", "the platoons on its left and on its right, each on one side, and no west or east lane");
       else {
         const why = geometryProblem(m);
         if (why) shape(m.kind, why);
@@ -534,7 +626,10 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   const shape = shapeProblems(order);
   if (shape.length) return shape;
   const out: OrderProblem[] = [];
-  if (order.version !== ORDER_VERSION) out.push(problem("version", `version ${order.version}: this engine reads orders of version ${ORDER_VERSION}`, { name: order.version }));
+  // An order from before the battle read a drawing is read as written while it has none (`ORDER_VERSION_BEFORE_DRAWN`).
+  const asBefore = order.version === ORDER_VERSION_BEFORE_DRAWN && !order.execution.measures.some((m) => drawnGeometry(m) !== undefined);
+  if (order.version !== ORDER_VERSION && !asBefore)
+    out.push(problem("version", `version ${order.version}: this engine reads orders of version ${ORDER_VERSION}`, { name: order.version }));
   const ex = order.execution;
   // The measures the battle reads: one only drawn on the chart is kept and ignored (`drawnOnly`), so nothing below is asked of it.
   const measures = measuresInForce(order);
@@ -544,6 +639,7 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   if (!objectives.length) out.push(problem("noObjective", "no objective (ATP 3-21.10 para 2-134: the minimum)"));
   if (!objectives.some((m) => m.kind === "objective" && m.name === order.mission.objective))
     out.push(problem("objectiveUnplaced", `the mission names objective "${order.mission.objective}", which no measure places`, { name: order.mission.objective }));
+  if (objectives.length > 1) out.push(problem("oneObjective", "objective: one a company, for now"));
   for (const m of measures) {
     const check = CARRIED_OUT[m.kind];
     if (!check) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out`, { kind: m.kind }));
@@ -552,7 +648,10 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
       if (why) out.push(problem("formNotYet", `${m.kind}: ${why}`, { kind: m.kind }));
     }
   }
-  if (measures.filter((m) => m.kind === "checkpoint").length > 1) out.push(problem("onlyOneCheckpoint", "checkpoint: only one is carried out, for now"));
+  // One checkpoint the engine offers, or a route of drawn ones (decision 134): a route through an offered place is not built.
+  const checkpoints = measures.filter((m) => m.kind === "checkpoint");
+  if (checkpoints.length > 1 && !checkpoints.every((m) => m.kind === "checkpoint" && isForm(m.at, "at")))
+    out.push(problem("onlyOneCheckpoint", "checkpoint: one the engine offers, or drawn ones as a route; not both, for now"));
   if (measures.filter((m) => m.kind === "assaultPosition").length > 1) out.push(problem("oneAssaultPosition", "assaultPosition: one a company"));
   if (measures.filter((m) => m.kind === "finalCoordinationLine").length > 1) out.push(problem("oneFinalCoordinationLine", "finalCoordinationLine: one a company"));
   if (measures.filter((m) => m.kind === "limitOfAdvance").length > 1) out.push(problem("oneLimitOfAdvance", "limitOfAdvance: one a company"));
@@ -560,8 +659,9 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   if (boundaries.length > 1) out.push(problem("oneBoundary", "boundary: one a company"));
   for (const m of boundaries) {
     if (m.kind !== "boundary") continue;
-    if (!Object.keys(m.lanes).length) out.push(problem("boundaryEmpty", "boundary: no platoon is given a lane"));
-    for (const key of Object.keys(m.lanes))
+    const laned = m.sides ? [...m.sides.left, ...m.sides.right] : Object.keys(m.lanes);
+    if (!laned.length) out.push(problem("boundaryEmpty", "boundary: no platoon is given a lane"));
+    for (const key of laned)
       if (platoons && !platoons.includes(key)) out.push(problem("noSuchPlatoon", `boundary: the side has no platoon ${key}`, { name: key }));
   }
   const sectored = measures.flatMap((m) => (m.kind === "sectorOfFire" ? [m.platoon] : []));
@@ -571,10 +671,11 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   }
   out.push(...triggerProblems(ex.timeOfAttack, "timeOfAttack"));
   for (const m of measures) {
-    if (m.kind !== "assaultPosition") continue;
+    // A drawn one is gone by on the way in, on no trigger (decision 134).
+    if (m.kind !== "assaultPosition" || isForm(m.at, "area")) continue;
     const problems = triggerProblems(m.occupy, "assaultPosition.occupy");
     out.push(...problems);
-    if (!problems.length && ex.recon.squads === 0 && !needsNoScouts(m.occupy))
+    if (!problems.length && ex.recon.squads === 0 && !needsNoScouts(m.occupy!))
       out.push(problem("noScoutsToFind", "assaultPosition.occupy: with no scouts it waits for an enemy found that nobody is sent to find", { where: "assaultPosition.occupy" }));
   }
   // Reconnaissance.

@@ -1,6 +1,7 @@
 import {
   ASSAULT_RANGE_M,
   EXPLOSIVES,
+  EYE_HEIGHT,
   FACINGS,
   facingOf,
   GOES_INSIDE,
@@ -11,6 +12,7 @@ import {
   bearingDegrees,
   distance,
   suppressionLevel,
+  terrainBlocksSight,
   type Facing,
   type Game,
   type MapObject,
@@ -28,6 +30,7 @@ import {
 import { hasEyesOn, sideView } from "./hotseat.js";
 import { HOLD_SHORT_M, platoonKey, type CompanyOrders } from "./company.js";
 import { bestVantages, isDeadGround } from "./deadGround.js";
+import { against, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
 
 /**
  * The squad drill (backlog 15 and 20): how a simulated subordinate carries out
@@ -561,6 +564,52 @@ export interface DrillTask {
    * redraw the line when it holds it back. Mutable: a granted request moves it.
    */
   boundary?: Boundary;
+  /**
+   * The objective as an outline drawn on the battle chart (decision 134; FM
+   * 3-90 (2023) para B-57: seize is taking "possession of a designated
+   * area"): it is taken when an assaulting force is inside the outline with
+   * no known enemy inside it, in place of the drill's radius round
+   * {@link objective}, which is then the outline's centre — where the company
+   * heads. Absent: the radius, as before.
+   */
+  objectiveArea?: readonly Point[];
+  /**
+   * The order's drawn checkpoints, in the order drawn (decision 134): once
+   * the company goes, a force passes each in turn on its way to the
+   * objective. Absent: the company's own axis (`CompanyOrders.attackVia`), or
+   * straight.
+   */
+  route?: readonly Point[];
+  /**
+   * The order's drawn assault position (decision 134; ATP 3-21.8 (2024)
+   * paras 4-114 and 4-148, ATP 3-21.10 (2026) para 2-172): the assaulting
+   * squads go by it on the way in, each to covered ground inside it, and halt
+   * there only while the assault is held (`CompanyOrders.holdShort`: the
+   * support not yet set, the fires not yet lifted). Absent: none.
+   */
+  assaultPosition?: readonly Point[];
+  /**
+   * The order's drawn support-by-fire positions, by platoon (decision 134;
+   * FM 3-90 (2023) para A-58: as a control measure "the position of the
+   * symbol dictates the actual location of the position"): a platoon on
+   * "support" goes into its outline, each squad to the spot inside with the
+   * best view of the enemy, and stays inside it. Absent, or a platoon not
+   * named: the drill's own firing position, as before.
+   */
+  supportPositions?: Readonly<Record<string, readonly Point[]>>;
+  /**
+   * The order's drawn final coordination line (decision 134; FM 3-90 (2023)
+   * para A-52: "final adjustments to supporting fires ... take place before
+   * crossing the FCL"): while the assault is held (`CompanyOrders.holdShort`)
+   * no assaulting squad short of it crosses it, in place of the drill's
+   * {@link HOLD_SHORT_M} from the enemy. Absent: that distance, as before.
+   */
+  finalCoordinationLine?: LimitOfAdvance;
+}
+
+/** Whether a point is on the objective: inside its drawn outline, or with none within `within` metres of its centre. */
+export function onObjective(task: DrillTask, p: Point, within: number): boolean {
+  return task.objectiveArea ? pointInPolygon(p, task.objectiveArea) : distance(p, task.objective) <= within;
 }
 
 /**
@@ -578,6 +627,15 @@ export interface Boundary {
   shiftWestM: number;
   /** Each laned platoon's lane, by `platoonKey`. */
   byPlatoon: Readonly<Record<string, SectorHalf>>;
+  /**
+   * A boundary drawn on the battle chart (decision 134), from its end nearer
+   * the start line: the line itself, in place of the straight one above. Its
+   * lanes are its two sides as drawn, whichever way it bends — "west" here is
+   * its left and "east" its right, the drill's names for the two lanes and
+   * never shown as a compass side. It ends where it was drawn to; back from
+   * its first point it runs on straight.
+   */
+  line?: readonly Point[];
 }
 
 /** The boundary ends this far short of the objective's centre: the objective itself is not split (A-16; the author, decision 132). */
@@ -592,14 +650,48 @@ export function boundaryFrom(from: Point, objective: Point, byPlatoon: Readonly<
   return { from, along, west, endAlong: Math.max(0, d - BOUNDARY_SHORT_M), shiftWestM: 0, byPlatoon: { ...byPlatoon } };
 }
 
+/**
+ * A boundary drawn on the battle chart (decision 134): `line` as drawn, and
+ * the platoons given each of its sides in planning (the author, 2026-12-08:
+ * "this side is this force's side, no matter the direction the line curves
+ * to"). Read from its end nearer `from` (the start line), so the far end is
+ * where the lanes stop.
+ */
+export function boundaryAlong(line: readonly Point[], sides: { left: readonly string[]; right: readonly string[] }, from: Point): Boundary {
+  const flip = distance(from, line[line.length - 1]!) < distance(from, line[0]!);
+  const pts = (flip ? [...line].reverse() : [...line]).map((p) => ({ x: p.x, y: p.y }));
+  // Read the other way round, the line's left is its right.
+  const [left, right] = flip ? [sides.right, sides.left] : [sides.left, sides.right];
+  const byPlatoon: Record<string, SectorHalf> = {};
+  for (const k of left) byPlatoon[k] = "west";
+  for (const k of right) byPlatoon[k] = "east";
+  const a = pts[0]!;
+  const b = pts[1] ?? a;
+  const d = distance(a, b) || 1;
+  const along = { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
+  let length = 0;
+  for (let i = 0; i + 1 < pts.length; i++) length += distance(pts[i]!, pts[i + 1]!);
+  return { from: a, along, west: against(pts, a).normal, endAlong: length, shiftWestM: 0, byPlatoon, line: pts };
+}
+
+/** How far west of the boundary a point is with the line where it was first put (no granted request counted). */
+function westOfDrawn(b: Boundary, p: Point): number {
+  return b.line ? against(b.line, p).left : (p.x - b.from.x) * b.west.x + (p.y - b.from.y) * b.west.y;
+}
+
+/** The unit vector into the west lane, square to the boundary where it is nearest `p`. */
+function westAt(b: Boundary, p: Point): Point {
+  return b.line ? against(b.line, p).normal : b.west;
+}
+
 /** How far west of the boundary a point is (negative: east of it). */
 export function westOfBoundary(b: Boundary, p: Point): number {
-  return (p.x - b.from.x) * b.west.x + (p.y - b.from.y) * b.west.y - b.shiftWestM;
+  return westOfDrawn(b, p) - b.shiftWestM;
 }
 
 /** Which lane a point is in; undefined past the boundary's end, where there are none. */
 export function laneOf(b: Boundary, p: Point): SectorHalf | undefined {
-  if ((p.x - b.from.x) * b.along.x + (p.y - b.from.y) * b.along.y > b.endAlong) return undefined;
+  if (b.line ? against(b.line, p).past : (p.x - b.from.x) * b.along.x + (p.y - b.from.y) * b.along.y > b.endAlong) return undefined;
   return westOfBoundary(b, p) >= 0 ? "west" : "east";
 }
 
@@ -607,6 +699,11 @@ export function laneOf(b: Boundary, p: Point): SectorHalf | undefined {
 export function boundaryEnds(b: Boundary): [Point, Point] {
   const at = (t: number): Point => ({ x: b.from.x + b.along.x * t + b.west.x * b.shiftWestM, y: b.from.y + b.along.y * t + b.west.y * b.shiftWestM });
   return [at(0), at(b.endAlong)];
+}
+
+/** The boundary as it now runs, for drawing: a drawn one's every bend, moved as granted requests have moved it. */
+export function boundaryPath(b: Boundary): Point[] {
+  return b.line ? offsetLine(b.line, b.shiftWestM) : boundaryEnds(b);
 }
 
 /** A half of the objective, split by the line of attack through its centre (decision 131). */
@@ -623,16 +720,22 @@ export interface SectorsOfFire {
   west: Point;
   /** Each sectored platoon's primary half, by `platoonKey`. */
   byPlatoon: Readonly<Record<string, SectorHalf>>;
+  /**
+   * A platoon's primary sector drawn on the battle chart (decision 134), by
+   * `platoonKey`: an enemy inside the outline is in it, and its secondary is
+   * everything outside. A platoon has a half or an outline, never both.
+   */
+  areas?: Readonly<Record<string, readonly Point[]>>;
 }
 
 /** The sectors of an order, on the line from `from` (the start line) through `objective`. */
-export function sectorsFrom(from: Point, objective: Point, byPlatoon: Readonly<Record<string, SectorHalf>>): SectorsOfFire {
+export function sectorsFrom(from: Point, objective: Point, byPlatoon: Readonly<Record<string, SectorHalf>>, areas?: Readonly<Record<string, readonly Point[]>>): SectorsOfFire {
   const d = distance(from, objective) || 1;
   const along = { x: (objective.x - from.x) / d, y: (objective.y - from.y) / d };
   // Square to the line of attack; of its two senses, the one toward the lesser x is west.
   const square = { x: -along.y, y: along.x };
   const west = square.x <= 0 ? square : { x: -square.x, y: -square.y };
-  return { objective, west, byPlatoon: { ...byPlatoon } };
+  return { objective, west, byPlatoon: { ...byPlatoon }, ...(areas && Object.keys(areas).length ? { areas } : {}) };
 }
 
 /** Which half of the objective a point is in (on the line itself: west). */
@@ -649,6 +752,15 @@ export interface LimitOfAdvance {
   at: Point;
   beyond: Point;
   halfWidth: number;
+  /**
+   * A line drawn on the battle chart (decision 134), in place of the straight
+   * one: `side` says which of its sides is past it (1 its left as drawn, -1
+   * its right). `at` is then its point nearest the objective and `beyond`
+   * the way past it there. Both its ends run on straight, so it stops a force
+   * anywhere, as the straight one does.
+   */
+  line?: readonly Point[];
+  side?: 1 | -1;
 }
 
 /** Half the drawn width of a limit of advance: it stops a force anywhere along it, so it is drawn across the map. */
@@ -661,20 +773,49 @@ export function limitOfAdvanceFrom(from: Point, objective: Point, metres: number
   return { at: { x: objective.x + beyond.x * metres, y: objective.y + beyond.y * metres }, beyond, halfWidth: LOA_HALF_WIDTH_M };
 }
 
+/**
+ * A line drawn on the battle chart as a limit (decision 134): the limit of
+ * advance, or the final coordination line. Past it is the side away from
+ * `from`, where the company starts; `toward` (the objective) says where on
+ * it the line of attack crosses.
+ */
+export function limitAlong(line: readonly Point[], from: Point, toward: Point): LimitOfAdvance {
+  const pts = line.map((p) => ({ x: p.x, y: p.y }));
+  const side = against(pts, from).left > 0 ? -1 : 1;
+  const at = nearestOnLine(pts, toward);
+  const n = against(pts, at).normal;
+  return { at, beyond: { x: n.x * side, y: n.y * side }, halfWidth: LOA_HALF_WIDTH_M, line: pts, side };
+}
+
 /** Whether an enemy is in `u`'s primary sector, when the order gave its platoon one; undefined when not. */
 export function sectorOf(task: DrillTask, u: Unit): ((e: Unit) => boolean) | undefined {
   const s = task.sectors;
+  const area = s?.areas?.[platoonKey(u.id)];
+  if (area) return (e: Unit) => pointInPolygon(e.position, area);
   const half = s?.byPlatoon[platoonKey(u.id)];
   return s && half ? (e: Unit) => halfOf(s, e.position) === half : undefined;
 }
 
 /** How far past the limit a point is, in metres; negative short of it. */
 export function pastLimit(loa: LimitOfAdvance, p: Point): number {
+  if (loa.line) return (loa.side ?? 1) * against(loa.line, p).left;
   return (p.x - loa.at.x) * loa.beyond.x + (p.y - loa.at.y) * loa.beyond.y;
+}
+
+/** The way past the limit where it is nearest `p`: a drawn line's own there, the straight one's everywhere. */
+function beyondAt(loa: LimitOfAdvance, p: Point): Point {
+  if (!loa.line) return loa.beyond;
+  const n = against(loa.line, p).normal;
+  const side = loa.side ?? 1;
+  return { x: n.x * side, y: n.y * side };
 }
 
 /** Kept this far short of the limit, so a force stopped at it stands on its own side (ours). */
 const LOA_SHORT_M = 5;
+
+/** How many steps a move toward a bent limit is walked in, looking for where it first crosses: one every {@link LOA_SHORT_M}, within these. */
+const SHORT_STEPS_LEAST = 16;
+const SHORT_STEPS_MOST = 1024;
 
 /** A destination held short of the limit: moved back along the way from `from` to stop at it. */
 export function shortOfLimit(loa: LimitOfAdvance, from: Point, to: Point): Point {
@@ -682,11 +823,46 @@ export function shortOfLimit(loa: LimitOfAdvance, from: Point, to: Point): Point
   if (over <= 0) return to;
   const along = pastLimit(loa, to) - pastLimit(loa, from);
   // Going across the line: stop on the way at it. Already at it or going along it: square back onto it.
-  if (along > 0 && pastLimit(loa, from) + LOA_SHORT_M <= 0) {
-    const k = (-LOA_SHORT_M - pastLimit(loa, from)) / along;
-    return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+  const short = (p: Point) => pastLimit(loa, p) + LOA_SHORT_M <= 1e-6;
+  const on = (k: number): Point => ({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
+  let stop: Point;
+  if (along > 0 && pastLimit(loa, from) + LOA_SHORT_M <= 0) stop = on((-LOA_SHORT_M - pastLimit(loa, from)) / along);
+  else {
+    const beyond = beyondAt(loa, to);
+    stop = { x: to.x - beyond.x * over, y: to.y - beyond.y * over };
   }
-  return { x: to.x - loa.beyond.x * over, y: to.y - loa.beyond.y * over };
+  // A straight line: that is the place. A bent one is not straight along the move, so the sum above may land past it — or short
+  // of it again on the far side of a bend the move has already crossed.
+  if (!loa.line || loa.line.length <= 2) return stop;
+  if (!short(from)) {
+    // At the line already: squared back again from where the last landed, the line's own way there each time, and the place the
+    // force stands on kept if that still ends further past the line than it is.
+    for (let i = 0; i < 4 && !short(stop); i++) {
+      const back = beyondAt(loa, stop);
+      const by = pastLimit(loa, stop) + LOA_SHORT_M;
+      stop = { x: stop.x - back.x * by, y: stop.y - back.y * by };
+    }
+    return short(stop) || pastLimit(loa, stop) <= pastLimit(loa, from) ? stop : from;
+  }
+  // Short of it: the stop is found on the way — walked a few metres at a time to the first step past the line (a line that zigs
+  // across the move is crossed once, at the first place), then halved down to the last point still short of it.
+  const steps = Math.min(SHORT_STEPS_MOST, Math.max(SHORT_STEPS_LEAST, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / LOA_SHORT_M)));
+  let lo = 0;
+  let hi = 1;
+  for (let i = 1; i <= steps; i++) {
+    if (!short(on(i / steps))) {
+      hi = i / steps;
+      break;
+    }
+    lo = i / steps;
+  }
+  if (lo === 1) return to;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (short(on(mid))) lo = mid;
+    else hi = mid;
+  }
+  return on(lo);
 }
 
 /** Turns scouts watch from their observation point, seeing nothing, before they go on. */
@@ -886,6 +1062,15 @@ export class DrillState {
   readonly farSide = new Map<string, Point>();
   /** The squad pushed out to the limit of advance as security, and where it holds; chosen once (decision 130). */
   securityPush: { id: string; at: Point } | undefined;
+  /** How many of the order's drawn checkpoints each force has passed (`DrillTask.route`). */
+  readonly routeAt = new Map<string, number>();
+  /** Each assaulting squad's place in the drawn assault position, chosen once, and the squads that have gone on from it (`DrillTask.assaultPosition`). */
+  readonly assaultPosts = new Map<string, Point>();
+  readonly passedAssaultPosition = new Set<string>();
+  /** Each supporting squad's place in its platoon's drawn support-by-fire position (`DrillTask.supportPositions`). */
+  readonly supportPosts = new Map<string, Point>();
+  /** The objective has been taken once: the drawn support-by-fire positions are done with, whatever happens to it after. */
+  supportReleased = false;
 
   /**
    * Where `side`'s forces are moving under the enemy's eyes on the drill's
@@ -940,6 +1125,11 @@ export class DrillState {
       ...(this.boundaryRequests.size ? { boundaryRequests: [...this.boundaryRequests].map(([k, r]) => [k, { ...r, wanted: { ...r.wanted } }] as [string, BoundaryRequest]) } : {}),
       ...(this.boundaryRefused.size ? { boundaryRefused: [...this.boundaryRefused] } : {}),
       ...(this.boundaryAnswers.length ? { boundaryAnswers: this.boundaryAnswers.map((a) => ({ ...a })) } : {}),
+      ...(this.routeAt.size ? { routeAt: [...this.routeAt] } : {}),
+      ...(this.assaultPosts.size ? { assaultPosts: [...this.assaultPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
+      ...(this.passedAssaultPosition.size ? { passedAssaultPosition: [...this.passedAssaultPosition] } : {}),
+      ...(this.supportPosts.size ? { supportPosts: [...this.supportPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
+      ...(this.supportReleased ? { supportReleased: true } : {}),
     };
   }
 
@@ -975,6 +1165,11 @@ export class DrillState {
     (snap.boundaryRequests ?? []).forEach(([k, r]) => s.boundaryRequests.set(k, { ...r, wanted: { ...r.wanted } }));
     fill(s.boundaryRefused, snap.boundaryRefused ?? []);
     (snap.boundaryAnswers ?? []).forEach((a) => s.boundaryAnswers.push({ ...a }));
+    fill(s.routeAt, snap.routeAt ?? []);
+    (snap.assaultPosts ?? []).forEach(([k, p]) => s.assaultPosts.set(k, { ...p }));
+    (snap.passedAssaultPosition ?? []).forEach((id) => s.passedAssaultPosition.add(id));
+    (snap.supportPosts ?? []).forEach(([k, p]) => s.supportPosts.set(k, { ...p }));
+    s.supportReleased = snap.supportReleased ?? false;
     return s;
   }
 }
@@ -1013,6 +1208,12 @@ export interface DrillStateSnapshot {
   boundaryRequests?: [string, BoundaryRequest][];
   boundaryRefused?: [string, number][];
   boundaryAnswers?: BoundaryAnswer[];
+  /** The drawn route, assault position and support positions as each force has got on with them (decision 134). */
+  routeAt?: [string, number][];
+  assaultPosts?: [string, Point][];
+  passedAssaultPosition?: string[];
+  supportPosts?: [string, Point][];
+  supportReleased?: boolean;
   watched: [string, number][];
   arrivedOn: [string, number][];
   passedVia: string[];
@@ -1218,9 +1419,9 @@ function flankOf(game: Game, at: Point, post: Point, from: Point, metres: number
 export function seizedBy(task: DrillTask, drill: SquadDrill, enemies: readonly Unit[], forces: readonly Unit[], company: CompanyOrders | undefined, found: boolean): boolean {
   const c = drill.consolidate;
   if (!c || !task.attacking || company?.hold || !found) return false;
-  if (enemies.some((e) => distance(e.position, task.objective) <= c.nothingWithin)) return false;
+  if (enemies.some((e) => onObjective(task, e.position, c.nothingWithin))) return false;
   return forces.some((o) => {
-    if (!inPlay(o) || o.kind === "command" || company?.scouts.has(o.id) || distance(o.position, task.objective) > c.nothingWithin) return false;
+    if (!inPlay(o) || o.kind === "command" || company?.scouts.has(o.id) || !onObjective(task, o.position, c.nothingWithin)) return false;
     const k = platoonIn(company, o.id);
     return ((k && company?.platoonTasks?.get(k)) ?? "assault") === "assault";
   });
@@ -1472,7 +1673,7 @@ function farSideFor(game: Game, task: DrillTask, drill: SquadDrill, state: Drill
   });
   // Still the objective: inside its `nothingWithin` with a margin, or the squad would fall out of consolidation there.
   const within = drill.consolidate!.nothingWithin - FAR_SIDE_MARGIN_M;
-  const fits = (q: Point) => clear(q) && distance(q, task.objective) <= within && !inBuilding(game, q) && (!task.limitOfAdvance || pastLimit(task.limitOfAdvance, q) <= 0);
+  const fits = (q: Point) => clear(q) && onObjective(task, q, within) && !inBuilding(game, q) && (!task.limitOfAdvance || pastLimit(task.limitOfAdvance, q) <= 0);
   const shifts = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => k * FAR_SIDE_STEP_M);
   const shift = shifts.find((k) => fits(place(k)));
   // No room on the far side (houses, other squads, the limit): it consolidates where it stands, and that is kept too.
@@ -1491,6 +1692,96 @@ const FAR_SIDE_GAP_M = 12;
 /** How far inside the objective's `nothingWithin` a far-side point stays (ours). */
 const FAR_SIDE_MARGIN_M = 5;
 const FAR_SIDE_STEP_M = 15;
+
+/** A force has passed an axis point or a checkpoint once it is this near it (ours). */
+const VIA_PASSED_M = 60;
+/** A force is at its place in a drawn position once it is this near it (ours). */
+const DRAWN_POST_REACHED_M = 10;
+/** The gap kept between squads in a drawn position, where it has the room (⚠️ ours). */
+const DRAWN_POST_GAP_M = 15;
+
+/**
+ * Whether a force is at its place in a drawn position: near it and inside
+ * the outline, or on the place itself (an outline too narrow to have a place
+ * clear of its own edge). Near it and still outside is not there yet: the
+ * position is the outline (the author, 2026-12-08).
+ */
+/**
+ * What a force has on record, or the force it was split off has: a fire team
+ * (`X/t1`) starts from its squad's (`X`), a team split off that team from the
+ * team's — one step up at a time, as {@link platoonIn} reads a platoon.
+ */
+function inherited<T>(id: string, read: (id: string) => T | undefined): T | undefined {
+  for (let k: string | undefined = id; k !== undefined; ) {
+    const v = read(k);
+    if (v !== undefined) return v;
+    const slash = k.lastIndexOf("/");
+    k = slash > 0 ? k.slice(0, slash) : undefined;
+  }
+  return undefined;
+}
+
+function atDrawnPost(at: Point, post: Point, area: readonly Point[]): boolean {
+  const d = distance(at, post);
+  return d <= 1 || (d <= DRAWN_POST_REACHED_M && pointInPolygon(at, area));
+}
+
+/** The spots of a drawn position a squad may take: inside it, out of houses, clear of the other squads' places where any is. */
+const spotsOf = new WeakMap<readonly Point[], Point[]>();
+function freeSpots(game: Game, area: readonly Point[], taken: readonly Point[]): Point[] {
+  // The same outline every phase of a battle (`orderTask` builds it once): its grid is worked out once.
+  let inside = spotsOf.get(area);
+  if (!inside) spotsOf.set(area, (inside = spotsInside(area)));
+  const open = inside.filter((q) => !inBuilding(game, q));
+  const spots = open.length ? open : inside;
+  const clear = spots.filter((q) => taken.every((t) => distance(t, q) >= DRAWN_POST_GAP_M));
+  return clear.length ? clear : spots;
+}
+
+/**
+ * A squad's place in the order's drawn assault position (decision 134): of
+ * the spots inside the outline, the nearest it out of sight of the enemy the
+ * side knows of — of where the plan puts him, while it knows of none ("a
+ * covered and concealed position short of the objective", FM 3-90 A-44) —
+ * and with no such spot the nearest of any. Chosen once.
+ */
+function assaultPostFor(game: Game, task: DrillTask, state: DrillState, u: Unit, area: readonly Point[], known: readonly Point[]): Point {
+  const held = state.assaultPosts.get(u.id);
+  if (held) return held;
+  const spots = freeSpots(game, area, [...state.assaultPosts.values()]);
+  const near = (a: Point, b: Point) => distance(a, u.position) - distance(b, u.position) || a.y - b.y || a.x - b.x;
+  const watchers = known.length ? known : [task.objective];
+  const hidden = spots.filter((q) => isDeadGround({ terrain: game.terrain, watchers }, q));
+  const at = [...(hidden.length ? hidden : spots)].sort(near)[0]!;
+  state.assaultPosts.set(u.id, at);
+  return at;
+}
+
+/**
+ * A squad's place in its platoon's drawn support-by-fire position (decision
+ * 134): the spot inside the outline that sees the most of the enemy the side
+ * knows of within its weapon's reach — of where the plan puts him, while it
+ * knows of none — the nearest it among the best (FM 3-90 B-60: "good
+ * observation, and clear fields of fire"). It keeps its place while that
+ * sees any of them, and looks again inside the outline when it sees none;
+ * with nothing to see from anywhere inside it stays, blind (the author,
+ * 2026-12-08: a badly drawn position is the plan's mistake).
+ */
+function supportPostFor(game: Game, task: DrillTask, drill: SquadDrill, state: DrillState, u: Unit, area: readonly Point[], known: readonly Unit[]): Point {
+  const reach = u.mediumMg && drill.machineGuns ? Math.max(drill.attackFireRange, drill.machineGuns.range) : drill.attackFireRange;
+  const targets = known.length ? known.map((e) => e.position) : [task.objective];
+  const sees = (q: Point) => targets.filter((t) => distance(q, t) <= reach && !terrainBlocksSight(game.terrain, q, EYE_HEIGHT.infantry, t, EYE_HEIGHT.fullCover)).length;
+  const held = state.supportPosts.get(u.id);
+  if (held && sees(held) > 0) return held;
+  const others = [...state.supportPosts].filter(([id]) => id !== u.id).map(([, p]) => p);
+  const scored = freeSpots(game, area, others).map((q) => ({ q, n: sees(q) }));
+  const best = Math.max(...scored.map((s) => s.n));
+  // Nothing better inside: it stays where it is.
+  if (held && best === 0) return held;
+  const at = scored.filter((s) => s.n === best).map((s) => s.q).sort((a, b) => distance(a, u.position) - distance(b, u.position) || a.y - b.y || a.x - b.x)[0]!;
+  state.supportPosts.set(u.id, at);
+  return at;
+}
 
 /** Whether a point is inside a building's footprint. */
 function inBuilding(game: Game, p: Point): boolean {
@@ -1524,14 +1815,17 @@ function securityFor(
       const k = platoonIn(company, u.id);
       return ((k && company?.platoonTasks?.get(k)) ?? "assault") === "assault";
     })
-    .filter((u) => distance(u.position, task.objective) <= drill.consolidate!.nothingWithin)
+    .filter((u) => onObjective(task, u.position, drill.consolidate!.nothingWithin))
     .sort((a, b) => fit(b) - fit(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // Another stays on the objective: a company of one squad does not empty its objective to watch past it (⚠️ ours).
   if (candidates.length < 2) return undefined;
   const squad = candidates[0]!;
   // The point of the limit on the line of attack through the objective, short of it; the nearest cover there, short of it too, out of houses.
   const k = pastLimit(loa, task.objective) + LOA_SHORT_M;
-  const onLine = { x: task.objective.x - loa.beyond.x * k, y: task.objective.y - loa.beyond.y * k };
+  // A drawn limit: its point nearest the objective (`limitAlong`), short of it there.
+  const onLine = loa.line
+    ? { x: loa.at.x - loa.beyond.x * LOA_SHORT_M, y: loa.at.y - loa.beyond.y * LOA_SHORT_M }
+    : { x: task.objective.x - loa.beyond.x * k, y: task.objective.y - loa.beyond.y * k };
   const cover = coverNear(game, onLine, SECURITY_COVER_M);
   const at = cover && !inBuilding(game, cover) && pastLimit(loa, cover) <= 0 ? cover : onLine;
   return { id: squad.id, at };
@@ -1571,6 +1865,8 @@ export interface BoundaryAnswer {
   blocked?: boolean;
   from: number;
   to: number;
+  /** The boundary is one drawn on the battle chart (decision 134): its move has no compass side. */
+  drawn?: boolean;
 }
 
 /** A refused platoon asks again no sooner than this many turns after (the author, decision 132). */
@@ -1612,7 +1908,8 @@ function holdInLane(game: Game, forces: readonly Unit[], task: DrillTask, state:
     if (there === undefined || there === lane) continue;
     const sign = lane === "west" ? 1 : -1;
     const over = sign * LANE_INSIDE_M - westOfBoundary(b, to);
-    const held = { x: to.x + b.west.x * over, y: to.y + b.west.y * over };
+    const west = westAt(b, to);
+    const held = { x: to.x + west.x * over, y: to.y + west.y * over };
     const { destination: _was, ...rest } = order;
     // Refused (out of command, decision 6): it keeps the order it has and may cross — it never got the word, and asks nothing.
     if (!game.setStandingOrder(u.id, distance(held, u.position) < 2 ? rest : { ...rest, destination: held })) continue;
@@ -1654,7 +1951,7 @@ export function boundaryRedraw(game: Game, task: DrillTask, state: DrillState, p
   const lane = b?.byPlatoon[platoon];
   if (!b || !req || !lane) return undefined;
   const sign = lane === "west" ? 1 : -1;
-  const raw = (p: Point) => (p.x - b.from.x) * b.west.x + (p.y - b.from.y) * b.west.y;
+  const raw = (p: Point) => westOfDrawn(b, p);
   // Granted in full: the place asked for this far inside the lane.
   const full = raw(req.wanted) - sign * BOUNDARY_REDRAW_MARGIN_M;
   const others = game.units.filter((u) => {
@@ -1685,7 +1982,7 @@ export function answerBoundaryRequest(game: Game, task: DrillTask, state: DrillS
   if (!b || !state.boundaryRequests.has(platoon)) return undefined;
   const redraw = grant ? boundaryRedraw(game, task, state, platoon) : undefined;
   const answer: BoundaryAnswer = redraw
-    ? { platoon, turn: game.turn, granted: true, ...(redraw.partly ? { partly: true } : {}), from: b.shiftWestM, to: redraw.to }
+    ? { platoon, turn: game.turn, granted: true, ...(redraw.partly ? { partly: true } : {}), from: b.shiftWestM, to: redraw.to, ...(b.line ? { drawn: true } : {}) }
     : { platoon, turn: game.turn, granted: false, ...(grant ? { blocked: true } : {}), from: b.shiftWestM, to: b.shiftWestM };
   const asked = state.boundaryRequests.get(platoon)!.turn;
   state.boundaryRequests.delete(platoon);
@@ -2126,7 +2423,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       const clearWithin = drill.consolidate?.nothingWithin ?? 100;
       const team = game.units.filter((o) => o.id.startsWith(`${u.id}/`) && inPlay(o));
       const taken = team.every(
-        (o) => distance(o.position, task.objective) <= clearWithin && !enemies.some((e) => distance(o.position, e.position) <= clearWithin),
+        (o) => onObjective(task, o.position, clearWithin) && !enemies.some((e) => distance(o.position, e.position) <= clearWithin),
       );
       if (!taken) {
         stay();
@@ -2160,8 +2457,9 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       else stay();
       return;
     }
-    if (drill.consolidate && task.attacking && enemies.some((e) => distance(e.position, task.objective) <= drill.consolidate!.nothingWithin)) state.objectiveFound = true;
+    if (drill.consolidate && task.attacking && enemies.some((e) => onObjective(task, e.position, drill.consolidate!.nothingWithin))) state.objectiveFound = true;
     const seized = seizedBy(task, drill, enemies, forces, company, state.objectiveFound);
+    if (seized && task.supportPositions) state.supportReleased = true;
     // Security pushed out to the limit of advance (FM 3-90 A-53; decision 130): one fresh squad, chosen once.
     const loa = task.attacking ? task.limitOfAdvance : undefined;
     if (seized && loa && drill.consolidate && !state.securityPush) state.securityPush = securityFor(game, task, drill, state, company, forces, scouts, loa);
@@ -2186,10 +2484,21 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     }
     if (seized && company && job === "support") {
       // Step 14b: the base of fire moves up onto the objective, and holds it with the rest.
-      if (distance(u.position, task.objective) > drill.consolidate!.nothingWithin) {
+      if (!onObjective(task, u.position, drill.consolidate!.nothingWithin)) {
         game.setStandingOrder(u.id, { gait: "normal", destination: { ...task.objective } });
         return;
       }
+    }
+    // A support-by-fire position the order drew (decision 134; FM 3-90 A-58): the platoon goes into it and stays in it.
+    // Until the objective is taken: then the base of fire moves up onto it and holds it with the rest (step 14b, above) — and the
+    // position has done its work. An objective lost again does not send the platoon back to it: it fights from where it stands,
+    // as the drill has a base of fire do (ours).
+    const drawnSupport = !state.supportReleased && company && job === "support" && platoon ? task.supportPositions?.[platoon] : undefined;
+    if (drawnSupport) {
+      const post = supportPostFor(game, task, drill, state, u, drawnSupport, freshEnemies(game, side, enemies));
+      if (atDrawnPost(u.position, post, drawnSupport)) stay();
+      else game.setStandingOrder(u.id, { gait: "normal", destination: { ...post } });
+      return;
     }
     if (company && job === "support" && nearest) {
       const gun = u.mediumMg && drill.machineGuns ? Math.max(drill.attackFireRange, drill.machineGuns.range) : drill.attackFireRange;
@@ -2229,7 +2538,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     // well as near the squad, or a squad 100 m short of a position it has
     // not reached would stop there (drill audit, A7).
     // A squad holding its far side stays in consolidation wherever that is (decision 130).
-    if (seized && (job === "assault" || job === "support") && (state.farSide.has(u.id) || distance(u.position, task.objective) <= drill.consolidate!.nothingWithin)) {
+    if (seized && (job === "assault" || job === "support") && (state.farSide.has(u.id) || onObjective(task, u.position, drill.consolidate!.nothingWithin))) {
       // Judged from where it stood before it crossed: once it holds the far side, an enemy that
       // comes into reach there is left to the fire phase (para 2-181), not chased off the objective.
       const holdsFar = state.farSide.has(u.id);
@@ -2263,7 +2572,8 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     }
     if (company && job === "assault") {
       // Waiting for the fires to lift: stop short of the enemy until they do.
-      if (company.holdShort && nearest && distance(u.position, nearest.position) <= HOLD_SHORT_M) {
+      // A final coordination line the order drew is where it stops instead (decision 134), held at the end of the phase.
+      if (company.holdShort && !task.finalCoordinationLine && nearest && distance(u.position, nearest.position) <= HOLD_SHORT_M) {
         // In the nearest cover (`coverInPlace`): the element "deploys into covered positions"
         // (ATP 3-21.10 (2026), para 2-172; drill audit, A13).
         // Never nearer the enemy than it stopped: the hold line keeps it out of its own shells' danger close.
@@ -2315,13 +2625,39 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       game.setStandingOrder(u.id, hide && distance(hide, u.position) > 1 ? { gait: "normal", destination: hide } : { gait: "normal" });
       return;
     }
-    // By the company's axis, if it gave one, until the force has passed it.
-    const via = company?.attackVia;
-    if (via && !state.passedVia.has(u.id) && distance(u.position, via) <= 60) state.passedVia.add(u.id);
-    const byVia = !!via && !state.passedVia.has(u.id);
-    const goal = byVia ? via : task.objective;
-    // On the way to the axis point it keeps to the axis, unless the enemy is close.
-    const aim = nearest && (!byVia || distance(u.position, nearest.position) < 250) ? nearest.position : goal;
+    // By the order's drawn checkpoints, each in turn (decision 134); else by the company's axis, if it gave one, until the force has passed it.
+    const route = task.attacking && company && task.route?.length ? task.route : undefined;
+    let via = route ? undefined : company?.attackVia;
+    if (route) {
+      // A team split off a squad goes on from where the squad was on the route, not from its start.
+      let k = inherited(u.id, (id) => state.routeAt.get(id)) ?? 0;
+      while (k < route.length && distance(u.position, route[k]!) <= VIA_PASSED_M) k += 1;
+      if (k) state.routeAt.set(u.id, k);
+      via = route[k];
+    } else if (via && !state.passedVia.has(u.id) && distance(u.position, via) <= VIA_PASSED_M) state.passedVia.add(u.id);
+    const byVia = !!via && (!!route || !state.passedVia.has(u.id));
+    // The drawn assault position, once past the checkpoints (decision 134): gone by on the way in, each squad to its own covered ground
+    // inside it, and halted in only while the assault is held — the support not yet set, the fires not yet lifted (ATP 3-21.10 para 2-172).
+    // …and a team split off a squad that has gone by it has gone by it too: it is not sent back.
+    const goneBy = !!inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined);
+    const position = task.attacking && company && job === "assault" && !byVia && !goneBy ? task.assaultPosition : undefined;
+    const post = position ? assaultPostFor(game, task, state, u, position, enemies.map((e) => e.position)) : undefined;
+    if (post && position) {
+      if (company?.holdShort) {
+        // Held: it halts at its own place inside, and goes on to it until it is there.
+        if (atDrawnPost(u.position, post, position)) {
+          stay();
+          return;
+        }
+      } else if (pointInPolygon(u.position, position) || atDrawnPost(u.position, post, position)) {
+        // Not held: gone by once it is inside the outline — it does not close up to its place first.
+        state.passedAssaultPosition.add(u.id);
+      }
+    }
+    const toPost = post && !state.passedAssaultPosition.has(u.id) ? post : undefined; // `post` is undefined once it, or its squad, has gone by
+    const goal = byVia ? via! : (toPost ?? task.objective);
+    // On the way to the axis point it keeps to the axis, unless the enemy is close; to the assault position, whatever is close.
+    const aim = toPost && !byVia ? toPost : nearest && (!byVia || distance(u.position, nearest.position) < 250) ? nearest.position : goal;
     const step = inContact ? drill.bound.metres : 100;
     // By covered ground where it has some (ours, forty-fifth round): out of
     // sight of the enemy the side knows of, until it is close.
@@ -2337,6 +2673,16 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
   });
   // The limit of advance (FM 3-90 A-53): no element goes past it — not a chase, not a bound, not a scout (decision 130).
   if (task.attacking && task.limitOfAdvance) holdShortOfLimit(game, forces, task.limitOfAdvance);
+  // The drawn final coordination line (FM 3-90 A-52; decision 134): while the assault is held, no assaulting squad short of it crosses it.
+  const fcl = task.attacking && company?.holdShort ? task.finalCoordinationLine : undefined;
+  if (fcl) {
+    const assaulting = forces.filter((u) => {
+      if (u.kind === "command" || company!.scouts.has(u.id) || pastLimit(fcl, u.position) > 0) return false;
+      const k = platoonIn(company, u.id);
+      return ((k && company!.platoonTasks?.get(k)) ?? "assault") === "assault";
+    });
+    holdShortOfLimit(game, assaulting, fcl);
+  }
   // The boundary (FM 3-90 A-16): each laned force moves only in its lane, and asks to have the line redrawn (decision 132).
   if (task.attacking && task.boundary) holdInLane(game, forces, task, state);
   const done = game.executeStandingOrders(side);
@@ -2520,7 +2866,7 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
       const consolidating =
         !!drill.consolidate &&
         task.attacking &&
-        distance(u.position, task.objective) <= drill.consolidate.nothingWithin;
+        onObjective(task, u.position, drill.consolidate.nothingWithin);
       if ((!task.attacking || consolidating) && drill.coverWhenIdle && !u.covering && !u.firedThisTurn && u.kind !== "vehicle") {
         try {
           game.setCovering(u.id, true);

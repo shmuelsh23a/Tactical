@@ -19,7 +19,7 @@ import { renderUnitSymbol } from "../symbols.js";
 import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
-import { isDrawnOnly, type ChartMeasure } from "../chart.js";
+import { drawnOnlyIds, type ChartMeasure } from "../chart.js";
 
 /** The map's size on screen the chart's symbols are sized for, in pixels (the battle map does not zoom). */
 const CHART_SCREEN_PX = 900;
@@ -146,6 +146,8 @@ export interface OrderMark {
   chosen: boolean;
   /** A line's other end: drawn from `at` to here (the limit of advance). */
   to?: Point;
+  /** A line with bends, every point of it, drawn in place of `at`–`to` (a drawn boundary a granted request has moved). */
+  path?: readonly Point[];
 }
 
 /**
@@ -179,6 +181,8 @@ function clientToMap(svg: SVGSVGElement, clientX: number, clientY: number) {
 
 export function MapView(props: MapViewProps) {
   const { width, height, units, viewingSide, selectedId, phase, moveCap } = props;
+  /** The chart's measures the battle ignores for now, drawn fainter. */
+  const chartIgnored = drawnOnlyIds(props.chart ?? []);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const selected = units.find((u) => u.id === selectedId) ?? null;
@@ -317,7 +321,7 @@ export function MapView(props: MapViewProps) {
       {/* The chart under the order's own marks and the forces: its lines never take a click. */}
       <g className="chart-on-map">
         {(props.chart ?? []).map((m) => (
-          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} blocked={isDrawnOnly(m)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
+          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} blocked={chartIgnored.has(m.id)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
         ))}
       </g>
       {(props.orderMarks ?? []).map((m) => (
@@ -330,7 +334,9 @@ export function MapView(props: MapViewProps) {
             props.onOrderMark?.(m.id);
           }}
         >
-          {m.to ? (
+          {m.path ? (
+            <polyline points={m.path.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" />
+          ) : m.to ? (
             <line x1={m.at.x} y1={m.at.y} x2={m.to.x} y2={m.to.y} />
           ) : (
             <circle cx={m.at.x} cy={m.at.y} r={m.kind === "objective" ? 40 : 22} />

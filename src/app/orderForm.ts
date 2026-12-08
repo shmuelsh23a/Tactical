@@ -1,8 +1,11 @@
-import { ORDER_VERSION, measuresInForce, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
+import { ORDER_VERSION, drawnGeometry, measuresInForce, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
 import type { ReferenceOrder } from "./referenceOrders.js";
-import type { Side } from "../engine/index.js";
-import { boundaryEnds, boundaryFrom, limitOfAdvanceFrom, sectorsFrom, type SectorHalf } from "./drill.js";
-import { chartMeasures, chartOf, type ChartMeasure } from "./chart.js";
+import type { Point, Side } from "../engine/index.js";
+import { BOUNDARY_SHORT_M, boundaryEnds, boundaryFrom, limitOfAdvanceFrom, sectorsFrom, type SectorHalf } from "./drill.js";
+import { HOLD_SHORT_M } from "./company.js";
+import { MAX_CHART_MEASURES, chartInForce, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
+import { defaultName } from "./chartText.js";
+import { clipAreaToMap, clipSegmentToMap, ringRound } from "./polyline.js";
 
 /**
  * The order form's model (OPORD mode, decision 128): the choices the form
@@ -96,14 +99,67 @@ export function hHourOf(t: Trigger): HHour | undefined {
   return guesses.find((h) => same(triggerOf(h), t));
 }
 
+/**
+ * Which of the form's own measures the chart's drawn ones stand in for
+ * (decision 134, step 2; ⚠️ ours): a measure drawn and in force replaces the
+ * form's measure of the same kind — a company's one objective, assault
+ * position, final coordination line, limit of advance and boundary; the
+ * form's axis, by any drawn checkpoint; and a platoon's support-by-fire
+ * position and sector, by one drawn for that platoon. The form's own choice
+ * is kept as it was set, and is the order's again when the drawing is deleted.
+ */
+export interface Replaced {
+  objective: boolean;
+  assaultPosition: boolean;
+  finalCoordinationLine: boolean;
+  limitOfAdvance: boolean;
+  boundary: boolean;
+  checkpoint: boolean;
+  /** The platoons with a drawn support-by-fire position, and with a drawn sector. */
+  support: string[];
+  sectors: string[];
+}
+
+export function replacedByChart(chart: readonly ChartMeasure[] | undefined): Replaced {
+  const drawn = chartInForce(chart ?? []);
+  const has = (k: ChartKind) => drawn.some((m) => m.kind === k);
+  const given = (k: ChartKind) => drawn.flatMap((m) => (m.kind === k && m.platoon ? [m.platoon] : []));
+  return {
+    objective: has("objective"),
+    assaultPosition: has("assaultPosition"),
+    finalCoordinationLine: has("finalCoordinationLine"),
+    limitOfAdvance: has("limitOfAdvance"),
+    boundary: has("boundary"),
+    checkpoint: has("checkpoint"),
+    support: given("supportByFirePosition"),
+    sectors: given("sectorOfFire"),
+  };
+}
+
+/** The form's choices as the order takes them: each one a drawn measure replaces, off ({@link Replaced}). */
+export function formInForce(c: OrderChoices): OrderChoices {
+  const r = replacedByChart(c.chart);
+  return {
+    ...c,
+    ...(r.assaultPosition ? { moveUp: "no" as const } : {}),
+    ...(r.finalCoordinationLine ? { holdShort: false } : {}),
+    ...(r.limitOfAdvance ? { loa: 0 } : {}),
+    ...(r.boundary ? { lanes: {} } : {}),
+    ...(r.checkpoint ? { axis: "straight" as const } : {}),
+    sectors: Object.fromEntries(Object.entries(c.sectors).filter(([p]) => !r.sectors.includes(p))),
+  };
+}
+
 /** The order the choices make, for `scenario` and `side`. */
-export function orderOf(c: OrderChoices, scenario: string, side: Side, byTurn?: number): CompanyOrder {
-  const measures: ControlMeasure[] = [
-    { kind: "lineOfDeparture", at: { suggested: "startLine" } },
-    { kind: "objective", name: OBJECTIVE_NAME, at: { suggested: "brief" } },
-  ];
+export function orderOf(all: OrderChoices, scenario: string, side: Side, byTurn?: number): CompanyOrder {
+  // A measure drawn on the chart stands in for the form's own of the same kind (decision 134, step 2).
+  const r = replacedByChart(all.chart);
+  const c = formInForce(all);
+  const objective = r.objective ? chartObjective(all.chart ?? [])!.name : OBJECTIVE_NAME;
+  const measures: ControlMeasure[] = [{ kind: "lineOfDeparture", at: { suggested: "startLine" } }];
+  if (!r.objective) measures.push({ kind: "objective", name: OBJECTIVE_NAME, at: { suggested: "brief" } });
   for (const [platoon, task] of Object.entries(c.tasks))
-    if (task === "support") measures.push({ kind: "supportByFirePosition", name: `SBF ${platoon}`, platoon, at: { suggested: "smallArmsReach" } });
+    if (task === "support" && !r.support.includes(platoon)) measures.push({ kind: "supportByFirePosition", name: `SBF ${platoon}`, platoon, at: { suggested: "smallArmsReach" } });
   if (c.holdShort) measures.push({ kind: "finalCoordinationLine", holdUntilLifted: true });
   if (c.moveUp !== "no")
     measures.push({ kind: "assaultPosition", at: { suggested: "lastCover" }, occupy: c.moveUp === "found" ? { when: "enemyFound" } : { when: "atOnce" } });
@@ -128,7 +184,7 @@ export function orderOf(c: OrderChoices, scenario: string, side: Side, byTurn?: 
     scenario,
     side,
     ...(c.situation.enemy || c.situation.friendly ? { situation: { ...(c.situation.enemy ? { enemy: c.situation.enemy } : {}), ...(c.situation.friendly ? { friendly: c.situation.friendly } : {}) } } : {}),
-    mission: { task: "attack", objective: OBJECTIVE_NAME, ...(byTurn !== undefined ? { byTurn } : {}) },
+    mission: { task: "attack", objective, ...(byTurn !== undefined ? { byTurn } : {}) },
     execution: {
       intent: { purpose: c.intent.purpose, endState: c.intent.endState },
       recon: { squads: c.scouts, ...(defaultPosts ? {} : { posts: written }), waitIn: c.waitIn, baseOfFireOnGo: c.scoutsFireOnGo },
@@ -146,8 +202,8 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
   const ex = o.execution;
   const hHour = hHourOf(ex.timeOfAttack);
   if (!hHour) return undefined;
-  // The form's own measures are the ones in force: one only drawn on the chart is the chart's, read below.
-  const formed = measuresInForce(o);
+  // The form's own measures are the ones in force and not drawn: a drawn one is the chart's, read below.
+  const formed = measuresInForce(o).filter((x) => drawnGeometry(x) === undefined);
   const m = <K extends ControlMeasure["kind"]>(k: K) => formed.find((x): x is Extract<ControlMeasure, { kind: K }> => x.kind === k);
   const chart = chartOf(ex.measures);
   const ap = m("assaultPosition");
@@ -162,7 +218,7 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
     waitIn: ex.recon.waitIn,
     scoutsFireOnGo: ex.recon.baseOfFireOnGo,
     hHour,
-    moveUp: !ap ? "no" : "when" in ap.occupy && ap.occupy.when === "atOnce" ? "atOnce" : "found",
+    moveUp: !ap?.occupy ? "no" : "when" in ap.occupy && ap.occupy.when === "atOnce" ? "atOnce" : "found",
     axis,
     tasks: { ...ex.tasks },
     bound: ex.boundByPlatoon,
@@ -240,6 +296,8 @@ export interface FormMark {
   chosen: boolean;
   /** A line's other end: the mark is drawn from `at` to here. */
   to?: { x: number; y: number };
+  /** A line with bends, every point of it: drawn in place of `at`–`to`. */
+  path?: { x: number; y: number }[];
 }
 
 const TARGET_NAMES = { centre: "מרכז", west: "מערב", east: "מזרח" } as const;
@@ -251,10 +309,21 @@ const LANE_NAMES = { west: "נתיב מערבי", east: "נתיב מזרחי" } 
  * limit of advance, the line between the sectors, and the boundary as it now
  * runs, redrawn when a request is granted.
  */
-export function battleMarks(marks: readonly FormMark[], boundary: readonly [{ x: number; y: number }, { x: number; y: number }] | undefined, lanes: Readonly<Record<string, SectorHalf>>): FormMark[] {
+export function battleMarks(
+  marks: readonly FormMark[],
+  boundary: readonly { x: number; y: number }[] | undefined,
+  lanes: Readonly<Record<string, SectorHalf>>,
+  /** The boundary's label where it is not the form's lanes: a drawn line a granted request has moved. */
+  label?: string,
+): FormMark[] {
   const kept = marks.filter((m) => m.kind === "loa" || m.kind === "sector");
-  return boundary ? [...kept, { id: "boundary", at: boundary[0], to: boundary[1], label: boundaryLabel(lanes), kind: "boundary", chosen: true }] : kept;
+  if (!boundary || boundary.length < 2) return kept;
+  const line: FormMark = { id: "boundary", at: boundary[0]!, to: boundary[boundary.length - 1]!, label: label ?? boundaryLabel(lanes), kind: "boundary", chosen: true };
+  return [...kept, boundary.length > 2 ? { ...line, path: boundary.map((p) => ({ x: p.x, y: p.y })) } : line];
 }
+
+/** A drawn boundary where a granted request has put it (decision 132), named on the battle map. */
+export const BOUNDARY_MOVED_HE = "גבול גזרה — כפי שהוזז";
 
 /** The boundary's label on the map: who is in which lane. */
 export function boundaryLabel(lanes: Readonly<Record<string, SectorHalf>>): string {
@@ -267,17 +336,21 @@ const SECTOR_LINE_M = 400;
 /** The places the form draws, from what the battle will offer and what is chosen. */
 export function formMarks(
   ground: { objective: { x: number; y: number }; startLine: { x: number; y: number }; observationPoints: readonly { x: number; y: number }[]; flanks: readonly { side: "west" | "east"; at: { x: number; y: number } }[]; assaultPosition: { x: number; y: number } | undefined; planned: readonly { x: number; y: number }[]; platoons: readonly string[] },
-  c: OrderChoices,
+  all: OrderChoices,
 ): FormMark[] {
+  // What a drawn measure replaces is the chart's to show, not the form's (decision 134, step 2).
+  const over = replacedByChart(all.chart);
+  const c = formInForce(all);
   const posts = effectivePosts(c, ground.platoons.length).map((r) => postAsTaken(r, ground.observationPoints.length));
-  const marks: FormMark[] = [{ id: "objective", at: ground.objective, label: "יעד (לפי התדריך)", kind: "objective", chosen: true }];
+  const marks: FormMark[] = over.objective ? [] : [{ id: "objective", at: ground.objective, label: "יעד (לפי התדריך)", kind: "objective", chosen: true }];
   ground.observationPoints.forEach((at, i) => {
     const scouts = posts.flatMap((r, s) => (r === i + 1 ? [s + 1] : []));
     marks.push({ id: `op:${i + 1}`, at, label: `נ"ת ${i + 1}${scouts.length ? ` — סייר ${scouts.join(", ")}` : ""}`, kind: "op", chosen: scouts.length > 0 });
   });
-  for (const f of ground.flanks)
-    marks.push({ id: `flank:${f.side}`, at: f.at, label: f.side === "west" ? "אגף מערבי" : "אגף מזרחי", kind: "flank", chosen: c.axis === f.side || (c.axis === "flank" && f === ground.flanks[0]) });
-  if (ground.assaultPosition) marks.push({ id: "assault", at: ground.assaultPosition, label: "עמדת הסתערות (בערך)", kind: "assault", chosen: c.moveUp !== "no" });
+  if (!over.checkpoint)
+    for (const f of ground.flanks)
+      marks.push({ id: `flank:${f.side}`, at: f.at, label: f.side === "west" ? "אגף מערבי" : "אגף מזרחי", kind: "flank", chosen: c.axis === f.side || (c.axis === "flank" && f === ground.flanks[0]) });
+  if (ground.assaultPosition && !over.assaultPosition) marks.push({ id: "assault", at: ground.assaultPosition, label: "עמדת הסתערות (בערך)", kind: "assault", chosen: c.moveUp !== "no" });
   if (c.loa > 0) {
     const loa = limitOfAdvanceFrom(ground.startLine, ground.objective, c.loa);
     const across = { x: -loa.beyond.y * loa.halfWidth, y: loa.beyond.x * loa.halfWidth };
@@ -316,6 +389,89 @@ export function formMarks(
     if (at) marks.push({ id: `target:${t}`, at, label: `מטרה ${i + 1} — ${TARGET_NAMES[t]}${c.priority === t ? " (עדיפות)" : ""}`, kind: "target", chosen: c.priority === t });
   });
   return marks;
+}
+
+/**
+ * How big the game's suggestions are drawn when they are made measures to
+ * move (⚠️ ours, tentative): the objective as wide as the drill's own radius
+ * for "on the objective" (`consolidate.nothingWithin`), so the outline takes
+ * what the radius took; the assault position, room for a platoon; a line,
+ * across the position.
+ */
+export const SUGGESTED = { objectiveM: 100, assaultPositionM: 40, lineHalfM: 400 } as const;
+
+/**
+ * "Start from the game's suggestions" (decision 134, step 2): the chart with
+ * what the form now says drawn on it, each measure where the game would put
+ * it, for the player to move — the objective always; the limit of advance,
+ * the boundary, the sectors, the final coordination line, the axis' point
+ * and the assault position where the form has them; never a support-by-fire
+ * position, which the game has no place for. A measure the chart already draws in force is left as drawn. The
+ * form's own choices are not changed: a drawn measure stands in for them
+ * ({@link formInForce}), and deleting it gives the form's back.
+ *
+ * A drawn measure is not always the form's by another name: the form's
+ * assault position is moved up to before H-hour, a drawn one gone by on the
+ * way in (the author, 2026-12-08); a half-objective sector is the whole
+ * ground on that side, a drawn one its outline.
+ */
+export function drawSuggestions(
+  ground: Parameters<typeof formMarks>[0],
+  all: OrderChoices,
+  extent: { width: number; height: number },
+): ChartMeasure[] {
+  const over = replacedByChart(all.chart);
+  const c = formInForce(all);
+  const chart: ChartMeasure[] = [...(all.chart ?? [])];
+  const { objective, startLine } = ground;
+  const d = Math.hypot(objective.x - startLine.x, objective.y - startLine.y) || 1;
+  const along = { x: (objective.x - startLine.x) / d, y: (objective.y - startLine.y) / d };
+  const square = { x: -along.y, y: along.x };
+  const at = (forward: number, sideways: number): Point => ({ x: objective.x + along.x * forward + square.x * sideways, y: objective.y + along.y * forward + square.y * sideways });
+  const add = (kind: ChartKind, points: Point[], more: Partial<ChartMeasure> = {}) => {
+    if (chart.length >= MAX_CHART_MEASURES) return;
+    const m: ChartMeasure = { id: nextChartId(chart), kind, name: defaultName(chart, kind), points: points.map((p) => ({ x: p.x, y: p.y })), ...more };
+    // What the map's edge leaves of a suggestion may be no drawing at all (a line cut to a pace): then it is not drawn.
+    if (soundPoints(shapeOf(m), m.points)) chart.push(m);
+  };
+  const area = (kind: ChartKind, outline: Point[], more: Partial<ChartMeasure> = {}) => {
+    const cut = clipAreaToMap(outline, extent.width, extent.height);
+    if (cut.length >= 3) add(kind, cut, more);
+  };
+  const line = (kind: ChartKind, a: Point, b: Point, more: Partial<ChartMeasure> = {}) => {
+    const cut = clipSegmentToMap(a, b, extent.width, extent.height);
+    if (cut) add(kind, cut, more);
+  };
+  if (!over.objective) area("objective", ringRound(objective, SUGGESTED.objectiveM));
+  if (c.loa > 0) line("limitOfAdvance", at(c.loa, -SUGGESTED.lineHalfM), at(c.loa, SUGGESTED.lineHalfM));
+  if (c.holdShort) line("finalCoordinationLine", at(-HOLD_SHORT_M, -SUGGESTED.lineHalfM), at(-HOLD_SHORT_M, SUGGESTED.lineHalfM));
+  const laned = Object.entries(c.lanes);
+  if (laned.length) {
+    // The form's boundary, start line to short of the objective; its west lane is the line's left or its right as it runs.
+    const s = sectorsFrom(startLine, objective, {});
+    const westIsLeft = s.west.x * along.y - s.west.y * along.x > 0;
+    const of = (h: SectorHalf) => laned.filter(([, x]) => x === h).map(([p]) => p);
+    const [left, right] = westIsLeft ? [of("west"), of("east")] : [of("east"), of("west")];
+    line("boundary", startLine, at(-Math.min(d, BOUNDARY_SHORT_M), 0), { left, right });
+  }
+  for (const [platoon, half] of Object.entries(c.sectors)) {
+    const s = sectorsFrom(startLine, objective, {});
+    const out = (half === "west" ? 1 : -1) * SUGGESTED.lineHalfM;
+    const side = { x: s.west.x * out, y: s.west.y * out };
+    const a = at(-SUGGESTED.lineHalfM, 0);
+    const b = at(SUGGESTED.lineHalfM, 0);
+    area("sectorOfFire", [a, b, { x: b.x + side.x, y: b.y + side.y }, { x: a.x + side.x, y: a.y + side.y }], { platoon });
+  }
+  if (c.axis !== "straight") {
+    const scout = effectivePosts(c, ground.platoons.length).map((rank) => postAsTaken(rank, ground.observationPoints.length)).find((rank) => rank > 0);
+    const via = c.axis === "scoutPost" ? (scout ? ground.observationPoints[scout - 1] : undefined) : (ground.flanks.find((f) => f.side === c.axis) ?? ground.flanks[0])?.at;
+    if (via) add("checkpoint", [via]);
+  }
+  if (c.moveUp !== "no" && ground.assaultPosition) area("assaultPosition", ringRound(ground.assaultPosition, SUGGESTED.assaultPositionM));
+  // No support-by-fire position: the game has no place for one to suggest — its base of fire stops where each squad first has the
+  // enemy in reach and in sight, its machine guns far back — and a ring tried on the line of attack cost a supporting plan 6 to 13
+  // points in 100 (balance.md, *The drawn measures*). A supporting platoon's position is the player's to draw.
+  return chart;
 }
 
 /**
