@@ -6706,9 +6706,33 @@ men down a battle, attacker / defender.
 
   A ring wide enough to spread the company wins back most of it (160 m
   is inside the form's ±7) and the attacker's losses to its own fire
-  fall with it: **the small ring crowds the company**. The size is the
-  player's to draw; the button's 40 m is ours and was not changed —
-  open for the author. One plan, one window of seeds.
+  fall with it: **the small ring crowds the company**. One plan, one
+  window of seeds.
+- **The author, shown that table, asked what doctrine says of the
+  size.** Nothing: an assault position is "a covered and concealed
+  position short of the objective" (FM 3-90 para A-44), "normally the
+  last covered and concealed position before reaching the objective"
+  (ATP 3-21.8 para 7-113), there may be several ("assault position(s)",
+  ATP 3-21.10 para 2-172), and a force halted in one "deploys into
+  covered positions" (the same; FM 3-90 para 5-71). Ruled (card,
+  2026-12-08): **the button outlines the covered ground** — the place
+  the form's own move-up would give each squad from where it starts, and
+  the least outline without a dent 30 m clear of each. On Tel Azeka that
+  is anything from about 80 × 110 m to 410 × 230 m, by the seed's ground
+  (seeds 1001 and 1000).
+
+  | Plan | As written | The 40 m ring | The covered ground outlined |
+  |---|---|---|---|
+  | A + move-up | 61.0%, end 30, 11.6 / 10.0 | 48.5%, end 31, 11.6 / 9.0 | **65.0%**, end 31, 11.5 / 10.4 |
+  | B + move-up | 42.5%, end 31, 13.7 / 9.8 | 44.5%, end 31, 13.5 / 9.5 | 40.0%, end 33, 13.4 / 9.9 |
+
+  Both are inside the form's ±7 (+4.0, −2.5): **the drawn assault
+  position now plays as the form's own move-up does.** Parity with
+  nothing drawn: 8 of 8 (the move-up's own rule was lifted out to be
+  shared, unchanged). The other plans draw no assault position and were
+  not run again. A wider outline also counts a squad as "at the line"
+  sooner (anywhere inside it is short of the hold), which is in these
+  figures.
 - **A support-by-fire position is not shown to pay on this ground.** The
   suggestions drew one at first — a ring of 60 m on the line of attack,
   220 m from the objective — and it alone cost a supporting plan 11 to
@@ -6748,7 +6772,8 @@ Every number here is ours and tentative:
 | What | Value | Where |
 |---|---|---|
 | The suggested objective, a ring | 100 m radius | `SUGGESTED.objectiveM` (`orderForm.ts`) |
-| The suggested assault position, a ring | 40 m radius | `SUGGESTED.assaultPositionM` |
+| The suggested assault position: clear of each squad's covered place | 30 m | `SUGGESTED.assaultMarginM` |
+| …and where the ground gives no squad a place, a ring | 40 m radius | `SUGGESTED.assaultPositionM` |
 | A suggested line, each way from the line of attack | 400 m | `SUGGESTED.lineHalfM` |
 | Places inside an outline: the grid, and in from the edge | 20 m, 12 m | `spotsInside`, `SPOT_MARGIN_M` (`polyline.ts`) |
 | Squads apart in a drawn position | 15 m | `DRAWN_POST_GAP_M` (`drill.ts`) |

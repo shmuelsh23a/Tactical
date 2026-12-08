@@ -4816,8 +4816,20 @@ on the stated reasoning, still awaiting the author's word.
         whole company, where the form gives each squad its own dead
         ground. The same ring drawn wider: 80 m 48.0, 120 m 54.0, 160 m
         57.0, and the attacker's losses to its own fire fall from 3.85 a
-        battle to 2.70 (the form's: 2.49). **The button's 40 m was left
-        as it is — open for the author.**
+        battle to 2.70 (the form's: 2.49).
+      - **The button draws the assault position round the covered
+        ground, not as a ring of a size** (the author, same day, having
+        asked what doctrine says of the size: nothing — it is "a covered
+        and concealed position short of the objective", "normally the
+        last covered and concealed position before reaching the
+        objective", where a halted force "deploys into covered
+        positions"; FM 3-90 paras A-44, 5-71; ATP 3-21.8 para 7-113; ATP
+        3-21.10 para 2-172). **Built** (`hullRound` in `polyline.ts`,
+        `assaultPlacesFrom` in `company.ts`, `drawSuggestions`): an
+        outline round the dead ground each squad would move up to by the
+        form's own rule. **Measured** with it: A + move-up 61.0 as
+        written → **65.0** with its form drawn, B + move-up 42.5 → 40.0,
+        both inside a cell's ±7; the attack ends on turn 31 and 33.
       - **The Break Contact drill still applies to a platoon in its drawn
         support-by-fire position**: the position says where it supports
         from, not that it holds there under effective fire.
@@ -4867,13 +4879,21 @@ on the stated reasoning, still awaiting the author's word.
         (200 m short of that place) as straight lines 400 m each way; the
         boundary from the start line to 100 m short; a sector as the
         rectangle of its half; the flank's or a scout post's checkpoint;
-        the assault position as a ring of 40 m round the last cover. The
-        lines and the boundary are where the form's own are; **a drawn
-        final coordination line does not mean what the form's choice
-        did** (a line on the ground, not 200 m from the nearest enemy),
-        **a drawn assault position is one ring for the company where the
-        form gives each squad its own dead ground**, and the objective's
-        ring is taken by being inside it.
+        the assault position as an outline round the covered ground (the
+        author's, above; how is ours): the place the form's own move-up
+        would give every infantry force from where it starts — scouts
+        and machine-gun teams too, with the enemy where the tasking puts
+        it, not where the scouts later find it — and the least outline
+        without a dent that is 30 m clear of each (so that a place the
+        drill hands out inside is at each squad's own ground). It takes
+        in whatever open ground lies between the pockets of cover; each
+        squad still takes the nearest spot inside out of the enemy's
+        sight. Where the ground gives no squad a place, a ring of 40 m
+        round the last cover, as before. The lines and the boundary are
+        where the form's own are; **a drawn final coordination line does
+        not mean what the form's choice did** (a line on the ground, not
+        200 m from the nearest enemy), and the objective's ring is taken
+        by being inside it.
       - **Moving up to a drawn assault position** (the author's ruling
         above; these are how we built it): every assaulting and reserve
         squad of the company moves up into the outline, each to its own
