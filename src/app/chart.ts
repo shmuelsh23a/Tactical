@@ -150,7 +150,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "objective":
       return { kind: m.kind, name: m.name, at: { area: pts } };
     case "assaultPosition":
-      // Gone by on the way in, on no trigger (decision 134, step 2): a drawn position has no `occupy`.
+      // Gone by on the way in (decision 134, step 2) unless the order form says to move up to it: `orderOf` adds that `occupy`.
       return { kind: m.kind, name: m.name, at: { area: pts } };
     case "supportByFirePosition":
     case "attackByFirePosition":

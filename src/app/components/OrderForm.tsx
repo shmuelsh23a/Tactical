@@ -2,7 +2,7 @@ import type { OrderTask } from "../order.js";
 import type { ReferenceOrder } from "../referenceOrders.js";
 import { GO_ASKED_EVERY } from "../order.js";
 import { choicesOf, formInForce, replacedByChart, scoutCount, effectivePosts, postAsTaken, type HHour, type OrderChoices } from "../orderForm.js";
-import { ON_CHART_HE } from "../chartText.js";
+import { MOVE_UP_DRAWN_HE, ON_CHART_HE } from "../chartText.js";
 import type { OrderGround } from "../orderedAttacker.js";
 import { AXIS_HE, HHOUR_KIND_HE, LANE_HE, MOVE_UP_HE, POLICY_HE, PRIORITY_HE, SECTOR_HE, TASK_HE, WAIT_HE } from "../orderText.js";
 
@@ -221,14 +221,15 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h4>תנועה והסתערות</h4>
         <label>
           עמדת הסתערות:{" "}
-          <select value={shown.moveUp} disabled={over.assaultPosition} onChange={(e) => set({ moveUp: e.target.value as OrderChoices["moveUp"] })}>
+          <select value={shown.moveUp} onChange={(e) => set({ moveUp: e.target.value as OrderChoices["moveUp"] })}>
             {Object.entries(MOVE_UP_HE).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
-          {over.assaultPosition && onChart}
+          {/* A drawn assault position does not switch this off (the author, 2026-12-08): the form says when, the drawing where. */}
+          {over.assaultPosition && <span className="on-chart">{shown.moveUp === "no" ? MOVE_UP_DRAWN_HE.by : MOVE_UP_DRAWN_HE.up}</span>}
         </label>
         <label>
           ציר:{" "}

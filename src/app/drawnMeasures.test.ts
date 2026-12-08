@@ -275,6 +275,194 @@ describe("a drawn assault position (ATP 3-21.8 para 4-114; the author, 2026-12-0
   });
 });
 
+describe("the order form's \"move up\" beside a drawn assault position (the author's second ruling, 2026-12-08: the drawing says where, the form when)", () => {
+  const position = box(-60, 300, 60, 360);
+  const squads: [string, Point][] = [["BLUE-1-1", { x: -20, y: 100 }], ["BLUE-1-2", { x: 20, y: 100 }]];
+
+  it("takes the company up into the drawn outline before H-hour, each squad to its own place, and it assaults from there", () => {
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company({ hold: true, upToDrawn: true }), assaultPosition: position };
+    const { g, us } = field(squads);
+    const state = new DrillState();
+    run(g, task, trained, state, 10);
+    for (const u of us) expect(pointInPolygon(u.position, position), u.id).toBe(true);
+    const posts = [...state.assaultPosts.values()];
+    expect(posts).toHaveLength(2);
+    expect(Math.hypot(posts[0]!.x - posts[1]!.x, posts[0]!.y - posts[1]!.y)).toBeGreaterThanOrEqual(15);
+    // Waiting there: not gone by, however long.
+    const waited = us.map((u) => ({ ...u.position }));
+    run(g, task, trained, state, 4);
+    expect(us.map((u) => u.position)).toEqual(waited);
+    expect(state.passedAssaultPosition.size).toBe(0);
+    // A company not moved up waits where it was told to, the drawing or no.
+    const still = field(squads);
+    run(still.g, { ...task, company: company({ hold: true }) }, trained, new DrillState(), 6);
+    expect(still.us.map((u) => u.position)).toEqual(squads.map(([, p]) => p));
+    // Sent in: on to the objective from where it stands.
+    task.company = company({ upToDrawn: true });
+    run(g, task, trained, state, 5);
+    expect(state.passedAssaultPosition.size).toBe(2);
+    for (const u of us) expect(u.position.y, u.id).toBeGreaterThan(400);
+  });
+
+  it("goes up by the drawn checkpoints, and once in the position is not brought back to one, nor to the position by the form's axis", () => {
+    const route: Point[] = [{ x: 200, y: 150 }, { x: 100, y: 260 }];
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: company({ hold: true, upToDrawn: true }), route, assaultPosition: position };
+    const { g, us } = field([["BLUE-1-1", { x: 0, y: 100 }]]);
+    const state = new DrillState();
+    let nearFirst = Infinity;
+    run(g, task, trained, state, 12, () => (nearFirst = Math.min(nearFirst, Math.hypot(us[0]!.position.x - 200, us[0]!.position.y - 150))));
+    expect(nearFirst).toBeLessThanOrEqual(60);
+    expect(state.routeAt.get("BLUE-1-1")).toBe(2);
+    expect(pointInPolygon(us[0]!.position, position)).toBe(true);
+    // Sent in with the form's axis by a flank: by that point and on — never back into the position it assaulted from.
+    const flank = { x: 220, y: 420 };
+    task.company = company({ upToDrawn: true, attackVia: flank });
+    let left = false;
+    let nearFlank = Infinity;
+    run(g, { ...task, route: undefined }, trained, state, 9, () => {
+      const inside = pointInPolygon(us[0]!.position, position);
+      if (left) expect(inside).toBe(false);
+      if (!inside) left = true;
+      nearFlank = Math.min(nearFlank, Math.hypot(us[0]!.position.x - flank.x, us[0]!.position.y - flank.y));
+    });
+    expect(left).toBe(true);
+    expect(nearFlank).toBeLessThanOrEqual(60);
+    expect(us[0]!.position.y).toBeGreaterThan(400);
+  });
+
+  it("keeps a moved-up squad at its place while the assault is held, whatever axis point is ahead, and a reserve at its place after", () => {
+    const flank = { x: 220, y: 420 };
+    const orders = (over: Partial<CompanyOrders>) =>
+      company({ upToDrawn: true, platoonOf: new Map([["BLUE-1-1", "BLUE-1"], ["BLUE-2-1", "BLUE-2"]]), platoonTasks: new Map([["BLUE-2", "reserve"]]), ...over });
+    const task: DrillTask = { side: "BLUE", attacking: true, objective, company: orders({ hold: true }), assaultPosition: position };
+    const { g, us } = field([["BLUE-1-1", { x: -20, y: 100 }], ["BLUE-2-1", { x: 20, y: 100 }]]);
+    const state = new DrillState();
+    run(g, task, trained, state, 10);
+    const places = us.map((u) => ({ ...u.position }));
+    for (const p of places) expect(pointInPolygon(p, position)).toBe(true);
+    // Sent in, the assault held (its support not set, the fires not lifted): nobody leaves for the flank.
+    task.company = orders({ holdShort: true, attackVia: flank });
+    run(g, task, trained, state, 5);
+    expect(us.map((u) => u.position)).toEqual(places);
+    // The hold over: the assaulting squad goes, the reserve keeps its place in the position — it is not walked back to the start line.
+    task.company = orders({ attackVia: flank });
+    run(g, task, trained, state, 8);
+    expect(pointInPolygon(us[0]!.position, position)).toBe(false);
+    expect(us[1]!.position).toEqual(places[1]);
+  });
+
+  it("takes only the checkpoints that lead to the position before it, and the ones beyond it from it — moved up or going by", () => {
+    // One checkpoint short of the position and to a side, one beyond it toward the objective.
+    const route: Point[] = [{ x: 150, y: 200 }, { x: 150, y: 440 }];
+    const beyond = route[1]!;
+    const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    // Moved up: by the first, into the position, and no further while it waits.
+    const waiting: DrillTask = { side: "BLUE", attacking: true, objective, company: company({ hold: true, upToDrawn: true }), route, assaultPosition: position };
+    const a = field([["BLUE-1-1", { x: 0, y: 100 }]]);
+    const state = new DrillState();
+    let furthest = 0;
+    run(a.g, waiting, trained, state, 14, () => (furthest = Math.max(furthest, a.us[0]!.position.y)));
+    expect(state.routeAt.get("BLUE-1-1")).toBe(1);
+    expect(pointInPolygon(a.us[0]!.position, position)).toBe(true);
+    expect(furthest).toBeLessThanOrEqual(360);
+    // Sent in from it: by the checkpoint beyond, and on to the objective.
+    let nearBeyond = Infinity;
+    run(a.g, { ...waiting, company: company({ upToDrawn: true }) }, trained, state, 8, () => (nearBeyond = Math.min(nearBeyond, near(a.us[0]!.position, beyond))));
+    expect(nearBeyond).toBeLessThanOrEqual(60);
+    expect(state.routeAt.get("BLUE-1-1")).toBe(2);
+    expect(a.us[0]!.position.y).toBeGreaterThan(440);
+    // Not moved up, going by it on the way in: the same order — the position before the checkpoint beyond it.
+    const b = field([["BLUE-1-1", { x: 0, y: 100 }]]);
+    const going = new DrillState();
+    let wentBy = 0;
+    let reachedBeyond = 0;
+    let turn = 0;
+    let closing = 0;
+    run(b.g, { ...waiting, company: company() }, trained, going, 20, () => {
+      turn += 1;
+      if (!wentBy && going.passedAssaultPosition.has("BLUE-1-1")) {
+        wentBy = turn;
+        // The phase it goes by: straight for the checkpoint beyond, not a phase toward the objective first.
+        closing = near(b.us[0]!.position, beyond) - near(b.g.standingOrderFor("BLUE-1-1")!.destination!, beyond);
+      }
+      if (!reachedBeyond && near(b.us[0]!.position, beyond) <= 60) reachedBeyond = turn;
+    });
+    expect(wentBy).toBeGreaterThan(0);
+    expect(closing).toBeGreaterThan(45); // a phase's move here is 50 m; a phase toward the objective closes under 10
+    expect(reachedBeyond).toBeGreaterThan(wentBy);
+    expect(b.us[0]!.position.y).toBeGreaterThan(440);
+  });
+
+  it("checks the trigger on a drawn position as it does the form's own: no scouts to find the enemy, or a trigger that is none, is refused", () => {
+    const chart: ChartMeasure[] = [{ id: "m1", kind: "assaultPosition", name: "עמדת הסתערות 1", points: box(470, 600, 590, 660) }];
+    const PLATOONS = ["BLUE-1", "BLUE-2", "BLUE-3"];
+    const form = { ...defaultChoices(REFERENCE_ORDERS), scouts: 0 as const, moveUp: "found" as const };
+    // The form's own move-up with nobody sent to find the enemy is refused; the same beside a drawn position is too.
+    expect(validateOrder(orderOf(form, listing.id, "BLUE", 60), PLATOONS).map((p) => p.code)).toContain("noScoutsToFind");
+    expect(validateOrder(orderOf({ ...form, chart }, listing.id, "BLUE", 60), PLATOONS).map((p) => p.code)).toContain("noScoutsToFind");
+    // "At once" needs no scouts, drawn or not.
+    expect(validateOrder(orderOf({ ...form, moveUp: "atOnce", chart }, listing.id, "BLUE", 60), PLATOONS).map((p) => p.code)).not.toContain("noScoutsToFind");
+    // A file's drawn position with a trigger that is not one is refused when it is read, not met in the middle of the battle.
+    const good = orderOf({ ...defaultChoices(REFERENCE_ORDERS), moveUp: "atOnce", chart }, listing.id, "BLUE", 60);
+    expect(validateOrder(good, PLATOONS)).toEqual([]);
+    const bad = { ...good, execution: { ...good.execution, measures: good.execution.measures.map((m) => (m.kind === "assaultPosition" ? ({ ...m, occupy: { all: "x" } } as unknown as ControlMeasure) : m)) } };
+    expect(validateOrder(bad, PLATOONS).length).toBeGreaterThan(0);
+  });
+
+  it("plays on the tel: told to move up, the company closes on the drawn outline before it is sent in, each squad for a place inside it", () => {
+    const outline = box(470, 600, 590, 660);
+    const centre = { x: 530, y: 630 };
+    const chart: ChartMeasure[] = [{ id: "m1", kind: "assaultPosition", name: "עמדת הסתערות 1", points: outline }];
+    const play = (moveUp: OrderChoices["moveUp"]) => {
+      const written = orderOf({ ...defaultChoices(REFERENCE_ORDERS), moveUp, chart }, listing.id, "BLUE", 60);
+      expect(validateOrder(written, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+      const b = listing.build(1001);
+      const g = b.game;
+      const defender = new ComputerDefender(g, "RED", b);
+      defender.plan(g);
+      const ordered = new OrderedAttacker(g, "BLUE", written, b, listing.brief, b.reserves ?? []);
+      const company = ordered.asked.company;
+      g.beginTurn();
+      // How far each squad of the main body is from the outline, the turn before the company may first be moved up and as long as it waits.
+      const main = () => g.units.filter((u) => u.side === "BLUE" && u.kind === "infantry" && !u.neutralized && !company.isScout(u));
+      const off = (u: { position: Point }) => Math.hypot(u.position.x - centre.x, u.position.y - centre.y);
+      const first = new Map<string, number>();
+      const last = new Map<string, number>();
+      let movedUpOn = 0;
+      for (let turn = 1; turn <= 14 && company.released === undefined; turn++) {
+        for (const act of buildActivations(g.initiativeOrder)) {
+          if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+          const side = act.side === "BLUE" ? ordered : defender;
+          if (act.phase === "targeting") side.targeting(g);
+          else if (act.phase === "movement") side.movement(g);
+          else side.combat(g);
+        }
+        ordered.heard(g.advanceToPhase("initiative").resolved);
+        if (company.movedUp && !movedUpOn) movedUpOn = turn;
+        if (company.released !== undefined) break;
+        for (const u of main()) {
+          if (turn === 4) first.set(u.id, off(u));
+          if (turn >= 4) last.set(u.id, off(u));
+        }
+      }
+      const closer = [...first].filter(([id, d]) => d - (last.get(id) ?? d) >= 100).length;
+      return { closer, movedUpOn, released: company.released, memory: ordered.snapshot().drill };
+    };
+    const up = play("atOnce");
+    // Moved up before it was sent in: squads of the main body 100 m and more nearer the outline while they wait, each given a
+    // place inside it.
+    expect(up.movedUpOn).toBeGreaterThan(0);
+    expect(up.released === undefined || up.released > up.movedUpOn).toBe(true);
+    expect(up.closer).toBeGreaterThanOrEqual(4);
+    expect(up.memory.assaultPosts?.length).toBeGreaterThanOrEqual(8);
+    expect(up.memory.assaultPosts?.every(([, p]) => pointInPolygon(p, outline))).toBe(true);
+    // "Move up: none" beside the same drawing: the company waits where it was told to until it is sent in.
+    const by = play("no");
+    expect(by.movedUpOn).toBe(0);
+    expect(by.closer).toBe(0);
+  }, 240_000);
+});
+
 describe("a drawn support-by-fire position (FM 3-90 A-58; the author, 2026-12-08: stays inside the outline)", () => {
   it("takes the supporting platoon into its outline and keeps it there, further off than the drill would have closed to", () => {
     // 370 to 430 m from the enemy: the drill's own base of fire closes to its fire range, 300 m.
@@ -474,7 +662,16 @@ describe("the order form beside the chart (decision 134, step 2)", () => {
     expect(validateOrder(drawn, ground.platoons)).toEqual([]);
     // Every one of them in force, and none of the form's own of those kinds left beside it.
     expect(replacedByChart(chart)).toEqual({ objective: true, assaultPosition: true, finalCoordinationLine: true, limitOfAdvance: true, boundary: true, checkpoint: true, support: [], sectors: ["BLUE-1"] });
-    expect(formInForce({ ...FORM, chart })).toMatchObject({ lanes: {}, loa: 0, holdShort: false, moveUp: "no", axis: "straight", sectors: {} });
+    // …but for "move up", which a drawn assault position does not switch off: the drawing says where, the form when.
+    expect(formInForce({ ...FORM, chart })).toMatchObject({ lanes: {}, loa: 0, holdShort: false, moveUp: "found", axis: "straight", sectors: {} });
+    const aps = drawn.execution.measures.filter((m) => m.kind === "assaultPosition");
+    expect(aps).toHaveLength(1);
+    expect(aps[0]).toMatchObject({ at: { area: chart.find((m) => m.kind === "assaultPosition")!.points }, occupy: { when: "enemyFound" } });
+    // "Move up: none" beside it: the same drawing with no trigger, gone by on the way in.
+    const by = order({ ...FORM, moveUp: "no", chart });
+    expect(by.execution.measures.find((m) => m.kind === "assaultPosition")).not.toHaveProperty("occupy");
+    expect(choicesOf(by)!.moveUp).toBe("no");
+    expect(choicesOf(order({ ...FORM, moveUp: "atOnce", chart }))!.moveUp).toBe("atOnce");
     // Every point of it on the map, and each measure named.
     for (const m of chart) {
       expect(m.name, m.kind).toBeTruthy();

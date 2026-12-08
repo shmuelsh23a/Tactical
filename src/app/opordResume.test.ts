@@ -194,6 +194,32 @@ describe("an OPORD battle, saved and resumed", () => {
     }
   }, 300_000);
 
+  it("goes on from the save the same with the company moved up into a drawn assault position: the order says again where it moved up to", () => {
+    // The form's "move up" beside the drawn position (the author's second ruling, 2026-12-08). That the position is drawn is not
+    // in the save: the company is told it again from the order, and the save carries that it has moved up and how far along the
+    // drawn way each squad is.
+    const MOVED: OrderChoices = { ...DRAWN, moveUp: "atOnce" };
+    const END = 96;
+    const straight = start(SEED, MOVED);
+    steps(straight, 0, END);
+    const want = straight.g.toRecording();
+    // Saved while the company is moved up and not yet sent in, on a turn's boundary and mid-turn.
+    const probe = start(SEED, MOVED);
+    let up = 0;
+    while (up < END && !probe.ordered.asked.company.movedUp) steps(probe, up, (up += 6));
+    expect(up).toBeLessThan(END - 18);
+    for (const SAVE_AT of [up + 6, up + 8]) {
+      const before = start(SEED, MOVED);
+      steps(before, 0, SAVE_AT);
+      expect(before.ordered.asked.company.movedUp).toBe(true);
+      expect(before.ordered.asked.company.released, `saved at activation ${SAVE_AT}`).toBeUndefined();
+      const back = resume(save(before, MOVED), MOVED);
+      expect(back.ordered.snapshot().drill, `saved at activation ${SAVE_AT}`).toEqual(before.ordered.snapshot().drill);
+      steps(back, SAVE_AT, END);
+      expect(back.g.toRecording(), `saved at activation ${SAVE_AT}`).toEqual(want);
+    }
+  }, 300_000);
+
   it("brings a drawn boundary back where the grants moved it", () => {
     const choices = drawnBoundary();
     expect(choices.chart).toHaveLength(1);

@@ -127,10 +127,12 @@ export type ControlMeasure =
   // The final stage (2-134: "between the probable line of deployment and the objective").
   | { kind: "probableLineOfDeployment"; line: Line }
   /**
-   * The engine's last cover, moved up to before H-hour on `occupy` (decision
-   * 128); or an outline drawn on the battle chart, gone by on the way in and
-   * halted in only while the assault is held (decision 134; ATP 3-21.8 (2024)
-   * para 4-114), which carries no `occupy`.
+   * The engine's last cover, or an outline drawn on the battle chart
+   * (decision 134). With `occupy` the company moves up to it before H-hour
+   * on that trigger and assaults from there (decision 128; the author,
+   * 2026-12-08: the same of a drawn one); a drawn one without is gone by on
+   * the way in, and halted in only while the assault is held (ATP 3-21.8
+   * (2024) para 4-114).
    */
   | { kind: "assaultPosition"; name?: string; at: Place; occupy?: Trigger }
   /** Lift or shift the supporting fires (ATP 3-21.10 para 2-171); no line: the drill's hold-short distance from the enemy. A drawn line always holds (FM 3-90 A-52). */
@@ -596,8 +598,6 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (m.kind === "finalCoordinationLine" && typeof m.holdUntilLifted !== "boolean") shape("finalCoordinationLine.holdUntilLifted", "true or false");
       // A drawn line is where the fires are lifted for the assault (FM 3-90 A-52): one that does not hold is not a final coordination line.
       else if (m.kind === "finalCoordinationLine" && m.line !== undefined && m.holdUntilLifted !== true) shape("finalCoordinationLine.holdUntilLifted", "a drawn line always holds: true");
-      else if (m.kind === "assaultPosition" && isForm(m.at, "area") && m.occupy !== undefined)
-        shape("assaultPosition.occupy", "a drawn assault position is gone by on the way in: it has no occupy");
       else if (m.kind === "limitOfAdvance" && m.line !== undefined && m.beyondM !== undefined) shape("limitOfAdvance", "a line drawn, or a distance past the objective: not both");
       else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.area === undefined ? m.primary !== "west" && m.primary !== "east" : m.primary !== undefined)))
         shape("sectorOfFire", 'a platoon and its primary half, "west" or "east", or a drawn sector');
@@ -671,8 +671,8 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   }
   out.push(...triggerProblems(ex.timeOfAttack, "timeOfAttack"));
   for (const m of measures) {
-    // A drawn one is gone by on the way in, on no trigger (decision 134).
-    if (m.kind !== "assaultPosition" || isForm(m.at, "area")) continue;
+    // A drawn one with no trigger is gone by on the way in (decision 134); with one it is moved up to, and the trigger is checked as any.
+    if (m.kind !== "assaultPosition" || (isForm(m.at, "area") && m.occupy === undefined)) continue;
     const problems = triggerProblems(m.occupy, "assaultPosition.occupy");
     out.push(...problems);
     if (!problems.length && ex.recon.squads === 0 && !needsNoScouts(m.occupy!))

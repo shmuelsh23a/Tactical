@@ -388,7 +388,9 @@ export function askGo(g: Game, company: ScriptedCompany, turn: number, question:
           : [
               {
                 id: "up",
-                label: `move up: the company moves to the last covered ground about ${ASSAULT_POSITION_M} m short of where your plan puts the enemy, and holds there until you send it in`,
+                label: company.movesUpToDrawn
+                  ? "move up: the company moves up into the assault position your order draws, and holds there until you send it in"
+                  : `move up: the company moves to the last covered ground about ${ASSAULT_POSITION_M} m short of where your plan puts the enemy, and holds there until you send it in`,
               },
             ]),
         { id: "no", label: lost ? "no: the company stays where it is, with no scouts left to find the enemy" : "no: keep holding while the scouts look" },
@@ -612,7 +614,9 @@ const PLATOON_TASK_CARRY_ON: Record<PlatoonTask, string> = {
 export function companyStage(g: Game, company: ScriptedCompany): string {
   if (company.released === undefined)
     return company.movedUp
-      ? `Your company has not gone in to the attack yet: it has moved up to its assault position, about ${ASSAULT_POSITION_M} m short of where your plan puts the enemy, and holds there.`
+      ? company.movesUpToDrawn
+        ? "Your company has not gone in to the attack yet: it has moved up to the assault position your order draws, and holds there."
+        : `Your company has not gone in to the attack yet: it has moved up to its assault position, about ${ASSAULT_POSITION_M} m short of where your plan puts the enemy, and holds there.`
       : "Your company has not gone in to the attack yet.";
   const tasks = [...company.platoons(g)]
     .filter(([, us]) => us.some(fighting))

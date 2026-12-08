@@ -416,6 +416,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   // The order's measures as the drill reads them, and where it holds the assault.
   const measures = opts.order ? orderTask(opts.order, startLine, objective) : {};
   company.setHoldLine(orderHoldLine(measures));
+  company.setDrawnAssaultPosition(!!measures.assaultPosition);
 
   const tasks: Record<Side, DrillTask> = {
     [attacker]: {

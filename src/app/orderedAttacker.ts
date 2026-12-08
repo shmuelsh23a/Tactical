@@ -160,6 +160,7 @@ export class OrderedAttacker {
     this.task = { side, attacking: true, objective, extent: { width: ground.mapWidth, height: ground.mapHeight }, ...measures };
     // Where the order holds the assault: not part of a save, so set again on a restore.
     this.asked.company.setHoldLine(orderHoldLine(measures));
+    this.asked.company.setDrawnAssaultPosition(!!measures.assaultPosition);
     if (restoreWith) {
       // The line where granted requests left it (decision 132).
       if (this.task.boundary) this.task.boundary.shiftWestM = restoreWith.boundaryShiftWestM ?? 0;

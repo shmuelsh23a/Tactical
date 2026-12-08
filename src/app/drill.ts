@@ -30,7 +30,7 @@ import {
 import { hasEyesOn, sideView } from "./hotseat.js";
 import { HOLD_SHORT_M, platoonKey, type CompanyOrders } from "./company.js";
 import { bestVantages, isDeadGround } from "./deadGround.js";
-import { against, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
+import { against, middleOf, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
 
 /**
  * The squad drill (backlog 15 and 20): how a simulated subordinate carries out
@@ -1721,6 +1721,42 @@ function inherited<T>(id: string, read: (id: string) => T | undefined): T | unde
   return undefined;
 }
 
+/**
+ * The next of the order's drawn checkpoints a force has still to pass, each
+ * counted as it comes within reach; undefined past the last — or past the
+ * first `upTo` of them, when only those are asked for — or with none.
+ * A team split off a squad goes on from where the squad was on the route,
+ * not from its start.
+ */
+function routeNext(state: DrillState, u: Unit, route: readonly Point[] | undefined, upTo = route?.length ?? 0): Point | undefined {
+  if (!route?.length) return undefined;
+  const end = Math.min(upTo, route.length);
+  let k = inherited(u.id, (id) => state.routeAt.get(id)) ?? 0;
+  while (k < end && distance(u.position, route[k]!) <= VIA_PASSED_M) k += 1;
+  if (k) state.routeAt.set(u.id, k);
+  return k < end ? route[k] : undefined;
+}
+
+/**
+ * How many of the order's drawn checkpoints lead to its drawn assault
+ * position (ours): those drawn before the first that is nearer the objective
+ * than the position's middle. The rest are on the way from the position to
+ * the objective — a force is not marched past its assault position to one of
+ * them and back.
+ */
+const middles = new WeakMap<readonly Point[], Point>();
+function checkpointsBefore(task: DrillTask): number {
+  const route = task.route ?? [];
+  const area = task.assaultPosition;
+  if (!area) return route.length;
+  // The same outline every phase of a battle, as for `spotsOf`: its middle is worked out once.
+  let middle = middles.get(area);
+  if (!middle) middles.set(area, (middle = middleOf(area)));
+  const position = distance(middle, task.objective);
+  const past = route.findIndex((p) => distance(p, task.objective) < position);
+  return past < 0 ? route.length : past;
+}
+
 function atDrawnPost(at: Point, post: Point, area: readonly Point[]): boolean {
   const d = distance(at, post);
   return d <= 1 || (d <= DRAWN_POST_REACHED_M && pointInPolygon(at, area));
@@ -2392,7 +2428,11 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     if (waiting) {
       // The main body holds until the scouts report — where its commander
       // told it to wait, or at its start line.
-      const at = company!.waitAt.get(u.id);
+      let at = company!.waitAt.get(u.id);
+      // Moved up to the assault position the order draws (decision 134; the author, 2026-12-08: the form's "move up", at the
+      // drawn place): by the drawn checkpoints, the way the order gives to it, then each squad to its own covered ground inside.
+      if (company!.upToDrawn && task.assaultPosition && u.kind === "infantry")
+        at = routeNext(state, u, task.route, checkpointsBefore(task)) ?? assaultPostFor(game, task, state, u, task.assaultPosition, enemies.map((e) => e.position));
       game.setStandingOrder(
         u.id,
         at && distance(u.position, at) > 5 ? { gait: "normal", destination: { ...at } } : { gait: "normal" },
@@ -2452,7 +2492,8 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     }
     if (company && (job === "halt" || job === "reserve")) {
       // Halt: go to ground where it is. Reserve: hold where it waited, out of the fight until committed.
-      const at = job === "reserve" ? company.waitAt.get(u.id) : undefined;
+      // A reserve moved up into the drawn assault position waits at its place there.
+      const at = job === "reserve" ? ((company.upToDrawn ? state.assaultPosts.get(u.id) : undefined) ?? company.waitAt.get(u.id)) : undefined;
       if (at && distance(u.position, at) > 5) game.setStandingOrder(u.id, { gait: "normal", destination: { ...at } });
       else stay();
       return;
@@ -2625,17 +2666,31 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       game.setStandingOrder(u.id, hide && distance(hide, u.position) > 1 ? { gait: "normal", destination: hide } : { gait: "normal" });
       return;
     }
+    // A company moved up into its drawn assault position assaults from there (the author, 2026-12-08): a squad in it has gone by
+    // it, whatever checkpoint or axis point is still ahead — it is not brought back to it — and while the assault is held it
+    // keeps its place inside.
+    if (task.attacking && company?.upToDrawn && task.assaultPosition && job === "assault" && !inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined)) {
+      const area = task.assaultPosition;
+      const post = assaultPostFor(game, task, state, u, area, enemies.map((e) => e.position));
+      if (pointInPolygon(u.position, area) || atDrawnPost(u.position, post, area)) {
+        if (company.holdShort) {
+          if (atDrawnPost(u.position, post, area)) stay();
+          else game.setStandingOrder(u.id, { gait: "normal", destination: { ...post } });
+          return;
+        }
+        state.passedAssaultPosition.add(u.id);
+      }
+    }
     // By the order's drawn checkpoints, each in turn (decision 134); else by the company's axis, if it gave one, until the force has passed it.
+    // An assaulting force that has still to go by the drawn assault position takes the checkpoints that lead to it first, and the
+    // rest from it.
     const route = task.attacking && company && task.route?.length ? task.route : undefined;
     let via = route ? undefined : company?.attackVia;
     if (route) {
-      // A team split off a squad goes on from where the squad was on the route, not from its start.
-      let k = inherited(u.id, (id) => state.routeAt.get(id)) ?? 0;
-      while (k < route.length && distance(u.position, route[k]!) <= VIA_PASSED_M) k += 1;
-      if (k) state.routeAt.set(u.id, k);
-      via = route[k];
+      const toPosition = job === "assault" && task.assaultPosition && !inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined);
+      via = routeNext(state, u, route, toPosition ? checkpointsBefore(task) : route.length);
     } else if (via && !state.passedVia.has(u.id) && distance(u.position, via) <= VIA_PASSED_M) state.passedVia.add(u.id);
-    const byVia = !!via && (!!route || !state.passedVia.has(u.id));
+    let byVia = !!via && (!!route || !state.passedVia.has(u.id));
     // The drawn assault position, once past the checkpoints (decision 134): gone by on the way in, each squad to its own covered ground
     // inside it, and halted in only while the assault is held — the support not yet set, the fires not yet lifted (ATP 3-21.10 para 2-172).
     // …and a team split off a squad that has gone by it has gone by it too: it is not sent back.
@@ -2650,8 +2705,10 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
           return;
         }
       } else if (pointInPolygon(u.position, position) || atDrawnPost(u.position, post, position)) {
-        // Not held: gone by once it is inside the outline — it does not close up to its place first.
+        // Not held: gone by once it is inside the outline — it does not close up to its place first — and on, this same
+        // phase, by the checkpoints drawn beyond it.
         state.passedAssaultPosition.add(u.id);
+        if (route) byVia = !!(via = routeNext(state, u, route));
       }
     }
     const toPost = post && !state.passedAssaultPosition.has(u.id) ? post : undefined; // `post` is undefined once it, or its squad, has gone by

@@ -56,6 +56,8 @@ export function kindsByShape(shape: ChartShape): ChartKind[] {
 export const DRAWN_ONLY_SHORT_HE = "משורטט בלבד";
 /** Beside a control of the order form whose measure the chart draws: the drawing is the one in force. */
 export const ON_CHART_HE = "— משורטט במפת הקרב";
+/** Beside the order form's "move up" when the chart draws the assault position: the form still says when, the drawing where. */
+export const MOVE_UP_DRAWN_HE = { up: "— אל העמדה המשורטטת במפת הקרב", by: "— העמדה המשורטטת: עוברים דרכה בדרך ליעד" } as const;
 /** A draft with the points for its shape that is still no drawing: why it cannot be finished. */
 export const TOO_SMALL_HE: Readonly<Record<"point" | "line" | "area", string>> = { point: "", line: "· הקו קצר מדי", area: "· אין שטח בתוך התחום" };
 export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצע: מוצג בקרב ובתחקיר, אך הכוחות אינם פועלים לפיו.";

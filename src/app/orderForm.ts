@@ -141,7 +141,7 @@ export function formInForce(c: OrderChoices): OrderChoices {
   const r = replacedByChart(c.chart);
   return {
     ...c,
-    ...(r.assaultPosition ? { moveUp: "no" as const } : {}),
+    // Not "move up": a drawn assault position says where, the form still says when (the author, 2026-12-08).
     ...(r.finalCoordinationLine ? { holdShort: false } : {}),
     ...(r.limitOfAdvance ? { loa: 0 } : {}),
     ...(r.boundary ? { lanes: {} } : {}),
@@ -161,8 +161,9 @@ export function orderOf(all: OrderChoices, scenario: string, side: Side, byTurn?
   for (const [platoon, task] of Object.entries(c.tasks))
     if (task === "support" && !r.support.includes(platoon)) measures.push({ kind: "supportByFirePosition", name: `SBF ${platoon}`, platoon, at: { suggested: "smallArmsReach" } });
   if (c.holdShort) measures.push({ kind: "finalCoordinationLine", holdUntilLifted: true });
-  if (c.moveUp !== "no")
-    measures.push({ kind: "assaultPosition", at: { suggested: "lastCover" }, occupy: c.moveUp === "found" ? { when: "enemyFound" } : { when: "atOnce" } });
+  // "Move up": to the engine's last cover, or — where the chart draws the assault position — to that, below.
+  const occupy: Trigger | undefined = c.moveUp === "no" ? undefined : c.moveUp === "found" ? { when: "enemyFound" } : { when: "atOnce" };
+  if (occupy && !r.assaultPosition) measures.push({ kind: "assaultPosition", at: { suggested: "lastCover" }, occupy });
   if (c.loa > 0) measures.push({ kind: "limitOfAdvance", beyondM: c.loa });
   for (const [platoon, primary] of Object.entries(c.sectors)) measures.push({ kind: "sectorOfFire", platoon, primary });
   if (Object.keys(c.lanes).length) measures.push({ kind: "boundary", lanes: { ...c.lanes } });
@@ -172,8 +173,15 @@ export function orderOf(all: OrderChoices, scenario: string, side: Side, byTurn?
       name: "CP 1",
       at: c.axis === "scoutPost" ? { suggested: "scoutPost" } : c.axis === "flank" ? { suggested: "flank" } : { suggested: "flank", side: c.axis },
     });
-  // The battle chart's drawn measures, after the form's own (decision 134).
-  measures.push(...chartMeasures(c.chart ?? []));
+  // The battle chart's drawn measures, after the form's own (decision 134). The assault position in force — the first drawn —
+  // takes the form's "move up": the drawing says where, the form when (the author, 2026-12-08).
+  let moved = false;
+  for (const m of chartMeasures(c.chart ?? [])) {
+    if (m.kind === "assaultPosition" && occupy && !moved) {
+      measures.push({ ...m, occupy });
+      moved = true;
+    } else measures.push(m);
+  }
   const scouts = c.scouts === "onePerPlatoon" ? undefined : c.scouts;
   const posts = c.posts.slice(0, scouts ?? c.posts.length);
   // A post left as the engine's own choice for that scout is not written: the order says only what the player set.
@@ -206,7 +214,8 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
   const formed = measuresInForce(o).filter((x) => drawnGeometry(x) === undefined);
   const m = <K extends ControlMeasure["kind"]>(k: K) => formed.find((x): x is Extract<ControlMeasure, { kind: K }> => x.kind === k);
   const chart = chartOf(ex.measures);
-  const ap = m("assaultPosition");
+  // "Move up" is the form's beside a drawn assault position too: read off the one in force, drawn or not.
+  const ap = measuresInForce(o).find((x): x is Extract<ControlMeasure, { kind: "assaultPosition" }> => x.kind === "assaultPosition");
   const cp = m("checkpoint");
   const at = cp && "suggested" in cp.at ? cp.at : undefined;
   const axis: Axis = !at ? "straight" : at.suggested === "scoutPost" ? "scoutPost" : at.suggested === "flank" ? (at.side ?? "flank") : "straight";
@@ -410,10 +419,12 @@ export const SUGGESTED = { objectiveM: 100, assaultPositionM: 40, lineHalfM: 400
  * form's own choices are not changed: a drawn measure stands in for them
  * ({@link formInForce}), and deleting it gives the form's back.
  *
- * A drawn measure is not always the form's by another name: the form's
- * assault position is moved up to before H-hour, a drawn one gone by on the
- * way in (the author, 2026-12-08); a half-objective sector is the whole
- * ground on that side, a drawn one its outline.
+ * A drawn measure is not always the form's by another name: a
+ * half-objective sector is the whole ground on that side, a drawn one its
+ * outline; the final coordination line is a line on the ground, the form's
+ * tick a distance from the nearest enemy. The assault position keeps the
+ * form's "move up" (the author, 2026-12-08): the company moves up into the
+ * drawn outline when the form says.
  */
 export function drawSuggestions(
   ground: Parameters<typeof formMarks>[0],
@@ -467,7 +478,7 @@ export function drawSuggestions(
     const via = c.axis === "scoutPost" ? (scout ? ground.observationPoints[scout - 1] : undefined) : (ground.flanks.find((f) => f.side === c.axis) ?? ground.flanks[0])?.at;
     if (via) add("checkpoint", [via]);
   }
-  if (c.moveUp !== "no" && ground.assaultPosition) area("assaultPosition", ringRound(ground.assaultPosition, SUGGESTED.assaultPositionM));
+  if (c.moveUp !== "no" && !over.assaultPosition && ground.assaultPosition) area("assaultPosition", ringRound(ground.assaultPosition, SUGGESTED.assaultPositionM));
   // No support-by-fire position: the game has no place for one to suggest — its base of fire stops where each squad first has the
   // enemy in reach and in sight, its machine guns far back — and a ring tried on the line of attack cost a supporting plan 6 to 13
   // points in 100 (balance.md, *The drawn measures*). A supporting platoon's position is the player's to draw.

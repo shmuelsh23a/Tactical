@@ -63,7 +63,7 @@ describe("a company order (decisions 126 and 128)", () => {
     expect(task.assaultPosition).toHaveLength(3);
     const facts = { heldInSightTurns: 9, mortarLeft: 4 };
     const go = (id: string, options: string[]) => q({ id, turn: 9, options: options.map((o) => ({ id: o, label: o })), facts });
-    // A drawn assault position is gone by on the way in: it never sends the company up before H-hour (the author, 2026-12-08).
+    // A drawn assault position with no trigger is gone by on the way in: it does not send the company up before H-hour (the author, 2026-12-08).
     expect(orderDecider(drawn, PLATOONS)(go("go.9", ["up", "yes", "no"]))).toBe(orderDecider(A, PLATOONS)(go("go.9", ["up", "yes", "no"])));
     expect(orderDecider(drawn, PLATOONS)(go("go.9", ["up", "yes", "no"]))).not.toBe("up");
     // A drawn final coordination line holds the assault until the fires lift (FM 3-90 A-52), where plan A does not.
@@ -71,9 +71,13 @@ describe("a company order (decisions 126 and 128)", () => {
     expect(orderDecider(drawn, PLATOONS)(go("go.lift.9", ["yes", "no"]))).toBe("yes");
     // The axis is still the order's checkpoint, and it has none: the drawn route is the drill's.
     expect(orderDecider(drawn, PLATOONS)(go("go.axis.9", ["straight", "flank:west"]))).toBe("straight");
-    // A drawn position with a trigger, or a drawn line that does not hold, is not one: a file is refused in shape.
+    // With the form's "move up" on it, it is moved up to on that trigger, as the engine's last cover is (the author's second
+    // ruling, 2026-12-08: the drawing says where, the form when) — and then held there, as plan A + move-up is.
     const occupied = withMeasures(A, [...A.execution.measures, { ...ap, occupy: { when: "atOnce" } } as ControlMeasure]);
-    expect(validateOrder(occupied, PLATOONS).map((p) => p.code)).toEqual(["shape"]);
+    expect(validateOrder(occupied, PLATOONS)).toEqual([]);
+    expect(orderDecider(occupied, PLATOONS)(go("go.9", ["up", "yes", "no"]))).toBe("up");
+    expect(orderTask(occupied, { x: 50, y: 500 }, { x: 50, y: 100 }).assaultPosition).toHaveLength(3);
+    // A drawn line that does not hold is not a final coordination line: a file is refused in shape.
     const loose = withMeasures(A, [...A.execution.measures, { ...fcl, holdUntilLifted: false } as ControlMeasure]);
     expect(validateOrder(loose, PLATOONS).map((p) => p.code)).toEqual(["shape"]);
     // One more drawn than the battle carries out is given and ignored (the temporary rule), whichever was drawn first being the one read.

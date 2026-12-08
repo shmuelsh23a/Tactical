@@ -55,6 +55,13 @@ export interface CompanyOrders {
    * the fires, then go in on the heels of the last rounds.
    */
   holdShort?: boolean;
+  /**
+   * The company has moved up to the assault position its order draws
+   * (decision 134; the author, 2026-12-08: the form's "move up", at the drawn
+   * place): each squad waits at the place the drill finds it inside the
+   * outline, not at `waitAt`, and assaults from there.
+   */
+  upToDrawn?: boolean;
   /** Where a platoon pulled back goes: the company's start line. */
   fallBackTo?: Point;
   /** Squads go by ground out of sight of the enemy they know of, until close (ours, forty-fifth round); on unless false. */
@@ -363,6 +370,7 @@ export class ScriptedCompany {
   private holdingShort = false;
   /** Where the order holds the assault, in place of {@link HOLD_SHORT_M} from the enemy: its drawn assault position or final coordination line (decision 134). */
   private holdLine: ((p: Point) => boolean) | undefined;
+  private drawnAssault = false;
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
   firesLifted = false;
   /** The turn the rest were let go; undefined while they hold. */
@@ -538,6 +546,11 @@ export class ScriptedCompany {
    */
   moveUp(game: Game, found: readonly Point[] = []): boolean {
     if (this.released !== undefined || this.movedUp) return false;
+    // The order draws its assault position: that is where the company moves up to, and the drill places each squad inside it.
+    if (this.drawnAssault) {
+      this.movedUp = true;
+      return true;
+    }
     const enemy = found.length ? centreOf(found) : this.objective;
     const watchers = [...this.suspected, ...found];
     let any = false;
@@ -820,6 +833,7 @@ export class ScriptedCompany {
       ...(this.tasks.size ? { platoonTasks: this.tasks } : {}),
       ...(this.bounding ? { boundByPlatoon: true } : {}),
       ...(this.holdingShort || this.gateHolding || this.supportHolding ? { holdShort: true } : {}),
+      ...(this.movedUp && this.drawnAssault ? { upToDrawn: true } : {}),
       fallBackTo: this.home,
       ...(this.plan.coveredRoutes === false ? { coveredRoutes: false } : {}),
       ...(this.plan.arriveTogether === false ? { arriveTogether: false } : {}),
@@ -895,6 +909,21 @@ export class ScriptedCompany {
    */
   setHoldLine(at: ((p: Point) => boolean) | undefined): void {
     this.holdLine = at;
+  }
+
+  /**
+   * Whether the order draws its assault position (decision 134): `moveUp`
+   * then takes the company into that outline, in place of the last cover it
+   * would find itself. Not part of a save: set from the order, as the hold
+   * line is.
+   */
+  setDrawnAssaultPosition(drawn: boolean): void {
+    this.drawnAssault = drawn;
+  }
+
+  /** Whether moving up is to an assault position the order draws. */
+  get movesUpToDrawn(): boolean {
+    return this.drawnAssault;
   }
 
   /** Whether a squad at `p` is held where the order holds the assault. */
