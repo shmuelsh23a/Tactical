@@ -6677,6 +6677,38 @@ men down a battle, attacker / defender.
   (2026-12-08): **the form's "move up" stays in force beside a drawn
   position** — the drawing says where, the form when. This table is the
   build before that ruling.
+- **The ruling built (the same day), the two move-up plans again**: the
+  company moves up into the drawn ring when the form says, and assaults
+  from there.
+
+  | Plan | As written | Form drawn, before the ruling | Form drawn, the ruling built |
+  |---|---|---|---|
+  | A + move-up | 61.0%, end 30, 11.6 / 10.0 | 49.5%, end 37, 11.3 / 8.6 | 48.5%, end 31, 11.6 / 9.0 |
+  | B + move-up | 42.5%, end 31, 13.7 / 9.8 | 46.5%, end 37, 12.8 / 9.3 | 44.5%, end 31, 13.5 / 9.5 |
+
+  (D 48.5%, A + flank 58.5% and A 75.5% with their forms drawn, and the
+  parity of 8 of 8, are unmoved by it.) **The time is the form's again —
+  the attack ends on turn 31, not 37 — but under A the wins are not**:
+  48.5% against the form's 61.0%. What is left is the place: the form
+  gives each squad its own dead ground short of the enemy, the button
+  one ring of 40 m round the last cover for the whole company. The ring
+  alone, wider (A + move-up, 200 battles each, a scratch harness not
+  kept in the repo; its 40 m row and its as-written row give the table's
+  48.5% and 61.0%):
+
+  | The drawn assault position's radius | Wins | End turn | Down | The attacker's men down to its own fire, a battle |
+  |---|---|---|---|---|
+  | 40 m (the button's) | 48.5% | 31 | 11.6 / 9.0 | 3.85 |
+  | 80 m | 48.0% | 32 | 11.1 / 9.3 | 3.33 |
+  | 120 m | 54.0% | 33 | 11.0 / 9.7 | 3.09 |
+  | 160 m | 57.0% | 34 | 11.1 / 9.9 | 2.70 |
+  | the form's own (no drawing) | 61.0% | 30 | 11.6 / 10.0 | 2.49 |
+
+  A ring wide enough to spread the company wins back most of it (160 m
+  is inside the form's ±7) and the attacker's losses to its own fire
+  fall with it: **the small ring crowds the company**. The size is the
+  player's to draw; the button's 40 m is ours and was not changed —
+  open for the author. One plan, one window of seeds.
 - **A support-by-fire position is not shown to pay on this ground.** The
   suggestions drew one at first — a ring of 60 m on the line of attack,
   220 m from the objective — and it alone cost a supporting plan 11 to

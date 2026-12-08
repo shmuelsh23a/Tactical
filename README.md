@@ -4802,9 +4802,22 @@ on the stated reasoning, still awaiting the author's word.
         position**: the drawing says where, the form when — the company
         moves up to the drawn outline when the form says (enemy found, or
         at once) and assaults from there; with "move up: none" the drawn
-        position is gone by on the way in, as ruled before. *As committed
-        here a drawn position still switches the form's "move up" off;
-        the ruling is built in the commit after.*
+        position is gone by on the way in, as ruled before. **Built**
+        (`company.ts`, `drill.ts`, `orderForm.ts`): the form's "move up"
+        is no longer switched off by a drawn position, and is marked "אל
+        העמדה המשורטטת במפת הקרב" (with "none": "עוברים דרכה בדרך ליעד");
+        the order carries the form's trigger on the drawn position
+        (`occupy`), checked as the form's own is. **Measured** with it
+        (balance.md, *The drawn measures*): A + move-up 61.0 as written →
+        48.5 with its form drawn (49.5 before the ruling), B + move-up
+        42.5 → 44.5 (46.5 before); the attack ends on turn 31 again, not
+        37. The time is the form's again; under A the wins are not, and
+        what is left is the place — the button's one ring of 40 m for the
+        whole company, where the form gives each squad its own dead
+        ground. The same ring drawn wider: 80 m 48.0, 120 m 54.0, 160 m
+        57.0, and the attacker's losses to its own fire fall from 3.85 a
+        battle to 2.70 (the form's: 2.49). **The button's 40 m was left
+        as it is — open for the author.**
       - **The Break Contact drill still applies to a platoon in its drawn
         support-by-fire position**: the position says where it supports
         from, not that it holds there under effective fire.
@@ -4831,8 +4844,8 @@ on the stated reasoning, still awaiting the author's word.
         form's axis, a drawn final coordination line the form's
         hold-short tick (the order still waits for the fires to lift), a
         platoon's drawn sector its half. The two never both act. (The
-        assault position is the exception by the author's ruling above,
-        once built.)
+        assault position is the exception by the author's ruling above:
+        the drawing is the place, the form's "move up" the time.)
       - **A surplus drawing is drawn only, not refused**; a checkpoint
         route may not mix drawn points with a place the game offers
         (refused).
@@ -4856,10 +4869,26 @@ on the stated reasoning, still awaiting the author's word.
         rectangle of its half; the flank's or a scout post's checkpoint;
         the assault position as a ring of 40 m round the last cover. The
         lines and the boundary are where the form's own are; **a drawn
-        assault position and a drawn final coordination line do not mean
-        what the form's choice did** (on the way in, not "move up"; a
-        line on the ground, not 200 m from the nearest enemy), and the
-        objective's ring is taken by being inside it.
+        final coordination line does not mean what the form's choice
+        did** (a line on the ground, not 200 m from the nearest enemy),
+        **a drawn assault position is one ring for the company where the
+        form gives each squad its own dead ground**, and the objective's
+        ring is taken by being inside it.
+      - **Moving up to a drawn assault position** (the author's ruling
+        above; these are how we built it): every assaulting and reserve
+        squad of the company moves up into the outline, each to its own
+        place inside, and waits there — the scouts and the fire support
+        as the form has them. It goes up by the drawn checkpoints **that
+        lead to the position**: those drawn before the first one nearer
+        the objective, in a straight line, than the position's middle;
+        the rest are taken from the position on, and the same holds for a
+        company only going by it. A squad in the position when the
+        company is sent in has gone by it: it assaults from there and is
+        not brought back to it by a checkpoint or the form's axis point.
+        While the assault is held it keeps its place; a reserve stays at
+        its place in the position. A drawn position with no trigger
+        ("move up: none", or a hand-written order without `occupy`) is
+        gone by on the way in.
       - **It draws no support-by-fire position.** The game has no place
         to suggest for one: its base of fire stops where each squad first
         has the enemy in reach and in sight, its machine guns far back. A
