@@ -417,23 +417,24 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .chart-list li.sel { background: var(--blue); color: #fff; }
 .chart-list li.sel .muted { color: #dbe7ff; }
 
-/* The chart's graphics (FM 1-02.2's, on a dark map): light lines, names with a dark edge so they read over the ground. */
-.chart-measure { fill: none; stroke: #f5f5f5; stroke-linejoin: round; stroke-linecap: round; }
-.chart-measure .chart-fill { fill: rgba(245, 245, 245, 0.06); }
-.chart-measure .chart-hatched { fill: rgba(239, 68, 68, 0.16); }
+/*
+ * The chart's graphics as FM 1-02.2 draws them: a friendly control measure black (para 5-3: "Friendly graphic control
+ * measures use black or blue"; the author, 2026-12-09: black), the enemy's red. Words black, edged in white so they read
+ * over the ground.
+ */
+.chart-measure { fill: none; stroke: #000; stroke-linejoin: round; stroke-linecap: round; }
+.chart-measure .chart-fill { fill: rgba(0, 0, 0, 0.05); }
+/* Under each black line a light casing, so it reads on the dark ground (⚠️ ours); the line itself stays black. */
+.chart-measure .chart-casing { stroke: rgba(255, 255, 255, 0.7); fill: none; stroke-dasharray: none; }
+.chart-measure .chart-box { fill: rgba(255, 255, 255, 0.9); }
+.chart-measure .chart-hatch { stroke: #000; fill: none; }
 .chart-measure .chart-label, .chart-measure .chart-inner {
-  fill: #f5f5f5; stroke: rgba(11, 15, 19, 0.85); paint-order: stroke; font-weight: 700; stroke-linejoin: round;
+  fill: #000; stroke: rgba(255, 255, 255, 0.85); paint-order: stroke; font-weight: 700; stroke-linejoin: round;
 }
 .chart-measure .chart-inner { stroke: none; }
-.chart-measure .chart-echelon { stroke: #11321f; }
-.chart-objective, .chart-engagementArea { stroke: #fca5a5; }
-.chart-objective .chart-label, .chart-engagementArea .chart-label { fill: #fca5a5; }
-.chart-limitOfAdvance { stroke: #fca5a5; }
-.chart-limitOfAdvance .chart-label { fill: #fca5a5; }
-.chart-fscm { stroke: #fdba74; }
-.chart-fscm .chart-label { fill: #fdba74; }
+.chart-measure .chart-side-name { fill: #333; font-weight: 500; }
 .chart-measure.selected { stroke: var(--accent); }
-.chart-measure.selected .chart-label { fill: var(--accent); }
+.chart-measure.selected .chart-label { fill: var(--accent); stroke: rgba(0, 0, 0, 0.85); }
 /* Drawn only, not acted on yet (decision 134, temporary): fainter. */
 .chart-measure.blocked { opacity: 0.72; }
 .chart-on-map { pointer-events: none; }

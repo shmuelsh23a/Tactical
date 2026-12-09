@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MeasureGraphic } from "./components/ChartGraphics.js";
+import { MeasureGraphic, brokenAtMiddle, designation } from "./components/ChartGraphics.js";
 import { recordedOrder } from "./orderText.js";
 import { ORDER_DRAFT_KEY, ORDER_DRAFT_VERSION, clearOrderDraft, loadOrderDraft, storeOrderDraft } from "./session.js";
 import { orderGround } from "./orderedAttacker.js";
@@ -268,6 +268,46 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(render({ ...everyMeasure().find((m) => m.kind === "objective")!, points: POINTS.line.slice(0, 2) })).toBe("<svg></svg>");
     // A measure in the order with too few points is not one of the chart's.
     expect(chartOf([{ kind: "directionOfAttack", via: [pin] } as ControlMeasure])).toEqual([]);
+  });
+
+  it("draws each measure as FM 1-02.2 does: functions at a line's ends and inside an area, solid lines, a boundary with its units' designations (the author, 2026-12-09)", () => {
+    const svg = (m: ChartMeasure, selected = false) => renderToStaticMarkup(createElement("svg", null, createElement(MeasureGraphic, { m, z: 1, selected })));
+    const count = (s: string, word: string) => s.split(`>${word}<`).length - 1;
+    const by = Object.fromEntries(everyMeasure().map((m) => [m.fscm ?? m.kind, m]));
+    // A line's function on top at both ends (para 5-23), its name outside them.
+    for (const [kind, fn] of [["lineOfDeparture", "LD"], ["phaseLine", "PL"], ["limitOfAdvance", "LOA"], ["finalCoordinationLine", "FCL"], ["probableLineOfDeployment", "PLD"], ["coordinatedFireLine", "CFL"]] as const) {
+      expect(count(svg(by[kind]!), fn), kind).toBe(2);
+      expect(count(svg(by[kind]!), by[kind]!.name), kind).toBe(2);
+    }
+    // Solid when in force but the probable line of deployment (para 5-6, table 5-8).
+    expect(svg(by.limitOfAdvance!)).not.toContain("stroke-dasharray");
+    expect(svg(by.probableLineOfDeployment!)).toContain("stroke-dasharray");
+    // An area's function inside, with its name (figure 5-7); a checkpoint's CP in its frame.
+    for (const [kind, fn] of [["objective", "OBJ"], ["assaultPosition", "ASLT"], ["engagementArea", "EA"], ["noFireArea", "NFA"]] as const) expect(count(svg(by[kind]!), fn), kind).toBe(1);
+    expect(count(svg(by.checkpoint!), "CP")).toBe(1);
+    // A boundary: heavy, broken by its echelon, each side's platoons by designation alone — no name at its ends, no side names
+    // but while it is selected (table 5-3).
+    const b: ChartMeasure = { ...by.boundary!, left: ["BLUE-1", "BLUE-3"], right: ["BLUE-2"] };
+    const drawn = svg(b);
+    expect(count(drawn, "•••")).toBe(1);
+    expect(count(drawn, "1, 3")).toBe(1);
+    expect(count(drawn, "2")).toBe(1);
+    expect(drawn).not.toContain(b.name);
+    expect(drawn).not.toContain("צד א");
+    expect(svg(b, true)).toContain("צד א");
+    // Two halves, each black on a light casing so it reads on the dark ground (the review).
+    expect((drawn.match(/<path d=/g) ?? []).length).toBe(2);
+    expect((drawn.match(/<path class="chart-casing"/g) ?? []).length).toBe(2);
+    // The designations read left to right under the page's right-to-left text: "1, 3", not "3 ,1".
+    expect(drawn).toMatch(/direction="ltr"[^>]*>1, 3</);
+    // A no-fire area hatched inside its outline.
+    expect(svg(by.noFireArea!)).toContain('class="chart-hatch"');
+    expect(designation("BLUE-12")).toBe("12");
+    // The break: the line in two, the gap round the middle, a short line left whole.
+    const [before, after] = brokenAtMiddle([{ x: 0, y: 0 }, { x: 0, y: 100 }], 10);
+    expect(before[before.length - 1]).toEqual({ x: 0, y: 40 });
+    expect(after[0]).toEqual({ x: 0, y: 60 });
+    expect(brokenAtMiddle([{ x: 0, y: 0 }, { x: 0, y: 30 }], 10)).toEqual([[{ x: 0, y: 0 }, { x: 0, y: 30 }], []]);
   });
 
   it("writes each drawn measure in the order's own type for its kind", () => {
