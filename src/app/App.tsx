@@ -85,8 +85,8 @@ import {
   reinforcementHe,
   weaponName,
 } from "./debriefText.js";
-import { boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe } from "./debriefText.js";
-import type { FriendlyHit } from "../engine/index.js";
+import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe } from "./debriefText.js";
+import type { FriendlyHit, Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
 import {
   buildActivations,
@@ -123,7 +123,8 @@ import { orderObjective } from "./orderTask.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
-import { CHART_HISTORY, drawnOnlyIds, type ChartMeasure } from "./chart.js";
+import { CHART_HISTORY, drawnOnlyIds, soundPoints, type ChartMeasure } from "./chart.js";
+import { chartOnTurn } from "./orderText.js";
 import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
@@ -369,6 +370,12 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }, [drawnKey]);
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons).map(orderProblemHe) : [];
   const [autoplay, setAutoplay] = useState(false);
+  /**
+   * The boundary being redrawn (decision 134, step 3): the chart screen with
+   * that one line on it, in answer to `platoon`'s request or unasked. Play
+   * waits until the line is given or the redraw is let go.
+   */
+  const [redrawing, setRedrawing] = useState<{ platoon?: string; wanted?: Point; chart: ChartMeasure[]; history: ChartMeasure[][]; selected: string | null } | null>(null);
   const [autoplaySpeed, setAutoplaySpeed] = useState(1);
   /** How many of the order's intent notes the log has told. */
   const notesTold = useRef(resume?.opord?.notesTold ?? 0);
@@ -866,8 +873,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   // A platoon asks to have the boundary redrawn (decision 132): play stops until the commander answers.
   const request = opord && stage === "initiative" ? ordered.current?.pendingRequest(game) : undefined;
   useEffect(() => {
-    if (request && autoplay) setAutoplay(false);
-  }, [request, autoplay]);
+    if ((request || redrawing) && autoplay) setAutoplay(false);
+  }, [request, redrawing, autoplay]);
 
   function answerRequest(grant: boolean) {
     const o = ordered.current;
@@ -877,9 +884,35 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     force();
   }
 
+  /**
+   * The chart screen opened on the boundary (decision 134, step 3; the
+   * author, 2026-12-09): answering the request waiting, the line where the
+   * game would grant it; unasked, the line where it runs now.
+   */
+  function openRedraw(platoon?: string) {
+    const o = ordered.current;
+    const s = o?.suggestedRedraw(game, platoon);
+    if (!o || !s) return;
+    const line: ChartMeasure = { id: "m1", kind: "boundary", name: kindHe("boundary"), points: s.line, left: s.left, right: s.right };
+    const wanted = platoon !== undefined && request?.platoon === platoon ? request.wanted : undefined;
+    setRedrawing({ ...(platoon !== undefined ? { platoon } : {}), ...(wanted ? { wanted } : {}), chart: [line], history: [], selected: line.id });
+  }
+
+  /** The line redrawn put in force: the request it answers granted, or the commander's own redraw logged. */
+  function finishRedraw() {
+    const o = ordered.current;
+    const m = redrawing?.chart.find((c) => c.kind === "boundary");
+    // A line a metre long or more: the screen offers no other, and the drill takes no other.
+    if (!o || !redrawing || !m || !soundPoints("line", m.points)) return;
+    const a = o.redraw(game, { line: m.points, left: m.left ?? [], right: m.right ?? [] }, redrawing.platoon);
+    pushLog(a ? boundaryAnswerHe(a) : BOUNDARY_REDRAWN_HE, "info", onlyFor(o.side));
+    setRedrawing(null);
+    force();
+  }
+
   // Auto-play (OPORD mode): the next turn after a pause, until paused or the battle ends.
   useEffect(() => {
-    if (!opord || !autoplay || stage !== "initiative" || request) return;
+    if (!opord || !autoplay || stage !== "initiative" || request || redrawing) return;
     const t = setTimeout(() => handleContinue(), AUTOPLAY_DELAYS[autoplaySpeed] ?? 1500);
     return () => clearTimeout(t);
     // `handleContinue` is this render's; `tick` is the game's change.
@@ -1688,7 +1721,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // OPORD mode: the order as written, and what was done by the intent where it said nothing (decision 126),
     // beside the actions that replay the battle; the debrief shows it (`orderText.ts`, `recordedOrder`).
     const file = ordered.current
-      ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers } }
+      ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers, boundaryRedraws: ordered.current.boundaryRedraws } }
       : recording;
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -2049,6 +2082,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
             </div>
           )}
         </>
+      ) : redrawing && ordered.current && orderPlaces ? (
+        // The boundary redrawn (decision 134, step 3): the chart screen, the battle's forces where they stand now.
+        <ChartTab
+          width={scn.mapWidth}
+          height={scn.mapHeight}
+          terrain={game.terrain}
+          units={game.units.filter((u) => u.side === orderSide && !isGone(u))}
+          chart={redrawing.chart}
+          onChart={(c) => setRedrawing((r) => r && { ...r, chart: c })}
+          selectedId={redrawing.selected}
+          onSelect={(id) => setRedrawing((r) => r && { ...r, selected: id })}
+          history={redrawing.history}
+          onHistory={(h) => setRedrawing((r) => r && { ...r, history: h })}
+          marks={[]}
+          onMark={() => undefined}
+          platoons={orderPlaces.platoons}
+          objective={orderPlaces.objective}
+          redraw={{
+            ...(redrawing.platoon !== undefined ? { asking: redrawing.platoon } : {}),
+            ...(redrawing.wanted ? { wanted: redrawing.wanted } : {}),
+            onDone: finishRedraw,
+            onCancel: () => setRedrawing(null),
+          }}
+        />
       ) : (
       <div className="main">
         <div className="map-wrap">
@@ -2108,12 +2165,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onTargetAt={handleTargetAt}
               {...(opord && ordered.current && orderPlaces
                 ? // The order's lines stay on the map once it is given (decision 130), and so does its chart (decision 134).
-                  // A drawn boundary is the chart's to show, until a granted request moves it: then where it now runs is drawn too.
+                  // A drawn boundary is the chart's to show — the one last redrawn, with its sides (step 3) — until a request granted
+                  // as the game suggests moves it: then where it now runs is drawn too.
                   {
                     orderMarks: ordered.current.boundaryDrawn
                       ? battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryDrawn.moved ? ordered.current.boundaryLine() : undefined, {}, BOUNDARY_MOVED_HE)
                       : battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes),
-                    chart,
+                    chart: chartOnTurn(chart, ordered.current.boundaryRedraws, game.turn),
                     chartToward: orderPlaces.objective,
                   }
                 : {})}
@@ -2294,13 +2352,23 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                   <p>{boundaryRequestHe(request, ordered.current.grantable(game, request.platoon))}</p>
                   <div className="row">
                     <button className="btn-primary" onClick={() => answerRequest(true)} disabled={!ordered.current.grantable(game, request.platoon)}>
-                      אשר — הזז את הגבול
+                      אשר כפי שהמשחק מציע
+                    </button>
+                    {/* The author's ruling (2026-12-09): the line may be drawn anew instead, opened where the game suggests it. */}
+                    <button className="btn-ghost" onClick={() => openRedraw(request.platoon)}>
+                      שרטט מחדש
                     </button>
                     <button className="btn-ghost" onClick={() => answerRequest(false)}>
                       דחה
                     </button>
                   </div>
                 </div>
+              )}
+              {/* Between turns the commander may redraw the boundary unasked (decision 134, step 3; the author, 2026-12-09). */}
+              {!request && ordered.current?.boundaryLine() && (
+                <button className="btn-ghost boundary-redraw" onClick={() => openRedraw()} disabled={autoplay}>
+                  שרטט מחדש את גבול הגזרה
+                </button>
               )}
               {ordered.current && ordered.current.notes.length > 0 && (
                 <p className="order-notes">הפקודה לא אמרה {ordered.current.notes.length} פעמים — פעלו לפי כוונת המפקד (ביומן).</p>

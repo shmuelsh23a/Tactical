@@ -19,6 +19,7 @@ import {
   simplify,
   smooth,
   snapPoint,
+  soundPoints,
   withMeasure,
   withPointAfter,
   withPointAt,
@@ -71,6 +72,14 @@ interface ChartTabProps {
   objective: Point;
   /** "Start from the game's suggestions" (decision 134, step 2): the chart with the form's measures drawn on it, to move. Absent: nothing to add. */
   suggested?: ChartMeasure[];
+  /**
+   * The boundary redrawn in the battle (decision 134, step 3; the author,
+   * 2026-12-09): the chart is that one line, opened where the game suggests
+   * it, to move or to draw anew and give its sides; nothing else is drawn
+   * here. `asking` is the platoon whose request it answers, and `wanted` the
+   * place it asked to go to; both absent when the commander redraws it unasked.
+   */
+  redraw?: { asking?: string; wanted?: Point; onDone: () => void; onCancel: () => void };
 }
 
 /** What is in hand: nothing (select and edit), or a kind to draw. */
@@ -216,14 +225,16 @@ export function ChartTab(props: ChartTabProps) {
     const m: ChartMeasure = {
       id,
       kind: tool.kind,
-      name: defaultName(chart, tool.kind, kindFscm.fscm),
+      name: props.redraw ? (chart[0]?.name ?? defaultName([], tool.kind)) : defaultName(chart, tool.kind, kindFscm.fscm),
       points: pts,
       ...kindFscm,
       ...(needsPlatoon(tool.kind) && props.platoons[0] ? { platoon: props.platoons[0] } : {}),
-      // A boundary opens with each platoon on the side it starts on; the player gives the sides from there.
-      ...(tool.kind === "boundary" ? sidesByStart(pts, platoonStarts()) : {}),
+      // A boundary opens with each platoon on the side it starts on; the player gives the sides from there. Redrawn in
+      // the battle, with each platoon the line had a side for on the side it stands on now; one it left free stays free.
+      ...(tool.kind === "boundary" ? sidesByStart(pts, platoonStarts(props.redraw ? chart[0] : undefined)) : {}),
     };
-    commit([...chart, m]);
+    // A boundary redrawn in the battle is one line: a new one takes the old one's place.
+    commit(props.redraw ? [m] : [...chart, m]);
     setDraft([]);
     setStroke(null);
     setTool(null);
@@ -231,10 +242,11 @@ export function ChartTab(props: ChartTabProps) {
     return true;
   }
 
-  /** Where each platoon starts: the middle of its forces. */
-  function platoonStarts(): Record<string, Point> {
+  /** Where each platoon starts: the middle of its forces. Only the platoons `sided` gives a side, where given. */
+  function platoonStarts(sided?: ChartMeasure): Record<string, Point> {
     const out: Record<string, Point> = {};
     for (const p of props.platoons) {
+      if (sided && !sideOf(sided, p)) continue;
       const own = props.units.filter((u) => u.kind !== "command" && platoonKey(u.id) === p);
       if (own.length) out[p] = { x: own.reduce((t, u) => t + u.position.x, 0) / own.length, y: own.reduce((t, u) => t + u.position.y, 0) / own.length };
     }
@@ -242,6 +254,8 @@ export function ChartTab(props: ChartTabProps) {
   }
 
   function remove(id: string) {
+    // The boundary being redrawn is never left out: it is moved, or drawn anew.
+    if (props.redraw) return;
     commit(chart.filter((m) => m.id !== id));
     if (selectedId === id) onSelect(null);
   }
@@ -494,6 +508,16 @@ export function ChartTab(props: ChartTabProps) {
             <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} blocked={ignored.has(m.id)} />
           ))}
 
+          {/* Where the platoon asking for the boundary wants to go (decision 134, step 3). */}
+          {props.redraw?.wanted && (
+            <g className="chart-wanted">
+              <circle cx={props.redraw.wanted.x} cy={props.redraw.wanted.y} r={9 * z} strokeWidth={2.5 * z} />
+              <text x={props.redraw.wanted.x + 13 * z} y={props.redraw.wanted.y + 5 * z} fontSize={14 * z} strokeWidth={3 * z}>
+                {props.redraw.asking ? `מחלקה ${props.redraw.asking} מבקשת להגיע לכאן` : "כאן"}
+              </text>
+            </g>
+          )}
+
           {/* The selected measure's corners, and a handle half-way along each side to pull a new corner from. */}
           {selected && !tool && (
             <g className="chart-handles">
@@ -558,6 +582,31 @@ export function ChartTab(props: ChartTabProps) {
       </div>
 
       <aside className="chart-palette">
+        {props.redraw && (
+          <div className="panel chart-redraw">
+            <h3>גבול הגזרה — שרטוט מחדש</h3>
+            <p className="hint">
+              {props.redraw.asking ? `מחלקה ${props.redraw.asking} מבקשת לעבור את הגבול. הקו פתוח במקום שהמשחק מציע: ` : "הקו פתוח במקומו עכשיו: "}
+              הזז אותו, גרור את פינותיו או שרטט קו חדש, ותן לכל מחלקה את צדה. כוח שיישאר מעבר לקו יוחזר לנתיבו.
+            </p>
+            <div className="chart-tool-row">
+              <button className={tool ? "on" : ""} onClick={() => pick(tool ? null : { kind: "boundary" })}>
+                שרטט קו חדש
+              </button>
+              <button onClick={undo} disabled={!history.length}>
+                בטל פעולה
+              </button>
+            </div>
+            <div className="chart-tool-row chart-redraw-done">
+              {/* A line a metre long or more (the author's "any line"): a corner dragged onto the other end is no line. */}
+              <button className="btn-primary" onClick={props.redraw.onDone} disabled={!chart[0] || !soundPoints("line", chart[0].points) || !!tool}>
+                אשר את הקו
+              </button>
+              <button onClick={props.redraw.onCancel}>ביטול</button>
+            </div>
+          </div>
+        )}
+        {!props.redraw && (
         <div className="panel">
           <h3>שרטוט</h3>
           <button className={`chart-select${tool ? "" : " on"}`} onClick={() => pick(null)}>
@@ -587,6 +636,7 @@ export function ChartTab(props: ChartTabProps) {
           <p className="hint">גרירה במפה מזיזה אותה, הגלגלת מקרבת. לחיצה כפולה על פינה מוחקת אותה.</p>
           {full && <p className="hint warn">במפת קרב עד {MAX_CHART_MEASURES} אמצעי בקרה.</p>}
         </div>
+        )}
 
         <div className="panel">
           <h3>הצמדה</h3>
@@ -597,10 +647,13 @@ export function ChartTab(props: ChartTabProps) {
               </button>
             ))}
           </div>
+          {!props.redraw && (
           <label className="chart-check">
             <input type="checkbox" checked={showMarks} onChange={(e) => setShowMarks(e.target.checked)} /> הצג את מקומות הפקודה שהמשחק מציע
           </label>
+          )}
           {/* The game's suggestions as measures to move (decision 134, step 2): what the form says, drawn where the game would put it. */}
+          {!props.redraw && (
           <button
             className="chart-suggest"
             disabled={!props.suggested || props.suggested.length === chart.length}
@@ -609,6 +662,7 @@ export function ChartTab(props: ChartTabProps) {
           >
             התחל מהצעות המשחק
           </button>
+          )}
         </div>
 
         {selected && (
@@ -666,11 +720,12 @@ export function ChartTab(props: ChartTabProps) {
                   החלק
                 </button>
               )}
-              <button onClick={() => remove(selected.id)}>מחק</button>
+              {!props.redraw && <button onClick={() => remove(selected.id)}>מחק</button>}
             </div>
           </div>
         )}
 
+        {!props.redraw && (
         <div className="panel chart-list">
           <h3>במפת הקרב ({chart.length})</h3>
           {chart.length === 0 && <p className="hint">עדיין לא שורטט דבר. בחר אמצעי בקרה ושרטט אותו במפה.</p>}
@@ -690,6 +745,7 @@ export function ChartTab(props: ChartTabProps) {
             </button>
           </div>
         </div>
+        )}
       </aside>
     </div>
   );

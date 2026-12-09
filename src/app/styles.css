@@ -446,3 +446,10 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .chart-draft .chart-cursor { fill: none; stroke: var(--accent); }
 .chart-draft .chart-cursor.snapped { stroke: var(--ok); }
 .chart .order-mark text { pointer-events: none; }
+
+/* The boundary redrawn in the battle (decision 134, step 3): the place the platoon asked for, and the screen's own buttons. */
+.chart-wanted circle { fill: rgba(245, 196, 81, 0.25); stroke: var(--accent); }
+.chart-wanted text { fill: var(--accent); stroke: rgba(11, 15, 19, 0.85); paint-order: stroke; font-weight: 700; }
+.chart-wanted { pointer-events: none; }
+.chart-redraw .chart-redraw-done { margin-top: 0.7rem; }
+.chart-redraw .chart-redraw-done .btn-primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 700; }

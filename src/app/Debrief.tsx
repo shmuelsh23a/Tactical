@@ -29,7 +29,7 @@ import {
 import { isGone, sideView } from "./hotseat.js";
 import { spread, whatIf, type WhatIf } from "./whatIf.js";
 import { chartOf } from "./chart.js";
-import { eventsAgainstOrder, orderParagraphsHe, orderShownTo, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
+import { chartOnTurn, eventsAgainstOrder, orderParagraphsHe, orderShownTo, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
 import { battleScore } from "./score.js";
 
 /** How many alternate battles a re-roll fights. Cheap: a battle replays in ms. */
@@ -97,10 +97,16 @@ export function Debrief({
   const drift = useMemo(() => verifyRecording(recording), [recording]);
   /** OPORD mode: the order the battle was fought by, and what was done against it (decisions 126–132). */
   const opord = useMemo(() => recordedOrder(recording), [recording]);
-  /** The order's battle chart (decision 134), for whoever may read the order: its side's own plan (decision 13). */
+  /**
+   * The order's battle chart (decision 134), for whoever may read the order: its side's own plan (decision 13). The
+   * boundary as the player last redrew it by the step on screen (step 3), the step's turn.
+   */
   const orderChart = useMemo(
-    () => (opord && opord !== "unreadable" && orderShownTo(opord.order.side, viewpoint === "umpire" ? null : viewpoint, showTruth) ? chartOf(opord.order.execution.measures) : []),
-    [opord, viewpoint, showTruth],
+    () =>
+      opord && opord !== "unreadable" && orderShownTo(opord.order.side, viewpoint === "umpire" ? null : viewpoint, showTruth)
+        ? chartOnTurn(chartOf(opord.order.execution.measures), opord.boundaryRedraws, game.turn)
+        : [],
+    [opord, viewpoint, showTruth, game.turn],
   );
   /** The battle's score at its end (decision 108), from the game as the recording left it. */
   const score = useMemo(() => (index === total ? battleScore(game) : undefined), [game, index, total]);
