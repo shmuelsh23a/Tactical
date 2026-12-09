@@ -86,6 +86,12 @@
  * logs, which cost a replay of the battle for every question. For measuring
  * a cell of hundreds of battles.
  *   npm run jev-sim -- --opord ref:B --drawn --tally --seed 1000 --n 200
+ *
+ * `--ld <metres>` (with `--opord`) draws a line of departure on the chart
+ * (decision 134, step 4): straight, square to the line of attack, 900 m
+ * long, this far ahead of the company's foremost force on each seed's ground.
+ * The main body waits behind it until H-hour. With or without `--drawn`.
+ *   npm run jev-sim -- --opord ref:A --ld 150 --tally --seed 1000 --n 200
  */
 import "./env.js";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -238,7 +244,24 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     const chart = drawSuggestions(ground, choices, { width: built.mapWidth, height: built.mapHeight });
     return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
   };
-  const orderAt = (s: number): CompanyOrder | undefined => (written && drawnForm ? drawnOrder(written, s) : written);
+  // `--ld <metres>`: a line of departure drawn that far ahead of the company's foremost force, square to the line of attack.
+  const ldM = value("--ld") !== undefined ? Number(value("--ld")) : undefined;
+  if (ldM !== undefined && (!opordArg || !Number.isFinite(ldM))) throw new Error("--ld: a distance in metres, with --opord");
+  const withLd = (o: CompanyOrder, s: number): CompanyOrder => {
+    if (ldM === undefined) return o;
+    const choices = choicesOf(o);
+    if (!choices) throw new Error("--ld: the order is not one the order form writes");
+    const built = listing.build(s);
+    const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
+    const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
+    const along = { x: (ground.objective.x - ground.startLine.x) / d, y: (ground.objective.y - ground.startLine.y) / d };
+    const ahead = Math.max(...built.game.units.filter((u) => u.side === o.side).map((u) => (u.position.x - ground.startLine.x) * along.x + (u.position.y - ground.startLine.y) * along.y));
+    const at = { x: ground.startLine.x + along.x * (ahead + ldM), y: ground.startLine.y + along.y * (ahead + ldM) };
+    const end = (s2: number) => ({ x: at.x - along.y * 450 * s2, y: at.y + along.x * 450 * s2 });
+    const chart = [...(choices.chart ?? []).filter((m) => m.kind !== "lineOfDeparture"), { id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: [end(1), end(-1)] }];
+    return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
+  };
+  const orderAt = (s: number): CompanyOrder | undefined => (written ? withLd(drawnForm ? drawnOrder(written, s) : written, s) : written);
   // What the order says of sectors and lanes, for the run's record and so the command line does not say it twice.
   let orderSectors: Record<string, "west" | "east"> | undefined;
   let orderLanes: Record<string, "west" | "east"> | undefined;
