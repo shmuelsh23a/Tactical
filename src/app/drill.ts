@@ -30,7 +30,7 @@ import {
 import { hasEyesOn, sideView } from "./hotseat.js";
 import { HOLD_SHORT_M, platoonKey, type CompanyOrders } from "./company.js";
 import { bestVantages, isDeadGround } from "./deadGround.js";
-import { against, middleOf, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
+import { against, hasLength, middleOf, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
 
 /**
  * The squad drill (backlog 15 and 20): how a simulated subordinate carries out
@@ -1056,6 +1056,8 @@ export class DrillState {
   readonly boundaryRefused = new Map<string, number>();
   /** Every answer given, in order: what changed the order (decision 126). */
   readonly boundaryAnswers: BoundaryAnswer[] = [];
+  /** Every boundary the player redrew in the battle, in order (decision 134, step 3): the last is the one in force, as any granted request since has moved it. */
+  readonly boundaryRedraws: BoundaryRedrawn[] = [];
   /** Houses the breach was given up on: the door it is (`breach`). */
   readonly breachGaveUp = new Set<string>();
   /** Where each consolidating squad holds on the far side of the objective, chosen once (decision 130). */
@@ -1125,6 +1127,7 @@ export class DrillState {
       ...(this.boundaryRequests.size ? { boundaryRequests: [...this.boundaryRequests].map(([k, r]) => [k, { ...r, wanted: { ...r.wanted } }] as [string, BoundaryRequest]) } : {}),
       ...(this.boundaryRefused.size ? { boundaryRefused: [...this.boundaryRefused] } : {}),
       ...(this.boundaryAnswers.length ? { boundaryAnswers: this.boundaryAnswers.map((a) => ({ ...a })) } : {}),
+      ...(this.boundaryRedraws.length ? { boundaryRedraws: this.boundaryRedraws.map(copyRedrawn) } : {}),
       ...(this.routeAt.size ? { routeAt: [...this.routeAt] } : {}),
       ...(this.assaultPosts.size ? { assaultPosts: [...this.assaultPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
       ...(this.passedAssaultPosition.size ? { passedAssaultPosition: [...this.passedAssaultPosition] } : {}),
@@ -1165,6 +1168,7 @@ export class DrillState {
     (snap.boundaryRequests ?? []).forEach(([k, r]) => s.boundaryRequests.set(k, { ...r, wanted: { ...r.wanted } }));
     fill(s.boundaryRefused, snap.boundaryRefused ?? []);
     (snap.boundaryAnswers ?? []).forEach((a) => s.boundaryAnswers.push({ ...a }));
+    (snap.boundaryRedraws ?? []).forEach((r) => s.boundaryRedraws.push(copyRedrawn(r)));
     fill(s.routeAt, snap.routeAt ?? []);
     (snap.assaultPosts ?? []).forEach(([k, p]) => s.assaultPosts.set(k, { ...p }));
     (snap.passedAssaultPosition ?? []).forEach((id) => s.passedAssaultPosition.add(id));
@@ -1208,6 +1212,8 @@ export interface DrillStateSnapshot {
   boundaryRequests?: [string, BoundaryRequest][];
   boundaryRefused?: [string, number][];
   boundaryAnswers?: BoundaryAnswer[];
+  /** Every boundary the player redrew in the battle (decision 134, step 3). */
+  boundaryRedraws?: BoundaryRedrawn[];
   /** The drawn route, assault position and support positions as each force has got on with them (decision 134). */
   routeAt?: [string, number][];
   assaultPosts?: [string, Point][];
@@ -1903,7 +1909,34 @@ export interface BoundaryAnswer {
   to: number;
   /** The boundary is one drawn on the battle chart (decision 134): its move has no compass side. */
   drawn?: boolean;
+  /** Granted by the player redrawing the line (decision 134, step 3), not by the game's sideways move: `from` is how far it had been moved, `to` 0. */
+  redrawn?: boolean;
+  /** Redrawn, but the place asked for is still across the new line: the platoon waits as after a refusal. */
+  short?: boolean;
 }
+
+/**
+ * A boundary the player redrew in the battle (decision 134, step 3; the
+ * author, 2026-12-09): in answer to `platoon`'s request, or unasked. The line
+ * is read from its end nearer the start line, and `left` and `right` are the
+ * platoons given its sides as it is read so.
+ */
+export interface BoundaryRedrawn {
+  turn: number;
+  line: Point[];
+  left: string[];
+  right: string[];
+  /** The platoon whose request it answered; absent when the player redrew it unasked. */
+  platoon?: string;
+}
+
+const copyRedrawn = (r: BoundaryRedrawn): BoundaryRedrawn => ({
+  turn: r.turn,
+  line: r.line.map((p) => ({ x: p.x, y: p.y })),
+  left: [...r.left],
+  right: [...r.right],
+  ...(r.platoon !== undefined ? { platoon: r.platoon } : {}),
+});
 
 /** A refused platoon asks again no sooner than this many turns after (the author, decision 132). */
 export const BOUNDARY_ASK_AGAIN_TURNS = 5;
@@ -2026,6 +2059,72 @@ export function answerBoundaryRequest(game: Game, task: DrillTask, state: DrillS
   // The wait counts from the turn it asked, whenever it is answered (the app and the runner both answer as the next turn opens).
   else state.boundaryRefused.set(platoon, asked);
   state.boundaryAnswers.push(answer);
+  return answer;
+}
+
+/**
+ * The boundary as it now runs, as a line to redraw (decision 134, step 3):
+ * every bend, moved as granted requests have moved it, read from its end
+ * nearer the start line, and the platoons on each side of it so read. The
+ * form's straight line is its two ends, its west lane whichever side of it
+ * that is. Redrawn unchanged, it is the same boundary.
+ */
+export function boundaryAsDrawn(b: Boundary): { line: Point[]; left: string[]; right: string[] } {
+  const line = boundaryPath(b).map((p) => ({ x: p.x, y: p.y }));
+  const of = (h: SectorHalf) => Object.keys(b.byPlatoon).filter((k) => b.byPlatoon[k] === h);
+  // A drawn line's west lane is its left as read (`boundaryAlong`); the form's is the lesser x, its left or its right.
+  const leftIsWest = b.line ? true : (() => {
+    const n = against(line, line[0]!).normal;
+    return n.x * b.west.x + n.y * b.west.y > 0;
+  })();
+  return leftIsWest ? { line, left: of("west"), right: of("east") } : { line, left: of("east"), right: of("west") };
+}
+
+/** The boundary a redraw put in force, as the drill reads a drawn one: read from `from`, the start line. */
+export function boundaryOfRedrawn(r: BoundaryRedrawn, from: Point): Boundary {
+  return boundaryAlong(r.line, { left: r.left, right: r.right }, from);
+}
+
+/**
+ * The player redraws the boundary (decision 134, step 3; the author,
+ * 2026-12-09): in answer to `platoon`'s request, or unasked at a pause. Any
+ * line is taken (the author: "any line"), and so are the sides given on it; a
+ * force left on the other side of it is brought back into its own lane as it
+ * next moves, as a force out of its lane always is. The request it answers is
+ * granted; if the place asked for is still across, the platoon asks again no
+ * sooner than {@link BOUNDARY_ASK_AGAIN_TURNS} after it asked (ours), as after
+ * a refusal. Requests the new line has answered are dropped.
+ */
+export function redrawBoundary(
+  game: Game,
+  task: DrillTask,
+  state: DrillState,
+  drawn: { line: readonly Point[]; left: readonly string[]; right: readonly string[] },
+  from: Point,
+  platoon?: string,
+): BoundaryAnswer | undefined {
+  const was = task.boundary;
+  // A line is a metre long or more (the author: "any line"); one with no length is no boundary, and nothing changes.
+  if (!was || drawn.line.length < 2 || !hasLength(drawn.line)) return undefined;
+  const now = boundaryAlong(drawn.line, { left: drawn.left, right: drawn.right }, from);
+  // Kept as it is read — from its end nearer the start line — so a save rebuilds the same boundary.
+  const left = Object.keys(now.byPlatoon).filter((k) => now.byPlatoon[k] === "west");
+  const right = Object.keys(now.byPlatoon).filter((k) => now.byPlatoon[k] === "east");
+  const req = platoon !== undefined ? state.boundaryRequests.get(platoon) : undefined;
+  state.boundaryRedraws.push({ turn: game.turn, line: now.line!.map((p) => ({ x: p.x, y: p.y })), left, right, ...(req ? { platoon: req.platoon } : {}) });
+  task.boundary = now;
+  let answer: BoundaryAnswer | undefined;
+  if (req) {
+    state.boundaryRequests.delete(req.platoon);
+    const lane = now.byPlatoon[req.platoon];
+    const there = laneOf(now, req.wanted);
+    // Redrawn, and still not where it asked to go: it waits as after a refusal before asking again, and the answer says so.
+    const short = !!lane && there !== undefined && there !== lane;
+    answer = { platoon: req.platoon, turn: game.turn, granted: true, from: was.shiftWestM, to: 0, drawn: true, redrawn: true, ...(short ? { short } : {}) };
+    state.boundaryAnswers.push(answer);
+    if (short) state.boundaryRefused.set(req.platoon, req.turn);
+  }
+  pruneBoundaryRequests(game, task, state);
   return answer;
 }
 

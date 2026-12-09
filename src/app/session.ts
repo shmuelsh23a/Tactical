@@ -1,9 +1,11 @@
-import { canonicalJson, replayGame, stateDigest, type Game, type GameRecording, type Side } from "../engine/index.js";
+import { canonicalJson, replayGame, stateDigest, type Game, type GameRecording, type Point, type Side } from "../engine/index.js";
 import { ComputerAttacker, ComputerDefender, type AttackerSnapshot, type ComputerSnapshot } from "./computerSide.js";
 import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
 import { battleMarks, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
+import { MAX_DRAWN_POINTS } from "./order.js";
+import { hasLength } from "./polyline.js";
 import { OrderedAttacker, type OrderGround, type OrderedSnapshot } from "./orderedAttacker.js";
 
 /**
@@ -128,6 +130,21 @@ export function isDrillSnapshot(d: unknown): boolean {
     (d.boundaryAnswers === undefined ||
       (Array.isArray(d.boundaryAnswers) &&
         d.boundaryAnswers.every((a: unknown) => isObject(a) && typeof a.platoon === "string" && isCount(a.turn) && typeof a.granted === "boolean" && isCount(a.from) && isCount(a.to)))) &&
+    // Each boundary the player redrew (decision 134, step 3): a line the battle can read, and its sides.
+    (d.boundaryRedraws === undefined ||
+      (Array.isArray(d.boundaryRedraws) &&
+        d.boundaryRedraws.every(
+          (r: unknown) =>
+            isObject(r) &&
+            isCount(r.turn) &&
+            isPoints(r.line) &&
+            (r.line as unknown[]).length >= 2 &&
+            (r.line as unknown[]).length <= MAX_DRAWN_POINTS &&
+            hasLength(r.line as Point[]) &&
+            isStringArray(r.left) &&
+            isStringArray(r.right) &&
+            (r.platoon === undefined || typeof r.platoon === "string"),
+        ))) &&
     (d.screens === undefined || isCount(d.screens)) &&
     (d.following === undefined || isPairs(d.following, (v) => typeof v === "string")) &&
     (d.breaking === undefined || isPairs(d.breaking, (v) => isObject(v) && isPoint(v.to) && typeof v.mover === "string")) &&

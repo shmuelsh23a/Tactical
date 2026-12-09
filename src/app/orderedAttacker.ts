@@ -6,13 +6,17 @@ import {
   DrillState,
   REFERENCE_DRILL,
   answerBoundaryRequest,
+  boundaryAsDrawn,
+  boundaryOfRedrawn,
   boundaryPath,
   boundaryRedraw,
   designateBreachSquads,
   drillCombat,
   drillMovement,
   pruneBoundaryRequests,
+  redrawBoundary,
   type BoundaryAnswer,
+  type BoundaryRedrawn,
   type BoundaryRequest,
   type DrillReport,
   type DrillStateSnapshot,
@@ -168,9 +172,11 @@ export class OrderedAttacker {
     this.asked.company.setHoldLine(orderHoldLine(measures));
     this.asked.company.setDrawnAssaultPosition(!!measures.assaultPosition);
     if (restoreWith) {
-      // The line where granted requests left it (decision 132).
-      if (this.task.boundary) this.task.boundary.shiftWestM = restoreWith.boundaryShiftWestM ?? 0;
       this.state = DrillState.restore(restoreWith.drill);
+      // The line the player last redrew (decision 134, step 3), and where granted requests have moved it since (decision 132).
+      const last = this.state.boundaryRedraws[this.state.boundaryRedraws.length - 1];
+      if (this.task.boundary && last) this.task.boundary = boundaryOfRedrawn(last, this.startLine);
+      if (this.task.boundary) this.task.boundary.shiftWestM = restoreWith.boundaryShiftWestM ?? 0;
       // A battle saved between the movement phase and combat resumes into combat, which reads the turn's orders off the task.
       this.task.company = this.asked.company.currentOrders(g, { asked: true });
     }
@@ -242,12 +248,39 @@ export class OrderedAttacker {
     return this.state.boundaryAnswers;
   }
 
+  /** Every boundary the player redrew, in order (decision 134, step 3). */
+  get boundaryRedraws(): readonly BoundaryRedrawn[] {
+    return this.state.boundaryRedraws;
+  }
+
+  /**
+   * The line the player starts a redraw from (decision 134, step 3): answering
+   * `platoon`'s request, where the game would grant it — the line moved
+   * sideways as "grant as suggested" moves it — or as it runs now where it
+   * cannot; unasked, as it runs now. Undefined with no boundary.
+   */
+  suggestedRedraw(g: Game, platoon?: string): { line: Point[]; left: string[]; right: string[] } | undefined {
+    const b = this.task.boundary;
+    if (!b) return undefined;
+    const to = platoon !== undefined ? boundaryRedraw(g, this.task, this.state, platoon)?.to : undefined;
+    return boundaryAsDrawn(to === undefined ? b : { ...b, shiftWestM: to });
+  }
+
+  /** The player's redrawn boundary put in force, answering `platoon`'s request or unasked (decision 134, step 3). */
+  redraw(g: Game, drawn: { line: readonly Point[]; left: readonly string[]; right: readonly string[] }, platoon?: string): BoundaryAnswer | undefined {
+    return redrawBoundary(g, this.task, this.state, drawn, this.startLine, platoon);
+  }
+
   /** The boundary as it now runs, for the map — a drawn one's every bend; undefined with none. */
   boundaryLine(): Point[] | undefined {
     return this.task.boundary ? boundaryPath(this.task.boundary) : undefined;
   }
 
-  /** Whether the boundary is one drawn on the chart, and whether a granted request has moved it from where it was drawn. */
+  /**
+   * Whether the boundary is a drawn line — drawn on the chart, or redrawn by
+   * the player (decision 134, step 3) — and whether a request granted as the
+   * game suggests has moved it sideways from where it was last drawn.
+   */
   get boundaryDrawn(): { moved: boolean } | undefined {
     const b = this.task.boundary;
     return b?.line ? { moved: b.shiftWestM !== 0 } : undefined;

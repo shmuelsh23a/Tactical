@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { defaultChoices, orderOf } from "./orderForm.js";
-import { LANE_HE, POLICY_HE, SECTOR_HE, TASK_HE, eventsAgainstOrder, hHourHe, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
+import { LANE_HE, POLICY_HE, SECTOR_HE, TASK_HE, chartOnTurn, eventsAgainstOrder, hHourHe, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
 import type { CompanyOrder } from "./order.js";
 
 /**
@@ -66,9 +66,14 @@ describe("the order in the debrief", () => {
     const note = { turn: 3, question: "scout.BLUE-1-1.3", answer: "here", why: "not covered" as const };
     const answer = { platoon: "BLUE-1", turn: 15, granted: true, partly: true, from: 0, to: 20 };
     expect(recordedOrder({ actions: [] })).toBeUndefined();
-    expect(recordedOrder({ opord: { order, byIntent: [note], boundaryRequests: [answer] } })).toEqual({ order, byIntent: [note], boundaryRequests: [answer] });
+    expect(recordedOrder({ opord: { order, byIntent: [note], boundaryRequests: [answer] } })).toEqual({ order, byIntent: [note], boundaryRequests: [answer], boundaryRedraws: [] });
     // A file written before decision 132 carries no requests.
-    expect(recordedOrder({ opord: { order, byIntent: [] } })).toEqual({ order, byIntent: [], boundaryRequests: [] });
+    expect(recordedOrder({ opord: { order, byIntent: [] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [] });
+    // A boundary the player redrew (decision 134, step 3): read back, and a broken one refused, never drawn.
+    const redrawn = { turn: 9, line: [{ x: 0, y: 0 }, { x: 10, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] };
+    expect(recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [redrawn] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [redrawn] });
+    for (const broken of [{ ...redrawn, line: [{ x: 0, y: 0 }] }, { ...redrawn, line: [{ x: 0 }, { x: 1, y: 1 }] }, { ...redrawn, line: [{ x: 5, y: 5 }, { x: 5, y: 5 }] }, { ...redrawn, line: Array.from({ length: 401 }, (_, i) => ({ x: i, y: 0 })) }, { ...redrawn, left: [1] }, { ...redrawn, right: undefined }, { ...redrawn, turn: "9" }, { ...redrawn, platoon: 2 }])
+      expect(recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [broken] } })).toBe("unreadable");
     expect(recordedOrder({ opord: "yes" })).toBe("unreadable");
     expect(recordedOrder({ opord: { order: { ...order, version: "0" }, byIntent: [] } })).toBe("unreadable");
     expect(recordedOrder({ opord: { order: { ...order, execution: undefined }, byIntent: [] } })).toBe("unreadable");
@@ -126,7 +131,15 @@ describe("the order in the debrief", () => {
         { turn: 0, question: "plan.post.2", answer: "p1", why: "not on offer" as const },
         { turn: 7, question: "platoon.BLUE-1.7", answer: "on", why: "not covered" as const },
       ],
-      boundaryRequests: [{ platoon: "BLUE-2", turn: 7, granted: false, from: 0, to: 0 }],
+      boundaryRequests: [
+        { platoon: "BLUE-2", turn: 7, granted: false, from: 0, to: 0 },
+        { platoon: "BLUE-1", turn: 9, granted: true, from: 0, to: 0, drawn: true, redrawn: true },
+      ],
+      // One redraw answered BLUE-1's request, one was the commander's own (decision 134, step 3).
+      boundaryRedraws: [
+        { turn: 9, line: [{ x: 0, y: 0 }, { x: 50, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"], platoon: "BLUE-1" },
+        { turn: 11, line: [{ x: 0, y: 0 }, { x: 80, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] },
+      ],
     };
     const at = (turn: number, phase: Parameters<typeof eventsAgainstOrder>[2]) => eventsAgainstOrder(recorded, turn, phase, (id) => id).map((e) => e.turn);
     // Planning's note from the start.
@@ -139,6 +152,24 @@ describe("the order in the debrief", () => {
     expect(at(8, "initiative")).toEqual([0, 7, 7]);
     // Earliest first, planning's first.
     expect(at(9, "summary")[0]).toBe(0);
+    // A redraw is told once: by the answer it gave, or as the commander's own.
+    expect(at(11, "initiative")).toEqual([0, 7, 7, 9, 11]);
+    const told = eventsAgainstOrder(recorded, 11, "initiative", (id) => id).map((e) => e.text);
+    expect(told.filter((t) => t.includes("שורטט מחדש"))).toEqual(["גבול הגזרה שורטט מחדש, לבקשת מחלקה BLUE-1", "גבול הגזרה שורטט מחדש ביוזמת המפקד"]);
+  });
+
+  it("draws the boundary on the debrief's map as the player last redrew it by the step's turn (decision 134, step 3)", () => {
+    const drawn = { id: "m1", kind: "boundary" as const, name: "גבול", points: [{ x: 0, y: 0 }, { x: 0, y: 500 }], left: ["BLUE-1"], right: ["BLUE-2"] };
+    const other = { id: "m2", kind: "objective" as const, name: "יעד", points: [{ x: 0, y: 600 }, { x: 50, y: 600 }, { x: 0, y: 650 }] };
+    const redraws = [
+      { turn: 5, line: [{ x: 10, y: 0 }, { x: 40, y: 500 }], left: ["BLUE-2"], right: ["BLUE-1"], platoon: "BLUE-1" },
+      { turn: 9, line: [{ x: 20, y: 0 }, { x: 80, y: 500 }], left: ["BLUE-1"], right: [] },
+    ];
+    expect(chartOnTurn([drawn, other], redraws, 4)).toEqual([drawn, other]);
+    expect(chartOnTurn([drawn, other], redraws, 5)).toEqual([other, expect.objectContaining({ kind: "boundary", points: redraws[0]!.line, left: ["BLUE-2"], right: ["BLUE-1"] })]);
+    expect(chartOnTurn([drawn, other], redraws, 30)[1]).toMatchObject({ points: redraws[1]!.line, left: ["BLUE-1"], right: [] });
+    // The form's boundary is no measure of the chart: the redrawn line is drawn beside the rest.
+    expect(chartOnTurn([other], redraws, 9)).toHaveLength(2);
   });
 
   it("keeps the order from the enemy's blind read, and shows it to the umpire, its own side, and the enemy once the truth is up", () => {

@@ -7,14 +7,19 @@ import {
   DOCTRINAL_DRILL,
   DrillState,
   answerBoundaryRequest,
+  boundaryAlong,
+  boundaryAsDrawn,
   boundaryEnds,
   boundaryFrom,
+  boundaryOfRedrawn,
   boundaryRedraw,
   drillCombat,
   drillMovement,
   laneOf,
   pruneBoundaryRequests,
+  redrawBoundary,
   westOfBoundary,
+  type Boundary,
   type DrillTask,
   type SectorHalf,
   type SquadDrill,
@@ -241,6 +246,123 @@ describe("the commander's answer (decision 132)", () => {
     // It wants across only on the turns it bounds (even ones, in contact): the first of those five or more on.
     expect(asks.length).toBeGreaterThan(0);
     expect(Math.min(...asks)).toBeGreaterThanOrEqual(state.boundaryRefused.get("BLUE-1")! + BOUNDARY_ASK_AGAIN_TURNS);
+  });
+});
+
+describe("the boundary redrawn by the player (decision 134, step 3)", () => {
+  const lanes = { "BLUE-1": "west", "BLUE-2": "east" } as const;
+  /** Either side of a line along x 0 or moved 60 m east, from the start line to the end. */
+  const samples: Point[] = [-70, -40, -5, 8, 40, 55, 66, 90].flatMap((x) => [100, 300, 480].map((y) => ({ x, y })));
+  /** Whether `p` is in `platoon`'s lane: a drawn line's "west" is only its left as read, so lanes are compared on the ground. */
+  const own = (b: Boundary, platoon: string, p: Point) => b.byPlatoon[platoon] !== undefined && laneOf(b, p) === b.byPlatoon[platoon];
+
+  it("redrawn unchanged, is the same boundary: the form's line, moved or not, and a drawn one, drawn either way round", () => {
+    const form = boundaryFrom(START, OBJECTIVE, lanes);
+    const bent = boundaryAlong([{ x: 0, y: 0 }, { x: 30, y: 250 }, { x: 0, y: 500 }], { left: ["BLUE-1"], right: ["BLUE-2"] }, START);
+    for (const b of [form, { ...form, shiftWestM: -60 }, bent, { ...bent, shiftWestM: 20 }]) {
+      const drawn = boundaryAsDrawn(b);
+      // As read from its end nearer the start line, either way round as the player draws it.
+      for (const r of [drawn, { line: [...drawn.line].reverse(), left: drawn.right, right: drawn.left }]) {
+        const again = boundaryAlong(r.line, r, START);
+        expect(Object.keys(again.byPlatoon).sort()).toEqual(Object.keys(b.byPlatoon).sort());
+        for (const k of Object.keys(b.byPlatoon)) for (const p of samples) expect(own(again, k, p), `${k} at ${p.x},${p.y}`).toBe(own(b, k, p));
+      }
+    }
+  });
+
+  function asked() {
+    const f = field();
+    const t = task(lanes);
+    const state = new DrillState();
+    drillMovement(f.g, t, drill, state);
+    const req = state.boundaryRequests.get("BLUE-1")!;
+    expect(req).toBeDefined();
+    return { ...f, t, state, req };
+  }
+
+  it("answers a request: granted by the line drawn, the line in force from then on, and kept", () => {
+    const { g, t, state, req } = asked();
+    // The line drawn well east of the place asked for, the sides as they were.
+    const a = redrawBoundary(g, t, state, boundaryAsDrawn({ ...t.boundary!, shiftWestM: -250 }), START, "BLUE-1")!;
+    expect(a).toEqual({ platoon: "BLUE-1", turn: g.turn, granted: true, from: 0, to: 0, drawn: true, redrawn: true });
+    expect(state.boundaryAnswers).toEqual([a]);
+    expect(state.boundaryRequests.size).toBe(0);
+    expect(state.boundaryRefused.size).toBe(0);
+    expect(own(t.boundary!, "BLUE-1", req.wanted)).toBe(true);
+    // A drawn line from then on: no sideways shift, its bends its own.
+    expect(t.boundary!.line).toBeDefined();
+    expect(t.boundary!.shiftWestM).toBe(0);
+    expect(state.boundaryRedraws).toHaveLength(1);
+    expect(state.boundaryRedraws[0]).toMatchObject({ turn: g.turn, line: t.boundary!.line, platoon: "BLUE-1" });
+    expect([...state.boundaryRedraws[0]!.left, ...state.boundaryRedraws[0]!.right].sort()).toEqual(["BLUE-1", "BLUE-2"]);
+    expect(boundaryOfRedrawn(state.boundaryRedraws[0]!, START)).toEqual(t.boundary);
+    // …through a save of the drill's memory.
+    expect(DrillState.restore(state.snapshot()).boundaryRedraws).toEqual(state.boundaryRedraws);
+    expect(boundaryAnswerHe(a)).toBe("גבול הגזרה שורטט מחדש, לבקשת מחלקה BLUE-1");
+  });
+
+  it("redrawn so the place asked for is still across, the platoon waits as after a refusal, counted from when it asked", () => {
+    const { g, t, state, req } = asked();
+    const a = redrawBoundary(g, t, state, boundaryAsDrawn(t.boundary!), START, "BLUE-1")!;
+    expect(a).toMatchObject({ granted: true, redrawn: true, short: true });
+    expect(own(t.boundary!, "BLUE-1", req.wanted)).toBe(false);
+    expect(state.boundaryRefused.get("BLUE-1")).toBe(req.turn);
+    // The log and the debrief say why the platoon goes quiet (the review).
+    expect(boundaryAnswerHe(a)).toContain("נשאר מעבר לו");
+  });
+
+  it("takes no line without length: nothing changes, and the request waits (the review)", () => {
+    const { g, t, state } = asked();
+    const was = structuredClone(t.boundary);
+    for (const line of [[{ x: 40, y: 100 }], [{ x: 40, y: 100 }, { x: 40, y: 100 }], [{ x: 40, y: 100 }, { x: 40.0001, y: 100 }, { x: 40, y: 100 }]])
+      expect(redrawBoundary(g, t, state, { line, left: ["BLUE-1"], right: ["BLUE-2"] }, START, "BLUE-1")).toBeUndefined();
+    expect(t.boundary).toEqual(was);
+    expect(state.boundaryRedraws).toEqual([]);
+    expect(state.boundaryAnswers).toEqual([]);
+    expect(state.boundaryRequests.has("BLUE-1")).toBe(true);
+  });
+
+  it("keeps a line drawn from the objective end, or with both ends as far from the start line, the same through a save (the review)", () => {
+    const flipped = [{ x: 30, y: 500 }, { x: 60, y: 250 }, { x: 20, y: 0 }];
+    // Both ends 300 m from the start line: read as drawn, never flipped on the way back.
+    const level = [{ x: -300, y: 0 }, { x: 0, y: 200 }, { x: 300, y: 0 }];
+    for (const line of [flipped, level]) {
+      const { g, t, state } = asked();
+      redrawBoundary(g, t, state, { line, left: ["BLUE-2"], right: ["BLUE-1"] }, START, "BLUE-1");
+      const back = DrillState.restore(JSON.parse(JSON.stringify(state.snapshot())));
+      expect(boundaryOfRedrawn(back.boundaryRedraws[back.boundaryRedraws.length - 1]!, START)).toEqual(t.boundary);
+    }
+  });
+
+  it("takes any line and any sides: the sides given swapped, the platoons' lanes swap", () => {
+    const { g, t, state } = asked();
+    const was = t.boundary!;
+    const now = boundaryAsDrawn(was);
+    redrawBoundary(g, t, state, { line: now.line, left: now.right, right: now.left }, START, "BLUE-1");
+    const off = samples.filter((p) => Math.abs(p.x) > 1);
+    for (const p of off) expect(own(t.boundary!, "BLUE-1", p), `${p.x},${p.y}`).toBe(own(was, "BLUE-2", p));
+    for (const p of off) expect(own(t.boundary!, "BLUE-2", p), `${p.x},${p.y}`).toBe(own(was, "BLUE-1", p));
+    // A platoon given no side moves freely.
+    redrawBoundary(g, t, state, { line: now.line, left: ["BLUE-1"], right: [] }, START);
+    expect(Object.keys(t.boundary!.byPlatoon)).toEqual(["BLUE-1"]);
+  });
+
+  it("redrawn unasked, answers nothing, drops a request the new line has met, and is kept with no platoon", () => {
+    const { g, t, state } = asked();
+    expect(redrawBoundary(g, t, state, boundaryAsDrawn({ ...t.boundary!, shiftWestM: -250 }), START)).toBeUndefined();
+    expect(state.boundaryAnswers).toEqual([]);
+    expect(state.boundaryRequests.size).toBe(0);
+    expect(state.boundaryRedraws).toHaveLength(1);
+    expect(state.boundaryRedraws[0]!.platoon).toBeUndefined();
+  });
+
+  it("redraws nothing where the order drew no boundary", () => {
+    const { g } = field();
+    const t: DrillTask = { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company() };
+    const state = new DrillState();
+    expect(redrawBoundary(g, t, state, { line: [START, OBJECTIVE], left: ["BLUE-1"], right: [] }, START)).toBeUndefined();
+    expect(t.boundary).toBeUndefined();
+    expect(state.boundaryRedraws).toEqual([]);
   });
 });
 

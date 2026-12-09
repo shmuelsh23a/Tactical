@@ -4,11 +4,13 @@ import {
   type Phase,
   type Side,
 } from "../engine/index.js";
-import type { BoundaryAnswer, SectorHalf } from "./drill.js";
-import { boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
-import { chartOf, drawnOnlyIds } from "./chart.js";
+import type { BoundaryAnswer, BoundaryRedrawn, SectorHalf } from "./drill.js";
+import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
+import { chartOf, drawnOnlyIds, type ChartMeasure } from "./chart.js";
+import { hasLength } from "./polyline.js";
 import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, boundarySidesHe, kindHe } from "./chartText.js";
 import {
+  MAX_DRAWN_POINTS,
   drawnOnlyMeasures,
   validateOrder,
   type CompanyOrder,
@@ -288,6 +290,8 @@ export interface RecordedOrder {
   byIntent: IntentNote[];
   /** Every boundary request answered (decision 132). */
   boundaryRequests: BoundaryAnswer[];
+  /** Every boundary the player redrew in the battle (decision 134, step 3); none in a battle saved before it. */
+  boundaryRedraws: BoundaryRedrawn[];
 }
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
@@ -306,6 +310,20 @@ const isAnswer = (a: unknown) =>
   typeof a.granted === "boolean" &&
   isCount(a.from) &&
   isCount(a.to);
+
+const isPlace = (p: unknown) => isObject(p) && isCount(p.x) && isCount(p.y);
+const isNames = (v: unknown) => Array.isArray(v) && v.every((k) => typeof k === "string");
+const isRedrawn = (r: unknown) =>
+  isObject(r) &&
+  isCount(r.turn) &&
+  Array.isArray(r.line) &&
+  r.line.length >= 2 &&
+  r.line.length <= MAX_DRAWN_POINTS &&
+  r.line.every(isPlace) &&
+  hasLength(r.line as { x: number; y: number }[]) &&
+  isNames(r.left) &&
+  isNames(r.right) &&
+  (r.platoon === undefined || typeof r.platoon === "string");
 
 const isText = (v: unknown) => typeof v === "string";
 const optionalText = (v: unknown) => v === undefined || isText(v);
@@ -380,8 +398,11 @@ function readRecordedOrder(
     return "unreadable";
   const byIntent = o.byIntent ?? [];
   const boundaryRequests = o.boundaryRequests ?? [];
+  const boundaryRedraws = o.boundaryRedraws ?? [];
   if (!Array.isArray(byIntent) || !byIntent.every(isNote)) return "unreadable";
   if (!Array.isArray(boundaryRequests) || !boundaryRequests.every(isAnswer))
+    return "unreadable";
+  if (!Array.isArray(boundaryRedraws) || !boundaryRedraws.every(isRedrawn))
     return "unreadable";
   // Worded once here, inside `recordedOrder`'s guard, so the panel's own wording cannot throw.
   orderParagraphsHe(order);
@@ -389,7 +410,31 @@ function readRecordedOrder(
     order,
     byIntent: byIntent as IntentNote[],
     boundaryRequests: boundaryRequests as BoundaryAnswer[],
+    boundaryRedraws: boundaryRedraws as BoundaryRedrawn[],
   };
+}
+
+/** The name a boundary the player redrew goes by on the debrief's map. */
+export const REDRAWN_BOUNDARY_NAME_HE = "גבול גזרה — שורטט מחדש";
+
+/**
+ * The order's chart as it stood on `turn`, for the debrief's map: the
+ * boundary the player last redrew by then (decision 134, step 3) in place of
+ * the one drawn on the chart, or beside the rest where the form drew it.
+ */
+export function chartOnTurn(chart: readonly ChartMeasure[], redraws: readonly BoundaryRedrawn[], turn: number): ChartMeasure[] {
+  const by = redraws.filter((r) => r.turn <= turn);
+  const last = by[by.length - 1];
+  if (!last) return [...chart];
+  const line: ChartMeasure = {
+    id: "redrawn",
+    kind: "boundary",
+    name: REDRAWN_BOUNDARY_NAME_HE,
+    points: last.line.map((p) => ({ x: p.x, y: p.y })),
+    left: [...last.left],
+    right: [...last.right],
+  };
+  return [...chart.filter((m) => m.kind !== "boundary"), line];
 }
 
 /** One thing done against the order, for the debrief. */
@@ -426,5 +471,9 @@ export function eventsAgainstOrder(
     ...recorded.boundaryRequests
       .filter((a) => a.turn <= turn)
       .map((a) => ({ turn: a.turn, text: boundaryAnswerHe(a) })),
+    // A redraw that answered a request is told by its answer; one made unasked is told here (decision 134, step 3).
+    ...recorded.boundaryRedraws
+      .filter((r) => r.platoon === undefined && r.turn <= turn)
+      .map((r) => ({ turn: r.turn, text: BOUNDARY_REDRAWN_HE })),
   ].sort((a, b) => a.turn - b.turn);
 }

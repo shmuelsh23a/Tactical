@@ -86,12 +86,18 @@ function start(seed: number, choices: OrderChoices = CHOICES): Battle {
   return { g, defender, ordered, places };
 }
 
+/** What the player does as a turn closes: by default, every request granted. */
+type Answer = (b: Battle) => void;
+const grantAll: Answer = ({ g, ordered }) => {
+  for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) ordered.answer(g, r.platoon, true);
+};
+
 /**
  * Activations `from` to `to` (six a turn), the browser's loop: each phase's
- * fire told to the company, and at a turn's close every request granted, as
- * a player answering them would.
+ * fire told to the company, and at a turn's close the requests answered, as
+ * a player answering them would (`answer`: every one granted).
  */
-function steps(b: Battle, from: number, to: number) {
+function steps(b: Battle, from: number, to: number, answer: Answer = grantAll) {
   const { g, defender, ordered } = b;
   let i = 0;
   while (i < to) {
@@ -111,7 +117,7 @@ function steps(b: Battle, from: number, to: number) {
     // `>=`: a save on a turn's boundary was taken before the close (where the browser saves), so the resumed run closes it.
     if (i >= from) {
       ordered.heard(g.advanceToPhase("initiative").resolved);
-      for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) ordered.answer(g, r.platoon, true);
+      answer(b);
     }
   }
 }
@@ -241,6 +247,38 @@ describe("an OPORD battle, saved and resumed", () => {
     expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
   }, 300_000);
 
+  it("brings back a boundary the player redrew, asked and unasked, and goes on the same (decision 134, step 3)", () => {
+    // Every request answered by drawing the line where the game suggests it; and on turn 12 the line redrawn unasked, 20 m over.
+    const UNASKED = 12;
+    const redrawing: Answer = ({ g, ordered }) => {
+      for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) ordered.redraw(g, ordered.suggestedRedraw(g, r.platoon)!, r.platoon);
+      if (g.turn !== UNASKED) return;
+      const s = ordered.suggestedRedraw(g)!;
+      ordered.redraw(g, { line: s.line.map((p) => ({ x: p.x + 20, y: p.y })), left: s.left, right: s.right });
+    };
+    const END = 180;
+    const straight = start(SEED);
+    steps(straight, 0, END, redrawing);
+    const redraws = straight.ordered.boundaryRedraws;
+    expect(redraws.some((r) => r.platoon !== undefined)).toBe(true);
+    expect(redraws.some((r) => r.platoon === undefined && r.turn === UNASKED)).toBe(true);
+    expect(straight.ordered.boundaryAnswers.every((a) => a.redrawn)).toBe(true);
+    // The form's straight line is a drawn one from the first redraw on; "moved" only by a sideways grant since the last redraw.
+    expect(straight.ordered.boundaryDrawn).toBeDefined();
+    for (const SAVE_AT of [redraws[0]!.turn * 6 + 2, UNASKED * 6, UNASKED * 6 + 4]) {
+      const before = start(SEED);
+      steps(before, 0, SAVE_AT, redrawing);
+      const back = resume(save(before));
+      expect(back.ordered.boundaryLine(), `saved at activation ${SAVE_AT}`).toEqual(before.ordered.boundaryLine());
+      expect(back.ordered.boundaryDrawn).toEqual(before.ordered.boundaryDrawn);
+      steps(back, SAVE_AT, END, redrawing);
+      expect(back.g.toRecording(), `saved at activation ${SAVE_AT}`).toEqual(straight.g.toRecording());
+      expect(back.ordered.boundaryRedraws).toEqual(redraws);
+      expect(back.ordered.boundaryAnswers).toEqual(straight.ordered.boundaryAnswers);
+      expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
+    }
+  }, 300_000);
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);
@@ -309,6 +347,17 @@ describe("an OPORD battle, saved and resumed", () => {
     expect(() => parseSession(JSON.stringify(badPlaces))).toThrow(SessionError);
     delete badPlaces.opord.places.assaultPlaces;
     expect(() => resumeBattle(parseSession(JSON.stringify(badPlaces)), listing)).not.toThrow();
+    // A boundary the player redrew is a line the battle reads: one of a single point, or no length, or sides that are not names, is refused.
+    for (const line of [[{ x: 500, y: 600 }], [{ x: 500, y: 600 }, { x: 500, y: 600 }], [{ x: 500, y: 600 }, { x: "520", y: 900 }]]) {
+      const badRedraw = structuredClone(good) as unknown as { opord: { attacker: { drill: { boundaryRedraws?: unknown } } } };
+      badRedraw.opord.attacker.drill.boundaryRedraws = [{ turn: 2, line, left: ["BLUE-1"], right: ["BLUE-2"] }];
+      expect(() => parseSession(JSON.stringify(badRedraw))).toThrow(SessionError);
+    }
+    const badSides = structuredClone(good) as unknown as { opord: { attacker: { drill: { boundaryRedraws?: unknown } } } };
+    badSides.opord.attacker.drill.boundaryRedraws = [{ turn: 2, line: [{ x: 500, y: 600 }, { x: 520, y: 900 }], left: [1], right: [] }];
+    expect(() => parseSession(JSON.stringify(badSides))).toThrow(SessionError);
+    badSides.opord.attacker.drill.boundaryRedraws = [{ turn: 2, line: [{ x: 500, y: 600 }, { x: 520, y: 900 }], left: ["BLUE-1"], right: [] }];
+    expect(() => parseSession(JSON.stringify(badSides))).not.toThrow();
     // An OPORD part with no computer holding the defence.
     const alone = structuredClone(good);
     delete alone.computer;

@@ -1,4 +1,4 @@
-import type { BoundaryAnswer, BoundaryRequest } from "./drill.js";
+import { BOUNDARY_ASK_AGAIN_TURNS, type BoundaryAnswer, type BoundaryRequest } from "./drill.js";
 import type { IntentNote } from "./orderCommander.js";
 import { GO_ASKED_EVERY, LOA_RANGE_M, type MeasureKind, type OrderProblem, type OrderProblemCode } from "./order.js";
 import {
@@ -1305,11 +1305,19 @@ export function boundaryAnswerHe(a: BoundaryAnswer): string {
     return a.blocked
       ? `גבול הגזרה לא הוזז: כוחות הנתיב השכן עומדים במקום (בקשת מחלקה ${a.platoon})`
       : `בקשת מחלקה ${a.platoon} להזיז את גבול הגזרה נדחתה`;
+  // Redrawn by the player (decision 134, step 3): a new line, not a move of so many metres.
+  if (a.redrawn)
+    return a.short
+      ? `גבול הגזרה שורטט מחדש לבקשת מחלקה ${a.platoon}, והמקום שביקשה נשאר מעבר לו: היא תבקש שוב בעוד ${BOUNDARY_ASK_AGAIN_TURNS} תורות לכל המוקדם`
+      : `גבול הגזרה שורטט מחדש, לבקשת מחלקה ${a.platoon}`;
   const metres = Math.round(Math.abs(a.to - a.from));
   // A drawn boundary has no west or east (decision 134): it moved into the neighbour's lane, which is all a grant ever does.
   const where = a.drawn ? "לתוך נתיב השכן" : a.to < a.from ? "מזרחה" : "מערבה";
   return `גבול הגזרה הוזז ${metres} מ' ${where}${a.partly ? " — רק בחלקו" : ""}, לבקשת מחלקה ${a.platoon}`;
 }
+
+/** A boundary the player redrew unasked (decision 134, step 3); one that answered a request is worded by its answer. */
+export const BOUNDARY_REDRAWN_HE = "גבול הגזרה שורטט מחדש ביוזמת המפקד";
 
 /** An order's problem, worded for the player (`validateOrder`'s codes). */
 export function orderProblemHe(p: OrderProblem): string {
