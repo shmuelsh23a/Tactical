@@ -4649,8 +4649,48 @@ on the stated reasoning, still awaiting the author's word.
         measure is a line or an outline by its type.
       - **Doctrinal tactical graphics**, not coloured lines: a line named
         at both ends, a boundary broken by its echelon mark, an axis as an
-        open arrow, the limit of advance dashed, a checkpoint as its
-        pointed box.
+        open arrow, a checkpoint as its pointed box.
+      - **The signs and markings by doctrine, on every map** (the author,
+        2026-12-09: "boundaries should be black and thick and contain the
+        appropriate force label … on either side"; two cards). As FM
+        1-02.2 (2025) draws them: **black** (para 5-3: friendly measures
+        "use black or blue"; hostile red); **solid** when in force, but the
+        probable line of deployment, dashed "in present and anticipated
+        status" (para 5-6, table 5-8) — the limit of advance is no longer
+        dashed; **a line's function on top at both ends** and its name
+        outside them (para 5-23, figure 5-9: LD, PL, PLD, FCL, LOA, CFL,
+        FSCL, RFL); **an area's inside, above its name** (figure 5-7: OBJ,
+        ASLT, EA, NFA, RFA, FFA, BKB); a checkpoint's **CP** (table 5-6);
+        **a boundary heavy, broken by its echelon mark (•••, platoons), the
+        designation of the unit on each side beside it** and no name at its
+        ends (para 5-14, table 5-3). **The author's rulings:** the
+        abbreviations in doctrine's own English, part of the symbol, the
+        names Hebrew; a unit's designation short, as the game names it —
+        "1" | "2" beside a ••• boundary, "א'" | "ב'" beside an I one. **The
+        battle map draws the order the same way** — the chart, and the
+        form's own measures as the chart would draw them where the battle
+        carries them out there (the objective, the limit of advance, the
+        sectors, the checkpoint), the boundary where it runs now with its
+        sides now — in place of the form's yellow marks. Not the form's
+        final coordination line or assault position: the drill holds short
+        of the nearest enemy and moves up where the scouts found ground on
+        the day, so a line drawn for them would show a place the company
+        will not use. A boundary drawn and not carried out stays on the
+        map, marked, as every drawn-only measure does.
+      - **⚠️ Ours (the signs):** the boundary's weight (5.5 against the
+        others' 3; doctrine gives none); a light casing under every black
+        line and words black on a white edge, to read over the map's dark
+        ground (black alone all but vanishes there); a point's frame filled
+        white; a no-fire area hatched across; the side names (צד א, צד ב)
+        shown beside a boundary only while it is selected on the chart, to
+        match its side lists; SBF and ABF inside the fire positions (FM 1-02.2 has them
+        only as tasks, table 6-1; ATP 3-21.10's abbreviations); a trigger
+        line labelled PL (ADRP 1-02: a phase line; FM 1-02.2 has no row);
+        the sector of fire and the coordinated fire line keep their dashes
+        (their drawings are not in our copy of the manual). **Not yet:**
+        the debrief's map still draws the chart alone, its boundary the last
+        one redrawn — not the form's measures, nor a drawn boundary moved
+        later by a request granted as the game suggests.
       - **Drawing by clicked points and by freehand drag, both**, with
         **smoothing**, and **snapping to the grid, the contour lines, the
         roads and streets, and the terrain features**, each switched on or
