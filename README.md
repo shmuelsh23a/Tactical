@@ -5057,6 +5057,94 @@ on the stated reasoning, still awaiting the author's word.
         screen, not a later sideways grant of it — as it draws a boundary
         drawn on the chart where it was drawn, not where grants moved it.
 
+    **Step 4, the first two: the drawn line and point of departure** (the
+    author, 2026-12-09, eight cards). Doctrine: an LD is "a line designated
+    to coordinate the departure of attack elements", a PD "the point where
+    the unit crosses the line of departure and begins moving along a
+    direction of attack" (ATP 3-21.10 2-164; FM 1-02.1); the time of attack
+    is "the moment the leading elements of the main body cross the line of
+    departure" (ADP 3-90); recon crosses ahead of the main body (ATP 3-92
+    6-38); "the company may move directly from its TAA to the LD" (ATP
+    3-21.10 2-164).
+    - **The author's rulings:**
+      - **A drawn LD: wait behind it.** Before H-hour the main body moves
+        up and waits on the near side of it — in the nearest dead ground
+        behind it where the form says to wait in dead ground, else at the
+        line in its own lane. Only the scouts cross before H-hour; at
+        H-hour the company crosses and attacks. A drawn LD takes the place
+        of the scenario's start line.
+      - **Drawn behind platoons: already crossed.** A force past the line
+        at the start counts as across and waits where the form puts it;
+        one behind waits behind it. (An LD drawn behind the whole company
+        is the battle with none drawn, seed for seed.)
+      - **A PD is a platoon's crossing.** Each PD is given a platoon, as a
+        support-by-fire position is; that platoon waits at it before
+        H-hour and leaves from it at H-hour. A platoon without one uses
+        the LD; with no LD drawn a PD stands in for one.
+      - **Moving up is crossing.** The main body waits behind the LD until
+        it moves up (the form's "move up") or H-hour, whichever comes
+        first.
+      - **H-hour before a platoon reaches its PD:** it goes by its PD
+        first, then on.
+      - **The cost stays (measured below).** On Tel Azeka a drawn LD
+        never pays: the company waits further forward than the form puts
+        it, and is seen and shot there. Kept as ruled — where the LD is
+        drawn is the player's choice, as the assault position is.
+      - **No scouts: the company goes at once.** With no scouts nothing
+        holds it: H-hour is now, and each platoon still goes by its PD.
+      - **A PD must be on the LD.** With an LD drawn, a PD more than 50 m
+        from it (`PD_OFF_LINE_M`) is drawn only (marked, ignored), with
+        the reason given.
+    - **Built** (`order.ts`, `orderTask.ts`, `drill.ts`
+      `departureAlong`/`departurePostFor`/`movedUpPast`, `company.ts`
+      `movedUpSquads`): the chart's PD is given a platoon as a
+      support-by-fire position is; the order carries `{ kind:
+      "pointOfDeparture", platoon, at }`. Each squad's waiting place is
+      chosen the first time it waits and kept (saved and resumed); a
+      platoon's squads wait round its PD at their places in the platoon.
+      After release a squad of a platoon with a PD goes to its place
+      there before anything else, and is marked gone by. A second drawn
+      LD, a PD with no platoon or a second for the same platoon is drawn
+      only; an order file with two LDs in force is refused
+      (`oneLineOfDeparture`), as is a PD for a platoon the side has not.
+      `jev-sim --ld <m>` draws an LD m metres ahead of the company's
+      foremost force, square to the line of attack.
+    - **Measured** (docs/balance.md, *The line of departure*): plan A
+      75.0% with none drawn, 65.5% with one at the company's front, 61.5%
+      50 m ahead, 39.5% 150 m ahead; B 48.5% → 32.0% at 150 m. With
+      nothing drawn every battle is as before (parity 8 of 8).
+    - **⚠️ Ours:**
+      - **The numbers:** 15 m behind the line where it waits at the line
+        (`DEPARTURE_BEHIND_M`); a squad at most 25 m from its PD at its
+        place in the platoon (`DEPARTURE_SPREAD_M`), moved at most 30 m
+        more to be clear of another (`DEPARTURE_CLEAR_M`); every waiting
+        place at least 15 m from another's (the drawn posts' own gap);
+        dead ground sought within 300 m on a 20 m grid; the PD not gone
+        back to with a known enemy within 250 m (`DEPARTURE_ENEMY_NEAR_M`,
+        the drill's own figure for leaving its axis); the PD within 50 m
+        of the LD.
+      - **Dead ground is judged from where the plan puts the enemy** (the
+        company's suspected points), as the company's own wait in dead
+        ground is: never from the truth, and not from marks found later.
+        With none behind the line within 300 m the squad waits at the
+        line, in sight.
+      - **"In its own lane" is the squad's nearest stretch of the line**:
+        the search for its place does not read a drawn boundary, so with
+        one drawn the nearest dead ground may lie across it, in the
+        neighbouring lane.
+      - **Moving up crosses only the squads given a place**: one the
+        company found no assault place for keeps its place behind the
+        line. A reserve not moved up holds at its place behind the line.
+      - **A squad that divides in contact** (Battle Drill 2A) has left
+        its PD behind: neither team goes back to it.
+      - **A platoon given a PD goes to it even if it started past the
+        LD**: the player's order for that platoon wins over "already
+        crossed".
+      - **Old order files** written by the form with an LD drawn carry
+        both the start line and the drawn line, and are now refused
+        (`oneLineOfDeparture`); a saved battle with a drawn LD no longer
+        replays and is refused with its reason.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.
@@ -5411,8 +5499,8 @@ Each is intended to be an independent, toggleable module:
     drawn form of the measures it already carried out, and of the final
     coordination line, 2026-12-08; (3) ✅ a granted boundary request
     redrawn by the player, and the boundary redrawn unasked between turns,
-    2026-12-09; (4) the measures not carried out yet, one at a time.
-    Then the UX/UI pass.
+    2026-12-09; (4) the measures not carried out yet, one at a time — the
+    line and point of departure ✅ 2026-12-09. Then the UX/UI pass.
 
     **⏳ TEMPORARY RULE, to be removed when step 4 is done:** an order
     with drawn measures the battle does not carry out yet is given, each

@@ -6628,6 +6628,48 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The line of departure, built and measured, 2026-12-09 (decision 134, step 4)
+
+The author's rulings (cards, 2026-12-09; README decision 134, *Step 4*):
+before H-hour the main body waits behind a drawn LD, in the nearest dead
+ground behind it where the form says dead ground; a platoon given a PD
+waits there; moving up is crossing.
+
+`jev-sim --scenario telAzekaAssault --opord ref:<plan> [--ld <m>] --tally
+--seed 1000 --n 200`: `--ld m` draws a 900 m LD square to the line of
+attack, m metres ahead of the company's foremost force. *Down*: men down
+a battle, attacker / defender. A cell's ±7.
+
+| Plan | LD drawn | Won | End turn | Down |
+|---|---|---|---|---|
+| A calibrated | none | 75.0% | 36 | 11.6 / 10.6 |
+| A calibrated | at the company's front | 65.5% | 34 | 11.4 / 10.1 |
+| A calibrated | 50 m ahead | 61.5% | 32 | 11.8 / 9.7 |
+| A calibrated | 150 m ahead | **39.5%** | 25 | 11.8 / 8.1 |
+| B deliberate | none | 48.5% | 35 | 12.8 / 9.6 |
+| B deliberate | 150 m ahead | **32.0%** | 26 | 13.7 / 8.8 |
+
+- **The further forward the line, the worse — and it is the ruling
+  working, not a fault.** The main body moves up to the line before
+  H-hour. At 150 m it waits some 250 m from the defence, in its sight:
+  dead ground is judged from where the plan puts the enemy, not where he
+  is. On seed 1003 it lost 13 men while held and the company broke on
+  turn 12; with no LD nobody was hit before H-hour. At the front the
+  east platoon only starts its attack 40–110 m nearer the enemy's flank,
+  and still loses 10 points. Moving up costs the same way (A + move-up
+  61.0%, step 2's table).
+- **A first build stacked squads on the same waiting places** (three on
+  one spot): 41.5% at 150 m. Spread 15 m apart, 39.5% — inside the ±7:
+  stacking was not the cause.
+- **Put to the author** with these figures (2026-12-09): **kept as
+  ruled** — where the LD is drawn is the player's choice, as the
+  assault position is. On this ground a drawn LD never pays; on ground
+  with dead ground forward of the start it may.
+- **The PD is not measured**: no reference plan gives one, and a PD's
+  place is the player's.
+- **Nothing drawn is as before**: `jev-sim --opord parity --seed 1000
+  --n 20`, 8 of 8 the same.
+
 ## The drawn measures, built and measured, 2026-12-08 (decision 134, step 2)
 
 The author's rulings (cards, 2026-12-08; README decision 134, *Step 2*):
