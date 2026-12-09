@@ -248,6 +248,11 @@ export class OrderedAttacker {
     return this.state.boundaryAnswers;
   }
 
+  /** The boundary in force as a line with its sides (`boundaryAsDrawn`): for the battle map. Undefined with none. */
+  boundaryInForce(): { line: Point[]; left: string[]; right: string[] } | undefined {
+    return this.task.boundary ? boundaryAsDrawn(this.task.boundary) : undefined;
+  }
+
   /** Every boundary the player redrew, in order (decision 134, step 3). */
   get boundaryRedraws(): readonly BoundaryRedrawn[] {
     return this.state.boundaryRedraws;

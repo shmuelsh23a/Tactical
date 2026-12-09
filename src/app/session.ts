@@ -2,7 +2,7 @@ import { canonicalJson, replayGame, stateDigest, type Game, type GameRecording, 
 import { ComputerAttacker, ComputerDefender, type AttackerSnapshot, type ComputerSnapshot } from "./computerSide.js";
 import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
-import { battleMarks, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
+import { battleChart, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
 import { MAX_DRAWN_POINTS } from "./order.js";
 import { hasLength } from "./polyline.js";
@@ -192,6 +192,9 @@ const isPoints = (x: unknown): boolean => Array.isArray(x) && x.every(isPoint);
 const isRecord = (x: unknown, value: (v: unknown) => boolean): boolean => isObject(x) && Object.values(x).every(value);
 const isHalf = (v: unknown): boolean => v === "west" || v === "east";
 
+/** Any map, for building the battle's picture once to see it can be built: what the edge clips is no matter here. */
+const GUARD_EXTENT = { width: 100_000, height: 100_000 };
+
 /**
  * An OPORD battle's part, every field the screen and the restore read before
  * the order itself is checked (`orderDecider`, at the restore). The screen
@@ -205,7 +208,7 @@ function isOpordSession(o: unknown, scenarioId: string): boolean {
   const s = o as unknown as OpordSession;
   try {
     orderOf(s.choices, scenarioId, s.attacker.side);
-    battleMarks(formMarks(s.places, s.choices), undefined, s.choices.lanes);
+    battleChart(s.places, s.choices, GUARD_EXTENT);
     return true;
   } catch {
     return false;
@@ -448,7 +451,9 @@ export function loadOrderDraft(scenarioId: string, side: Side, places: OrderGrou
     if (!isObject(raw) || raw.version !== ORDER_DRAFT_VERSION || raw.scenarioId !== scenarioId || !isChoicesShape(raw.choices)) return null;
     const choices = raw.choices as unknown as OrderChoices;
     orderOf(choices, scenarioId, side);
-    battleMarks(formMarks(places, choices), undefined, choices.lanes);
+    // The planning screen draws both: the form's own marks, and the chart the battle will show.
+    formMarks(places, choices);
+    battleChart(places, choices, GUARD_EXTENT);
     return choices;
   } catch {
     return null;

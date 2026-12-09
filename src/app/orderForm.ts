@@ -3,7 +3,7 @@ import type { ReferenceOrder } from "./referenceOrders.js";
 import type { Point, Side } from "../engine/index.js";
 import { BOUNDARY_SHORT_M, boundaryEnds, boundaryFrom, limitOfAdvanceFrom, sectorsFrom, type SectorHalf } from "./drill.js";
 import { HOLD_SHORT_M } from "./company.js";
-import { MAX_CHART_MEASURES, chartInForce, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
+import { MAX_CHART_MEASURES, chartInForce, drawnOnlyIds, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
 import { defaultName } from "./chartText.js";
 import { clipAreaToMap, clipSegmentToMap, hullRound, ringRound } from "./polyline.js";
 
@@ -305,8 +305,6 @@ export interface FormMark {
   chosen: boolean;
   /** A line's other end: the mark is drawn from `at` to here. */
   to?: { x: number; y: number };
-  /** A line with bends, every point of it: drawn in place of `at`–`to`. */
-  path?: { x: number; y: number }[];
 }
 
 const TARGET_NAMES = { centre: "מרכז", west: "מערב", east: "מזרח" } as const;
@@ -314,25 +312,43 @@ const HALF_NAMES = { west: "חצי מערבי", east: "חצי מזרחי" } as c
 const LANE_NAMES = { west: "נתיב מערבי", east: "נתיב מזרחי" } as const;
 
 /**
- * The order's lines kept on the map once it is given (decisions 130-132): the
- * limit of advance, the line between the sectors, and the boundary as it now
- * runs, redrawn when a request is granted.
+ * The order on the battle map once it is given (decisions 130-134), drawn as
+ * doctrine draws it (FM 1-02.2; the author, 2026-12-09): the chart, and the
+ * form's own measures as the chart would draw them (`drawSuggestions`) where
+ * the battle carries them out there — the objective, the limit of advance,
+ * the sectors, the checkpoint. Not the form's final coordination line or
+ * assault position: the drill holds short of the nearest enemy, not of a line,
+ * and moves up where the scouts found ground on the day, so a line or an
+ * outline drawn for them would show the player a place the company will not
+ * use. The boundary is the one in force, wherever redraws and granted
+ * requests have put it, with its sides as they now are, in the place of the
+ * one it replaces, so a boundary drawn and not carried out stays drawn, and
+ * marked as such (`drawnOnlyIds` reads the first one in force).
  */
-export function battleMarks(
-  marks: readonly FormMark[],
-  boundary: readonly { x: number; y: number }[] | undefined,
-  lanes: Readonly<Record<string, SectorHalf>>,
-  /** The boundary's label where it is not the form's lanes: a drawn line a granted request has moved. */
-  label?: string,
-): FormMark[] {
-  const kept = marks.filter((m) => m.kind === "loa" || m.kind === "sector");
-  if (!boundary || boundary.length < 2) return kept;
-  const line: FormMark = { id: "boundary", at: boundary[0]!, to: boundary[boundary.length - 1]!, label: label ?? boundaryLabel(lanes), kind: "boundary", chosen: true };
-  return [...kept, boundary.length > 2 ? { ...line, path: boundary.map((p) => ({ x: p.x, y: p.y })) } : line];
+export function battleChart(
+  ground: Parameters<typeof formMarks>[0],
+  all: OrderChoices,
+  extent: { width: number; height: number },
+  boundary?: { line: readonly Point[]; left: readonly string[]; right: readonly string[] },
+): ChartMeasure[] {
+  const own = new Set((all.chart ?? []).map((m) => m.id));
+  const drawn = drawSuggestions(ground, all, extent).filter((m) => own.has(m.id) || (m.kind !== "finalCoordinationLine" && m.kind !== "assaultPosition"));
+  const ignored = drawnOnlyIds(drawn);
+  const at = drawn.findIndex((m) => m.kind === "boundary" && !ignored.has(m.id));
+  const was = at >= 0 ? drawn[at] : undefined;
+  if (at >= 0) drawn.splice(at, 1);
+  if (!boundary || !soundPoints("line", boundary.line)) return drawn;
+  const line: ChartMeasure = {
+    id: was?.id ?? nextChartId(drawn),
+    kind: "boundary",
+    name: was?.name ?? defaultName(drawn, "boundary"),
+    points: boundary.line.map((p) => ({ x: p.x, y: p.y })),
+    left: [...boundary.left],
+    right: [...boundary.right],
+  };
+  drawn.splice(at >= 0 ? at : 0, 0, line);
+  return drawn;
 }
-
-/** A drawn boundary where a granted request has put it (decision 132), named on the battle map. */
-export const BOUNDARY_MOVED_HE = "גבול גזרה — כפי שהוזז";
 
 /** The boundary's label on the map: who is in which lane. */
 export function boundaryLabel(lanes: Readonly<Record<string, SectorHalf>>): string {

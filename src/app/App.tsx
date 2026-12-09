@@ -118,13 +118,12 @@ import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { validateOrder } from "./order.js";
 import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
-import { BOUNDARY_MOVED_HE, applyMark, battleMarks, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
+import { applyMark, battleChart, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
 import { orderObjective } from "./orderTask.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, drawnOnlyIds, soundPoints, type ChartMeasure } from "./chart.js";
-import { chartOnTurn } from "./orderText.js";
 import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
@@ -2164,14 +2163,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onMoveTo={handleMoveTo}
               onTargetAt={handleTargetAt}
               {...(opord && ordered.current && orderPlaces
-                ? // The order's lines stay on the map once it is given (decision 130), and so does its chart (decision 134).
-                  // A drawn boundary is the chart's to show — the one last redrawn, with its sides (step 3) — until a request granted
-                  // as the game suggests moves it: then where it now runs is drawn too.
+                ? // The order stays on the map once it is given (decision 130), drawn as doctrine draws it (FM 1-02.2; the author,
+                  // 2026-12-09): the chart and the form's measures alike, the boundary where it runs now, with its sides now.
                   {
-                    orderMarks: ordered.current.boundaryDrawn
-                      ? battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryDrawn.moved ? ordered.current.boundaryLine() : undefined, {}, BOUNDARY_MOVED_HE)
-                      : battleMarks(formMarks(orderPlaces, orderChoices), ordered.current.boundaryLine(), orderChoices.lanes),
-                    chart: chartOnTurn(chart, ordered.current.boundaryRedraws, game.turn),
+                    chart: battleChart(orderPlaces, orderChoices, { width: scn.mapWidth, height: scn.mapHeight }, ordered.current.boundaryInForce()),
                     chartToward: orderPlaces.objective,
                   }
                 : {})}

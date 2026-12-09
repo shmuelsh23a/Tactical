@@ -121,23 +121,16 @@ interface MapViewProps {
   alternatePositions?: readonly PreparedPosition[];
   /** The viewing side's ammunition caches (decision 127): its own only — a cache is concealed. */
   caches?: readonly AmmoCache[];
-  /**
-   * The order form's places (OPORD mode, decision 128): the observation
-   * points, flanks, last cover and fire-plan points the battle will offer,
-   * each clickable to choose it, the chosen ones marked.
-   */
-  orderMarks?: readonly OrderMark[];
   /** The battle chart's drawn measures (decision 134), and where a fire position's arrows point. */
   chart?: readonly ChartMeasure[];
   chartToward?: Point;
-  onOrderMark?: (id: string) => void;
   onSelectUnit: (id: string) => void;
   onFireAt: (id: string) => void;
   onMoveTo: (x: number, y: number) => void;
   onTargetAt: (x: number, y: number) => void;
 }
 
-/** A place the order form offers on the map. */
+/** A place the order form offers on the chart (`ChartTab`). */
 export interface OrderMark {
   id: string;
   at: Point;
@@ -146,8 +139,6 @@ export interface OrderMark {
   chosen: boolean;
   /** A line's other end: drawn from `at` to here (the limit of advance). */
   to?: Point;
-  /** A line with bends, every point of it, drawn in place of `at`–`to` (a drawn boundary a granted request has moved). */
-  path?: readonly Point[];
 }
 
 /**
@@ -318,35 +309,12 @@ export function MapView(props: MapViewProps) {
           </text>
         </g>
       ))}
-      {/* The chart under the order's own marks and the forces: its lines never take a click. */}
+      {/* The chart under the forces: its lines never take a click. */}
       <g className="chart-on-map">
         {(props.chart ?? []).map((m) => (
           <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} blocked={chartIgnored.has(m.id)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
         ))}
       </g>
-      {(props.orderMarks ?? []).map((m) => (
-        <g
-          key={`order-${m.id}`}
-          className={`order-mark order-${m.kind}${m.chosen ? " chosen" : ""}`}
-          onClick={(e) => {
-            // The mark, not the map under it: a click here chooses a place, it does not plan a target.
-            e.stopPropagation();
-            props.onOrderMark?.(m.id);
-          }}
-        >
-          {m.path ? (
-            <polyline points={m.path.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" />
-          ) : m.to ? (
-            <line x1={m.at.x} y1={m.at.y} x2={m.to.x} y2={m.to.y} />
-          ) : (
-            <circle cx={m.at.x} cy={m.at.y} r={m.kind === "objective" ? 40 : 22} />
-          )}
-          {/* The objective's name above it, clear of the fire plan's centre point drawn on it. */}
-          <text x={m.kind === "objective" ? m.at.x - 40 : m.at.x + 26} y={m.kind === "objective" ? m.at.y - 50 : m.at.y + 6}>
-            {m.label}
-          </text>
-        </g>
-      ))}
       {(props.alternatePositions ?? []).map((p) => {
         const owner = units.find((u) => u.id === p.forUnitId);
         return (
