@@ -4529,6 +4529,8 @@ on the stated reasoning, still awaiting the author's word.
       panel says so, and only refusing is offered. **The author accepted
       this for now** (2026-11-25): once lines are drawn on the battle
       chart, a granted change will mean the player redrawing the lines.
+      **Built 2026-12-09** (decision 134, step 3): the request is granted
+      as suggested, or the player redraws the line on the chart.
     - **Scouts are free until H-hour**: they go to the posts the order gave
       them; once the company goes, they are held like the rest.
     - **Measured** (docs/balance.md, *Boundaries*; plans A and B at 3:1
@@ -4843,9 +4845,9 @@ on the stated reasoning, still awaiting the author's word.
         a bent line is never sent further past it than it stands.
       - **A drawn boundary is read from its end nearer the start line**,
         and its lanes stop at its far end (past it nobody is in a lane),
-        as the form's stop 100 m short of the objective. A granted request
-        moves the whole drawn line sideways, bodily — until step 3, when
-        the player redraws it.
+        as the form's stop 100 m short of the objective. A request granted
+        as the game suggests moves the whole drawn line sideways, bodily;
+        the player may instead redraw it (step 3, below).
       - **A new boundary opens with each platoon on the side it starts
         on**; the sides' names (צד א the left as drawn, צד ב the right)
         are ours.
@@ -4957,6 +4959,63 @@ on the stated reasoning, still awaiting the author's word.
         which comes back when the drawing is deleted.
       - In the runner an order's own measures win over the command line's
         (`--loa`, `--sectors`, `--boundary`).
+
+    **Step 3: a boundary request redrawn by the player** (the author,
+    2026-12-09, four cards).
+    - **The author's rulings:**
+      - **Suggested or redraw.** A platoon's request (decision 132) is
+        answered by one of three: *אשר כפי שהמשחק מציע* (the game's
+        sideways move, one click, as before), *שרטט מחדש* (the chart opens
+        on the boundary with the suggested line already drawn, to move or
+        draw anew), or *דחה*.
+      - **The form's boundary the same way.** A boundary of the form's
+        (west and east lanes, a straight line) is redrawn on the chart as
+        a drawn one is, and from then on it is a drawn line; west and east
+        stay the platoons' sides.
+      - **Any line.** Whatever line the player draws is taken (a line 1 m
+        long or more, as the chart takes any); a force left on the wrong
+        side of it is brought back into its own lane, as one out of its
+        lane always is. A badly drawn line is the plan's mistake.
+      - **Also unasked.** Between turns a button, *שרטט מחדש את גבול
+        הגזרה*, opens the chart on the boundary to redraw it at will — the
+        door to FRAGORDs, for this one measure.
+    - **Built** (`drill.ts` `redrawBoundary`, `boundaryAsDrawn`;
+      `orderedAttacker.ts` `suggestedRedraw`, `redraw`;
+      `components/ChartTab.tsx`'s `redraw` mode; `App.tsx`): the chart
+      screen takes the battle map's place, showing the forces where they
+      stand, the line (with its sides), and the place the platoon asked to
+      go to marked. *שרטט קו חדש* draws a line in place of the one there;
+      *אשר את הקו* puts it in force, *ביטול* leaves the line as it was.
+      The redrawn line answers the request (granted, logged *גבול הגזרה
+      שורטט מחדש, לבקשת מחלקה …*); unasked it is logged *ביוזמת המפקד*.
+      Every redraw is kept with its turn, its line and its sides: in a
+      saved battle (it resumes the same), in the recording, in the
+      debrief's list of what was done against the order, and on the
+      battle map and the debrief's map (from its turn on) with its sides.
+      A later grant moves the redrawn line sideways, as it moves any drawn
+      one, and the battle map draws where it now runs beside it. A line
+      with no length is not taken (the confirm is off, and the drill
+      refuses it).
+    - **Measured:** nothing to measure — the headless runner answers as
+      before (`--boundary-requests grant|refuse`, the sideways move), so
+      no table moves; the parity run is unchanged.
+    - **⚠️ Ours:**
+      - **A redraw that leaves the place asked for still across** grants
+        the request (the line was redrawn) but the platoon waits as after
+        a refusal — no new request until 5 turns after it asked — and the
+        log and the debrief say so.
+      - **The unasked button is there only when the order has a
+        boundary**; a boundary cannot be added in the battle.
+      - **The sides may be given anew** in the redraw, a platoon freed or
+        put on the other side, as on the planning chart. A new line drawn
+        in the redraw opens with each platoon the old line had a side for
+        on the side it stands on now; a platoon the old line left free
+        stays free.
+      - **The redraw does not delete**: the one line is moved or drawn
+        anew, never left out.
+      - **The debrief's map draws the line last redrawn** by the step on
+        screen, not a later sideways grant of it — as it draws a boundary
+        drawn on the chart where it was drawn, not where grants moved it.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 
@@ -5310,8 +5369,9 @@ Each is intended to be an independent, toggleable module:
     **The drawn battle chart (decision 134), in four steps:** (1) ✅ the
     tabs and the drawing tools, 2026-11-30; (2) ✅ the battle reads the
     drawn form of the measures it already carried out, and of the final
-    coordination line, 2026-12-08; (3) a granted boundary request redrawn
-    by the player; (4) the measures not carried out yet, one at a time.
+    coordination line, 2026-12-08; (3) ✅ a granted boundary request
+    redrawn by the player, and the boundary redrawn unasked between turns,
+    2026-12-09; (4) the measures not carried out yet, one at a time.
     Then the UX/UI pass.
 
     **⏳ TEMPORARY RULE, to be removed when step 4 is done:** an order
