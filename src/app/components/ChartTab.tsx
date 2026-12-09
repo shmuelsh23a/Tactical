@@ -31,7 +31,7 @@ import {
   type SnapKind,
   type SnapSources,
 } from "../chart.js";
-import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
 import { MAX_NAME_LENGTH, type FscmType } from "../order.js";
@@ -713,7 +713,7 @@ export function ChartTab(props: ChartTabProps) {
                 ))}
               </div>
             )}
-            {ignored.has(selected.id) ? <p className="hint warn">{DRAWN_ONLY_HE}</p> : DRAWN_MEANING_HE[selected.kind] && <p className="hint">{DRAWN_MEANING_HE[selected.kind]}</p>}
+            {ignored.has(selected.id) ? <p className="hint warn">{DRAWN_ONLY_WHY_HE[selected.kind] ?? DRAWN_ONLY_HE}</p> : DRAWN_MEANING_HE[selected.kind] && <p className="hint">{DRAWN_MEANING_HE[selected.kind]}</p>}
             <div className="chart-tool-row">
               {shapeOf(selected) !== "point" && (
                 <button onClick={() => edit((m) => ({ ...m, points: smooth(m.points, shapeOf(m) === "area", z) }))} disabled={selected.points.length < 3}>

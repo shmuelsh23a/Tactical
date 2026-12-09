@@ -153,6 +153,8 @@ export function isDrillSnapshot(d: unknown): boolean {
     (d.routeAt === undefined || isPairs(d.routeAt, isIndex)) &&
     (d.assaultPosts === undefined || isPairs(d.assaultPosts, isPoint)) &&
     (d.passedAssaultPosition === undefined || isStringArray(d.passedAssaultPosition)) &&
+    (d.departurePosts === undefined || isPairs(d.departurePosts, (v) => v === null || isPoint(v))) &&
+    (d.passedDeparture === undefined || isStringArray(d.passedDeparture)) &&
     (d.supportPosts === undefined || isPairs(d.supportPosts, isPoint)) &&
     (d.supportReleased === undefined || typeof d.supportReleased === "boolean")
   );
@@ -184,6 +186,7 @@ function isCompanySnapshot(c: unknown): boolean {
     typeof c.holdingShort === "boolean" &&
     typeof c.firesLifted === "boolean" &&
     typeof c.movedUp === "boolean" &&
+    (c.movedUpSquads === undefined || isStringArray(c.movedUpSquads)) &&
     (c.via === undefined || isPoint(c.via)) &&
     (c.released === undefined || isCount(c.released))
   );

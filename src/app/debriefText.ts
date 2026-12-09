@@ -1335,7 +1335,11 @@ export function orderProblemHe(p: OrderProblem): string {
     formNotYet: () =>
       p.kind === "limitOfAdvance"
         ? `${kind}: קו משורטט, או מרחק של ${LOA_RANGE_M.min} עד ${LOA_RANGE_M.max} מ' מעבר ליעד`
-        : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
+        : p.kind === "lineOfDeparture"
+          ? `${kind}: קו היציאה שהתרחיש נותן, או קו משורטט במפת הקרב`
+          : p.kind === "pointOfDeparture"
+            ? `${kind}: רק נקודה משורטטת שניתנה לה מחלקה, על קו היציאה אם שורטט`
+            : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
     onlyOneCheckpoint: () => "נקודת ציון אחת שהמשחק מציע, או נקודות משורטטות כמסלול — לא שתיהן",
     oneObjective: () => "יעד אחד לפלוגה, לעת עתה",
     oneAssaultPosition: () => "עמדת הסתערות אחת לפלוגה",
@@ -1343,6 +1347,7 @@ export function orderProblemHe(p: OrderProblem): string {
     oneLimitOfAdvance: () => "קו גבול התקדמות אחד לפלוגה",
     oneSectorAPlatoon: () => `מחלקה ${p.name}: גזרת אש ראשית אחת למחלקה`,
     oneBoundary: () => "גבול גזרה אחד לפלוגה",
+    oneLineOfDeparture: () => "קו יציאה אחד לפלוגה",
     boundaryEmpty: () => "גבול גזרה בלי מחלקה שקיבלה נתיב",
     triggerMissing: () => `${where}: לא נקבע מתי`,
     triggerEmpty: () => `${where}: תנאי ריק`,

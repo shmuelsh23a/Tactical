@@ -1,6 +1,6 @@
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
-import type { FscmType } from "./order.js";
+import { PD_OFF_LINE_M, type FscmType } from "./order.js";
 
 /**
  * The battle chart's words (decision 134), Hebrew only for now. The measures'
@@ -61,6 +61,15 @@ export const MOVE_UP_DRAWN_HE = { up: "— אל העמדה המשורטטת במ
 /** A draft with the points for its shape that is still no drawing: why it cannot be finished. */
 export const TOO_SMALL_HE: Readonly<Record<"point" | "line" | "area", string>> = { point: "", line: "· הקו קצר מדי", area: "· אין שטח בתוך התחום" };
 export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצע: מוצג בקרב ובתחקיר, אך הכוחות אינם פועלים לפיו.";
+/**
+ * Why a drawn measure the battle does carry out is drawn only, for the kinds
+ * whose drawn form is carried out only as the author ruled (decision 134,
+ * step 4): shown beside the mark, so it is not read as "not yet".
+ */
+export const DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
+  lineOfDeparture: "קו יציאה אחד לפלוגה: הראשון שמשורטט בתוקף",
+  pointOfDeparture: `נקודת יציאה בתוקף רק כשניתנה לה מחלקה, אחת לכל מחלקה, ועל קו היציאה המשורטט — עד ${PD_OFF_LINE_M} מ' ממנו`,
+};
 
 /**
  * A drawn boundary's two sides (decision 134, step 2; the author, 2026-12-08:

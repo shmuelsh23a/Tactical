@@ -1,5 +1,5 @@
 import { drawnOnlyIds, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
-import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, kindHe } from "../chartText.js";
+import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, DRAWN_ONLY_WHY_HE, kindHe } from "../chartText.js";
 import { MAX_NAME_LENGTH } from "../order.js";
 
 /**
@@ -44,7 +44,12 @@ export function ChartList({
                   ))}
                 </select>
               )}
-              {ignored.has(m.id) && <span className="tag tag-drawn-only">{DRAWN_ONLY_SHORT_HE}</span>}
+              {ignored.has(m.id) && (
+                <span className="tag tag-drawn-only" title={DRAWN_ONLY_WHY_HE[m.kind]}>
+                  {DRAWN_ONLY_SHORT_HE}
+                </span>
+              )}
+              {ignored.has(m.id) && DRAWN_ONLY_WHY_HE[m.kind] && <span className="muted">{DRAWN_ONLY_WHY_HE[m.kind]}</span>}
               <button className="btn-ghost" onClick={() => onShow(m.id)}>
                 הצג במפה
               </button>

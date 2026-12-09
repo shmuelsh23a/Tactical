@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { Game, makeInfantry, pointInPolygon, type Point } from "../engine/index.js";
+import { Game, makeInfantry, pointInPolygon, stateDigest, type Point } from "../engine/index.js";
 import { finishedPoints, isChart, sideOf, sidesByStart, soundPoints, withMeasure, withPointAt, withSide, type ChartMeasure } from "./chart.js";
 import type { CompanyOrders } from "./company.js";
 import { ComputerDefender } from "./computerSide.js";
 import {
+  DEPARTURE_BEHIND_M,
+  DEPARTURE_CLEAR_M,
+  DEPARTURE_SPREAD_M,
   DOCTRINAL_DRILL,
   DrillState,
   PLAIN_SCRIPT,
@@ -25,7 +28,7 @@ import {
   type SquadDrill,
 } from "./drill.js";
 import { buildActivations } from "./hotseat.js";
-import { MAX_DRAWN_COORD_M, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { MAX_DRAWN_COORD_M, PD_OFF_LINE_M, drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { SUGGESTED, choicesOf, defaultChoices, drawSuggestions, formInForce, formMarks, orderOf, replacedByChart, type OrderChoices } from "./orderForm.js";
 import { HELD_AT_LINE_M, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
@@ -661,7 +664,7 @@ describe("the order form beside the chart (decision 134, step 2)", () => {
     const drawn = order({ ...FORM, chart });
     expect(validateOrder(drawn, ground.platoons)).toEqual([]);
     // Every one of them in force, and none of the form's own of those kinds left beside it.
-    expect(replacedByChart(chart)).toEqual({ objective: true, assaultPosition: true, finalCoordinationLine: true, limitOfAdvance: true, boundary: true, checkpoint: true, support: [], sectors: ["BLUE-1"] });
+    expect(replacedByChart(chart)).toEqual({ lineOfDeparture: false, objective: true, assaultPosition: true, finalCoordinationLine: true, limitOfAdvance: true, boundary: true, checkpoint: true, support: [], sectors: ["BLUE-1"] });
     // …but for "move up", which a drawn assault position does not switch off: the drawing says where, the form when.
     expect(formInForce({ ...FORM, chart })).toMatchObject({ lanes: {}, loa: 0, holdShort: false, moveUp: "found", axis: "straight", sectors: {} });
     const aps = drawn.execution.measures.filter((m) => m.kind === "assaultPosition");
@@ -1051,4 +1054,193 @@ describe("what the review's second round found (2026-12-08)", () => {
     expect(spotsInside(thin, 10, 0).filter((p) => pointInPolygon(p, thin))).toEqual([]);
     expect(pointInPolygon(middleOf(thin), thin)).toBe(true);
   });
+});
+
+describe("the drawn line and point of departure (decision 134, step 4; the author, 2026-12-09)", () => {
+  const order = (c: OrderChoices) => orderOf(c, listing.id, "BLUE", 60);
+  const H = 8;
+  const choices = (chart: ChartMeasure[], over: Partial<OrderChoices> = {}): OrderChoices => ({ ...defaultChoices(REFERENCE_ORDERS), hHour: { kind: "fixed", turns: H }, chart, ...over });
+  /** A battle on the tel, seed 1001, turn by turn: `each` sees the game, the attacker, the turn and whether the company still holds. */
+  function play(written: CompanyOrder, turns: number, each: (g: Game, o: OrderedAttacker, turn: number, holding: boolean) => void = () => {}) {
+    const b = listing.build(1001);
+    const g = b.game;
+    const defender = new ComputerDefender(g, "RED", b);
+    defender.plan(g);
+    const ordered = new OrderedAttacker(g, "BLUE", written, b, listing.brief, b.reserves ?? []);
+    g.beginTurn();
+    for (let turn = 1; turn <= turns; turn++) {
+      for (const act of buildActivations(g.initiativeOrder)) {
+        if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
+        const side = act.side === "BLUE" ? ordered : defender;
+        if (act.phase === "targeting") side.targeting(g);
+        else if (act.phase === "movement") side.movement(g);
+        else side.combat(g);
+      }
+      ordered.heard(g.advanceToPhase("initiative").resolved);
+      each(g, ordered, turn, (ordered as unknown as { task: DrillTask }).task.company?.hold ?? false);
+    }
+    return { g, ordered };
+  }
+  /** The BLUE company's front at the start: the least y of its forces (the objective is up the map). */
+  const front = (): number => Math.min(...listing.build(1001).game.units.filter((u) => u.side === "BLUE").map((u) => u.position.y));
+  const across = (y: number): Point[] => [{ x: 50, y }, { x: 950, y }];
+
+  it("writes a drawn line in place of the start line, carries out a point given a platoon, and refuses what does not fit", () => {
+    const ld: ChartMeasure = { id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(700) };
+    const pd: ChartMeasure = { id: "m2", kind: "pointOfDeparture", name: "נקודת יציאה 1", platoon: "BLUE-1", points: [{ x: 400, y: 720 }] };
+    const o = order(choices([ld, pd]));
+    expect(o.execution.measures.filter((m) => m.kind === "lineOfDeparture")).toEqual([{ kind: "lineOfDeparture", at: { name: "קו יציאה 1", points: across(700) } }]);
+    expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+    expect(drawnOnlyMeasures(o)).toEqual([]);
+    const task = orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 });
+    expect(task.pointsOfDeparture).toEqual({ "BLUE-1": { x: 400, y: 720 } });
+    // The objective's side is past it: the company's below, the objective above.
+    expect(pastLimit(task.lineOfDeparture!, { x: 500, y: 600 })).toBeGreaterThan(0);
+    expect(pastLimit(task.lineOfDeparture!, { x: 500, y: 800 })).toBeLessThan(0);
+    // A point with no platoon is drawn only; a second drawn line is too; a second point for the same platoon too.
+    const { platoon: _p, ...free } = pd;
+    expect(drawnOnlyMeasures(order(choices([ld, free])))).toHaveLength(1);
+    expect(drawnOnlyMeasures(order(choices([ld, { ...ld, id: "m3", name: "קו יציאה 2" }])))).toHaveLength(1);
+    expect(drawnOnlyMeasures(order(choices([ld, pd, { ...pd, id: "m3", name: "נקודת יציאה 2" }])))).toHaveLength(1);
+    // A file with the start line and a drawn line both, or a point for a platoon the side has not, is refused.
+    const both = { ...o, execution: { ...o.execution, measures: [{ kind: "lineOfDeparture" as const, at: { suggested: "startLine" as const } }, ...o.execution.measures] } };
+    expect(validateOrder(both, ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code)).toEqual(["oneLineOfDeparture"]);
+    expect(validateOrder(order(choices([ld, { ...pd, platoon: "BLUE-9" }])), ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code)).toEqual(["noSuchPlatoon"]);
+    // The form's own order with two lines drawn is valid: the second is drawn only, never a second line in force.
+    expect(validateOrder(order(choices([ld, { ...ld, id: "m3", name: "קו יציאה 2", points: across(650) }])), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+    // A point off the drawn line is not where the platoon crosses it: drawn only (the author, 2026-12-09); on it within PD_OFF_LINE_M it holds.
+    // With no line drawn, a point anywhere stands in for one.
+    const off = { ...pd, points: [{ x: 400, y: 700 + PD_OFF_LINE_M + 30 }] };
+    expect(drawnOnlyMeasures(order(choices([ld, off])))).toHaveLength(1);
+    expect(drawnOnlyMeasures(order(choices([ld, { ...pd, points: [{ x: 400, y: 700 + PD_OFF_LINE_M - 5 }] }])))).toEqual([]);
+    expect(drawnOnlyMeasures(order(choices([off])))).toEqual([]);
+  });
+
+  it("holds the main body behind a line drawn ahead until H-hour, in dead ground behind it, and lets only the scouts cross; then it goes", () => {
+    const y = front() - 150;
+    const o = order(choices([{ id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(y) }]));
+    const ld = orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 }).lineOfDeparture!;
+    let held = 0;
+    let crossedAfter = 0;
+    const { ordered } = play(o, H + 14, (g, ord, turn, holding) => {
+      const posts = new Map(ord.snapshot().drill.departurePosts ?? []);
+      const main = g.units.filter((u) => u.side === "BLUE" && u.kind === "infantry" && posts.get(u.id));
+      if (holding) {
+        held = turn;
+        for (const u of main) expect(pastLimit(ld, u.position), `${u.id} turn ${turn}`).toBeLessThanOrEqual(0);
+      } else crossedAfter = Math.max(crossedAfter, main.filter((u) => pastLimit(ld, u.position) > 0).length);
+    });
+    const posts = ordered.snapshot().drill.departurePosts ?? [];
+    // Every one of the main body was given a place behind the line, none across it at the start; and the scouts were not.
+    expect(posts.length).toBeGreaterThanOrEqual(4);
+    for (const [id, p] of posts) {
+      expect(p, id).not.toBeNull();
+      expect(pastLimit(ld, p!), id).toBeLessThanOrEqual(-DEPARTURE_BEHIND_M + 1e-6);
+    }
+    const scouts = ordered.snapshot().asked.company?.scouts.map(([id]) => id) ?? [];
+    expect(scouts.length).toBeGreaterThan(0);
+    expect(posts.some(([id]) => scouts.includes(id))).toBe(false);
+    expect(held).toBeGreaterThanOrEqual(1);
+    expect(crossedAfter).toBeGreaterThanOrEqual(3);
+    // A save reads back what it carries, and refuses a place that is not one.
+    const memory = ordered.snapshot().drill;
+    expect(isDrillSnapshot(JSON.parse(JSON.stringify(memory)))).toBe(true);
+    expect(isDrillSnapshot({ ...memory, departurePosts: [["BLUE-1-1", 5]] })).toBe(false);
+    expect(isDrillSnapshot({ ...memory, passedDeparture: [7] })).toBe(false);
+  }, 240_000);
+
+  it("leaves a force already past the line where the order puts it: drawn behind the whole company, it is the battle with none drawn", () => {
+    const behind = order(choices([{ id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(990) }]));
+    const none = order(choices([]));
+    const a = play(behind, 16);
+    const b = play(none, 16);
+    expect(a.ordered.snapshot().drill.departurePosts?.every(([, p]) => p === null)).toBe(true);
+    expect(stateDigest(a.g)).toBe(stateDigest(b.g));
+  }, 240_000);
+
+  it("waits a platoon at its drawn point and sends it by there at H-hour, the rest behind the line", () => {
+    const y = front() - 150;
+    const start = listing.build(1001).game.units.filter((u) => u.side === "BLUE" && u.id.startsWith("BLUE-1-"));
+    const at = { x: start.reduce((t, u) => t + u.position.x, 0) / start.length + 120, y: y + 40 };
+    const o = order(choices([
+      { id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(y) },
+      { id: "m2", kind: "pointOfDeparture", name: "נקודת יציאה 1", platoon: "BLUE-1", points: [at] },
+    ]));
+    // Where each of the platoon stood on the last turn the company held, against its place there.
+    let lastHeld: Map<string, Point> = new Map();
+    const { ordered } = play(o, H + 14, (g, _o, _t, holding) => {
+      // A squad put out of the fight is carried back, not waiting: only those still fighting.
+      if (holding) lastHeld = new Map(g.units.filter((u) => u.id.startsWith("BLUE-1-") && !u.neutralized).map((u) => [u.id, { ...u.position }]));
+    });
+    const memory = ordered.snapshot().drill;
+    const own = (memory.departurePosts ?? []).filter(([id]) => id.startsWith("BLUE-1-"));
+    // It waited at its point: by H-hour each squad still fighting was at its place there.
+    expect(own.filter(([id]) => lastHeld.has(id)).length).toBeGreaterThanOrEqual(2);
+    for (const [id, p] of own) if (lastHeld.has(id)) expect(Math.hypot(lastHeld.get(id)!.x - p!.x, lastHeld.get(id)!.y - p!.y), id).toBeLessThanOrEqual(30);
+    expect(own.length).toBeGreaterThanOrEqual(1);
+    // Each at its place in the platoon there, moved at most DEPARTURE_CLEAR_M to be clear of another squad's.
+    for (const [id, p] of own) expect(Math.hypot(p!.x - at.x, p!.y - at.y), id).toBeLessThanOrEqual(DEPARTURE_SPREAD_M + DEPARTURE_CLEAR_M + 1e-6);
+    for (const [a, p] of own) for (const [b, q] of own) if (a < b) expect(Math.hypot(p!.x - q!.x, p!.y - q!.y), `${a} ${b}`).toBeGreaterThanOrEqual(15);
+    // The other platoons' places are behind the line, not at the point.
+    expect((memory.departurePosts ?? []).filter(([id, p]) => !id.startsWith("BLUE-1-") && p && Math.hypot(p.x - at.x, p.y - at.y) <= DEPARTURE_SPREAD_M)).toEqual([]);
+    expect(memory.passedDeparture?.filter((id) => id.startsWith("BLUE-1-")).length).toBeGreaterThanOrEqual(1);
+    expect(memory.passedDeparture?.some((id) => !id.startsWith("BLUE-1-"))).toBe(false);
+  }, 240_000);
+
+  it("lets the company move up past the line before H-hour: moving up is the crossing (the author)", () => {
+    const y = front() - 150;
+    const ldLine = across(y);
+    const o = order(choices([{ id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: ldLine }], { moveUp: "atOnce", hHour: { kind: "fixed", turns: 30 } }));
+    const ld = orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 }).lineOfDeparture!;
+    let acrossWhileHeld = 0;
+    play(o, 20, (g, _o, _t, holding) => {
+      if (holding) acrossWhileHeld = Math.max(acrossWhileHeld, g.units.filter((u) => u.side === "BLUE" && u.kind === "infantry" && pastLimit(ld, u.position) > 0).length);
+    });
+    expect(acrossWhileHeld).toBeGreaterThanOrEqual(3);
+  }, 240_000);
+
+  it("does not send a platoon that moved up back to its point of departure: moving up is the crossing", () => {
+    const y = front() - 150;
+    const start = listing.build(1001).game.units.filter((u) => u.side === "BLUE" && u.id.startsWith("BLUE-1-"));
+    const at = { x: start.reduce((t, u) => t + u.position.x, 0) / start.length, y: y + 30 };
+    const o = order(choices([
+      { id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(y) },
+      { id: "m2", kind: "pointOfDeparture", name: "נקודת יציאה 1", platoon: "BLUE-1", points: [at] },
+    ], { moveUp: "atOnce", hHour: { kind: "fixed", turns: 12 } }));
+    let releasedAt = 0;
+    const backAtPoint: string[] = [];
+    const { ordered } = play(o, 20, (g, ord, turn, holding) => {
+      if (holding) return;
+      releasedAt ||= turn;
+      const moved = new Set(ord.snapshot().asked.company?.movedUpSquads ?? []);
+      for (const u of g.units) if (moved.has(u.id) && u.id.startsWith("BLUE-1-") && turn > releasedAt + 1 && Math.hypot(u.position.x - at.x, u.position.y - at.y) <= 30) backAtPoint.push(`${u.id} turn ${turn}`);
+    });
+    const moved = ordered.snapshot().asked.company?.movedUpSquads ?? [];
+    expect(moved.some((id) => id.startsWith("BLUE-1-"))).toBe(true);
+    expect(releasedAt).toBeGreaterThan(0);
+    expect(backAtPoint).toEqual([]);
+    for (const id of moved.filter((id) => id.startsWith("BLUE-1-"))) expect(ordered.snapshot().drill.passedDeparture, id).toContain(id);
+  }, 240_000);
+
+  it("with no scouts the company goes at once, each platoon by its point of departure (the author, 2026-12-09)", () => {
+    const y = front() - 150;
+    const start = listing.build(1001).game.units.filter((u) => u.side === "BLUE" && u.id.startsWith("BLUE-1-"));
+    const at = { x: start.reduce((t, u) => t + u.position.x, 0) / start.length + 120, y: y + 30 };
+    const o = order(choices([
+      { id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: across(y) },
+      { id: "m2", kind: "pointOfDeparture", name: "נקודת יציאה 1", platoon: "BLUE-1", points: [at] },
+    ], { scouts: 0 }));
+    let held = false;
+    let nearest = Infinity;
+    const { ordered } = play(o, 12, (g, _o, _t, holding) => {
+      held ||= holding;
+      for (const u of g.units) if (u.id.startsWith("BLUE-1-")) nearest = Math.min(nearest, Math.hypot(u.position.x - at.x, u.position.y - at.y));
+    });
+    expect(held).toBe(false);
+    const memory = ordered.snapshot().drill;
+    // Only the platoon's own places were chosen — at its point — and it went by there.
+    expect((memory.departurePosts ?? []).every(([id]) => id.startsWith("BLUE-1-"))).toBe(true);
+    expect(nearest).toBeLessThanOrEqual(DEPARTURE_SPREAD_M + DEPARTURE_CLEAR_M);
+    expect(memory.passedDeparture?.some((id) => id.startsWith("BLUE-1-"))).toBe(true);
+  }, 240_000);
 });

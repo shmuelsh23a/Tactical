@@ -72,6 +72,8 @@ function everyMeasure(): ChartMeasure[] {
       ...(needsPlatoon(m.kind) ? { platoon: "BLUE-2" } : {}),
       // A boundary's two sides, each given a platoon (decision 134, step 2).
       ...(m.kind === "boundary" ? { left: ["BLUE-1"], right: ["BLUE-3"] } : {}),
+      // A point of departure on the line of departure, where the platoon crosses it (decision 134, step 4).
+      ...(m.kind === "pointOfDeparture" ? { points: [{ ...POINTS.line[1]! }] } : {}),
     });
   };
   for (const kind of CHART_KINDS) add({ kind });
@@ -150,8 +152,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the eight kinds the battle now carries out as drawn (step 2), and on every other still.
-    const acted = ["boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure — and
+    // on every other still.
+    const acted = ["lineOfDeparture", "boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.

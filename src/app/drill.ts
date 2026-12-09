@@ -605,6 +605,23 @@ export interface DrillTask {
    * {@link HOLD_SHORT_M} from the enemy. Absent: that distance, as before.
    */
   finalCoordinationLine?: LimitOfAdvance;
+  /**
+   * The order's drawn line of departure (decision 134, step 4; the author,
+   * 2026-12-09), its "past" side the objective's (`departureAlong`): before
+   * H-hour the main body waits behind it — in the nearest dead ground behind
+   * it where the order says to wait in dead ground, else at the line — and
+   * only the scouts cross it; a force past it at the start counts as across
+   * and waits where the order puts it. Moving up to the assault position is
+   * the crossing (the author). Absent: the scenario's start line, as before.
+   */
+  lineOfDeparture?: LimitOfAdvance;
+  /**
+   * Each platoon's drawn point of departure (decision 134, step 4; the
+   * author, 2026-12-09: "a platoon's crossing"): the platoon waits at it
+   * before H-hour and, once let go, goes by it before anything else, unless
+   * the enemy is already close ({@link DEPARTURE_ENEMY_NEAR_M}).
+   */
+  pointsOfDeparture?: Readonly<Record<string, Point>>;
 }
 
 /** Whether a point is on the objective: inside its drawn outline, or with none within `within` metres of its centre. */
@@ -771,6 +788,101 @@ export function limitOfAdvanceFrom(from: Point, objective: Point, metres: number
   const d = distance(from, objective) || 1;
   const beyond = { x: (objective.x - from.x) / d, y: (objective.y - from.y) / d };
   return { at: { x: objective.x + beyond.x * metres, y: objective.y + beyond.y * metres }, beyond, halfWidth: LOA_HALF_WIDTH_M };
+}
+
+/**
+ * A drawn line of departure as the drill reads it (decision 134, step 4): its
+ * "past" side the one the objective is on — not the one the company starts
+ * on, since a line drawn behind the company still has the objective beyond it.
+ */
+export function departureAlong(line: readonly Point[], objective: Point): LimitOfAdvance {
+  const pts = line.map((p) => ({ x: p.x, y: p.y }));
+  const side = against(pts, objective).left >= 0 ? 1 : -1;
+  const at = nearestOnLine(pts, objective);
+  const n = against(pts, at).normal;
+  return { at, beyond: { x: n.x * side, y: n.y * side }, halfWidth: LOA_HALF_WIDTH_M, line: pts, side };
+}
+
+/** How far behind a drawn line of departure the main body waits when it waits at the line itself (ours). */
+export const DEPARTURE_BEHIND_M = 15;
+/** A point of departure is not gone back to by a force with a known enemy nearer than this (ours: the drill's own 250 m for leaving its axis). */
+export const DEPARTURE_ENEMY_NEAR_M = 250;
+/** How far from its platoon's point of departure a squad waits: its place in the platoon at the start, at most this (ours). */
+export const DEPARTURE_SPREAD_M = 25;
+/** How far further a squad's place by its point of departure may move to be clear of another squad's (ours). */
+export const DEPARTURE_CLEAR_M = 30;
+
+/**
+ * Where `u` waits for H-hour by the order's drawn line or point of departure
+ * (decision 134, step 4), chosen the first time it is asked and kept: at its
+ * platoon's point of departure, at its own place in the platoon there; else
+ * behind the drawn line — in the nearest dead ground behind it out of sight
+ * of where the plan puts the enemy, where the order says to wait in dead
+ * ground, else {@link DEPARTURE_BEHIND_M} behind the line's nearest point.
+ * Null: past the line already (the author: "already crossed"), or neither
+ * drawn — it waits where the order puts it.
+ */
+function departurePostFor(game: Game, task: DrillTask, state: DrillState, u: Unit, company: CompanyOrders): Point | null {
+  if (state.departurePosts.has(u.id)) return state.departurePosts.get(u.id)!;
+  let post: Point | null = null;
+  const taken = [...state.departurePosts.values()].filter((p): p is Point => p !== null);
+  const platoon = platoonIn(company, u.id);
+  const pd = platoon ? task.pointsOfDeparture?.[platoon] : undefined;
+  const ld = task.lineOfDeparture;
+  if (pd) {
+    // Its place in the platoon: the squad's offset from the platoon's middle at the start, no further than the spread.
+    const own = game.units.filter((o) => o.side === u.side && o.kind !== "command" && platoonIn(company, o.id) === platoon);
+    const mid = own.length ? { x: own.reduce((t, o) => t + o.position.x, 0) / own.length, y: own.reduce((t, o) => t + o.position.y, 0) / own.length } : u.position;
+    const off = { x: u.position.x - mid.x, y: u.position.y - mid.y };
+    const d = Math.hypot(off.x, off.y);
+    const k = d > DEPARTURE_SPREAD_M ? DEPARTURE_SPREAD_M / d : 1;
+    const at = { x: pd.x + off.x * k, y: pd.y + off.y * k };
+    // Not on top of another squad's place there: the nearest clear spot (two squads may start on one spot).
+    post = clearSpot(at, taken, task.extent, DEPARTURE_CLEAR_M, 10, () => true) ?? at;
+  } else if (ld?.line && pastLimit(ld, u.position) < 0) {
+    const on = nearestOnLine(ld.line, u.position);
+    const back = beyondAt(ld, on);
+    const from = { x: on.x - back.x * DEPARTURE_BEHIND_M, y: on.y - back.y * DEPARTURE_BEHIND_M };
+    const behind = (p: Point) => pastLimit(ld, p) <= -DEPARTURE_BEHIND_M;
+    const watchers = company.suspected ?? [task.objective];
+    const terrain = game.terrain;
+    const hidden =
+      company.waitInDeadGround && terrain && watchers.length ? clearSpot(from, taken, task.extent, 300, 20, (p) => behind(p) && isDeadGround({ terrain, watchers }, p)) : undefined;
+    post = hidden ?? clearSpot(from, taken, task.extent, 300, 20, behind) ?? from;
+  }
+  state.departurePosts.set(u.id, post);
+  return post;
+}
+
+/**
+ * The spot nearest `from` within `radius`, on a grid of `step`, on the map,
+ * that `ok` takes and that is {@link DRAWN_POST_GAP_M} or more from every
+ * place `taken` — so squads waiting by a line or a point of departure are not
+ * stacked on one spot; undefined when there is none.
+ */
+function clearSpot(from: Point, taken: readonly Point[], extent: { width: number; height: number } | undefined, radius: number, step: number, ok: (p: Point) => boolean): Point | undefined {
+  const spots: Point[] = [];
+  for (let dy = -radius; dy <= radius; dy += step)
+    for (let dx = -radius; dx <= radius; dx += step) {
+      const p = { x: from.x + dx, y: from.y + dy };
+      if (Math.hypot(dx, dy) > radius) continue;
+      if (extent && (p.x < 0 || p.y < 0 || p.x > extent.width || p.y > extent.height)) continue;
+      spots.push(p);
+    }
+  spots.sort((a, b) => distance(a, from) - distance(b, from) || a.y - b.y || a.x - b.x);
+  return spots.find((p) => taken.every((t) => distance(t, p) >= DRAWN_POST_GAP_M) && ok(p));
+}
+
+/**
+ * Whether `id` has crossed by moving up (the author, 2026-12-09: "moving up is
+ * crossing"): the whole company into a drawn assault position, or a squad the
+ * company gave a place to when it moved up with none drawn — not one it found
+ * no place for, which keeps where it waited.
+ */
+function movedUpPast(company: CompanyOrders, id: string): boolean {
+  if (!company.movedUp) return false;
+  if (company.upToDrawn) return true;
+  return inherited(id, (k) => company.movedUpSquads?.has(k) || undefined) ?? false;
 }
 
 /**
@@ -1069,6 +1181,14 @@ export class DrillState {
   /** Each assaulting squad's place in the drawn assault position, chosen once, and the squads that have gone on from it (`DrillTask.assaultPosition`). */
   readonly assaultPosts = new Map<string, Point>();
   readonly passedAssaultPosition = new Set<string>();
+  /**
+   * Where each of the main body waits for H-hour by the order's drawn line or
+   * point of departure, chosen once (null: past the line at the start, so it
+   * waits where the order puts it), and the squads that have gone by their
+   * platoon's point of departure (decision 134, step 4).
+   */
+  readonly departurePosts = new Map<string, Point | null>();
+  readonly passedDeparture = new Set<string>();
   /** Each supporting squad's place in its platoon's drawn support-by-fire position (`DrillTask.supportPositions`). */
   readonly supportPosts = new Map<string, Point>();
   /** The objective has been taken once: the drawn support-by-fire positions are done with, whatever happens to it after. */
@@ -1131,6 +1251,8 @@ export class DrillState {
       ...(this.routeAt.size ? { routeAt: [...this.routeAt] } : {}),
       ...(this.assaultPosts.size ? { assaultPosts: [...this.assaultPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
       ...(this.passedAssaultPosition.size ? { passedAssaultPosition: [...this.passedAssaultPosition] } : {}),
+      ...(this.departurePosts.size ? { departurePosts: [...this.departurePosts].map(([k, p]) => [k, p ? { ...p } : null] as [string, Point | null]) } : {}),
+      ...(this.passedDeparture.size ? { passedDeparture: [...this.passedDeparture] } : {}),
       ...(this.supportPosts.size ? { supportPosts: [...this.supportPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
       ...(this.supportReleased ? { supportReleased: true } : {}),
     };
@@ -1172,6 +1294,8 @@ export class DrillState {
     fill(s.routeAt, snap.routeAt ?? []);
     (snap.assaultPosts ?? []).forEach(([k, p]) => s.assaultPosts.set(k, { ...p }));
     (snap.passedAssaultPosition ?? []).forEach((id) => s.passedAssaultPosition.add(id));
+    (snap.departurePosts ?? []).forEach(([k, p]) => s.departurePosts.set(k, p ? { ...p } : null));
+    (snap.passedDeparture ?? []).forEach((id) => s.passedDeparture.add(id));
     (snap.supportPosts ?? []).forEach(([k, p]) => s.supportPosts.set(k, { ...p }));
     s.supportReleased = snap.supportReleased ?? false;
     return s;
@@ -1218,6 +1342,9 @@ export interface DrillStateSnapshot {
   routeAt?: [string, number][];
   assaultPosts?: [string, Point][];
   passedAssaultPosition?: string[];
+  /** Where each waits by the drawn line or point of departure, and who has gone by its point (decision 134, step 4). */
+  departurePosts?: [string, Point | null][];
+  passedDeparture?: string[];
   supportPosts?: [string, Point][];
   supportReleased?: boolean;
   watched: [string, number][];
@@ -2350,6 +2477,9 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       try {
         game.detachTeam(u.id, going);
         state.divided.add(u.id);
+        // A squad of a platoon with a point of departure that divides in contact has left the point behind: neither half goes back to it.
+        const own = task.company ? platoonIn(task.company, u.id) : undefined;
+        if (own && task.pointsOfDeparture?.[own]) state.passedDeparture.add(u.id);
         // The force already in contact is the one that stays and shoots.
         state.baseOfFire.add(u.id);
       } catch {
@@ -2528,6 +2658,9 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       // The main body holds until the scouts report — where its commander
       // told it to wait, or at its start line.
       let at = company!.waitAt.get(u.id);
+      // Behind the order's drawn line of departure, or at the platoon's drawn point of departure (decision 134, step 4), until H-hour —
+      // or until it moves up: moving up to the assault position is the crossing (the author, 2026-12-09).
+      if (!movedUpPast(company!, u.id) && (task.lineOfDeparture || task.pointsOfDeparture)) at = departurePostFor(game, task, state, u, company!) ?? at;
       // Moved up to the assault position the order draws (decision 134; the author, 2026-12-08: the form's "move up", at the
       // drawn place): by the drawn checkpoints, the way the order gives to it, then each squad to its own covered ground inside.
       if (company!.upToDrawn && task.assaultPosition && u.kind === "infantry")
@@ -2592,10 +2725,25 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     if (company && (job === "halt" || job === "reserve")) {
       // Halt: go to ground where it is. Reserve: hold where it waited, out of the fight until committed.
       // A reserve moved up into the drawn assault position waits at its place there.
-      const at = job === "reserve" ? ((company.upToDrawn ? state.assaultPosts.get(u.id) : undefined) ?? company.waitAt.get(u.id)) : undefined;
+      // One that has not moved up holds behind the drawn line of departure, where it waited (decision 134, step 4).
+      const behindLine = !movedUpPast(company, u.id) ? (state.departurePosts.get(u.id) ?? undefined) : undefined;
+      const at = job === "reserve" ? ((company.upToDrawn ? state.assaultPosts.get(u.id) : undefined) ?? behindLine ?? company.waitAt.get(u.id)) : undefined;
       if (at && distance(u.position, at) > 5) game.setStandingOrder(u.id, { gait: "normal", destination: { ...at } });
       else stay();
       return;
+    }
+    // The platoon's drawn point of departure (decision 134, step 4; the author, 2026-12-09): it crosses there. A squad not yet by it
+    // when let go goes by it first — to its own place there — unless a known enemy is already within DEPARTURE_ENEMY_NEAR_M of it.
+    const pd = task.attacking && platoon ? task.pointsOfDeparture?.[platoon] : undefined;
+    if (pd && company && movedUpPast(company, u.id)) state.passedDeparture.add(u.id);
+    if (pd && company && !inherited(u.id, (id) => state.passedDeparture.has(id) || undefined)) {
+      // Its place there, chosen now if it never waited (no scouts: the company goes at once — the author, 2026-12-09).
+      const post = (state.departurePosts.has(u.id) ? state.departurePosts.get(u.id) : departurePostFor(game, task, state, u, company)) ?? pd;
+      if (distance(u.position, post) <= VIA_PASSED_M) state.passedDeparture.add(u.id);
+      else if (!enemies.some((e) => distance(u.position, e.position) < DEPARTURE_ENEMY_NEAR_M)) {
+        game.setStandingOrder(u.id, { gait: "normal", destination: toward(u.position, post, 100) });
+        return;
+      } else state.passedDeparture.add(u.id);
     }
     if (drill.consolidate && task.attacking && enemies.some((e) => onObjective(task, e.position, drill.consolidate!.nothingWithin))) state.objectiveFound = true;
     const seized = seizedBy(task, drill, enemies, forces, company, state.objectiveFound);

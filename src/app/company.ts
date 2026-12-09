@@ -62,6 +62,13 @@ export interface CompanyOrders {
    * outline, not at `waitAt`, and assaults from there.
    */
   upToDrawn?: boolean;
+  /** The company has moved up to an assault position, drawn or not: past the line of departure (decision 134, step 4). */
+  movedUp?: boolean;
+  /** The squads it gave a place to when it moved up with no assault position drawn: those, and no others, have crossed (decision 134, step 4). */
+  movedUpSquads?: ReadonlySet<string>;
+  /** Where the plan puts the enemy, and whether the main body waits out of its sight: for the wait behind a drawn line of departure. */
+  suspected?: readonly Point[];
+  waitInDeadGround?: boolean;
   /** Where a platoon pulled back goes: the company's start line. */
   fallBackTo?: Point;
   /** Squads go by ground out of sight of the enemy they know of, until close (ours, forty-fifth round); on unless false. */
@@ -395,6 +402,8 @@ export class ScriptedCompany {
   released: number | undefined;
   /** The rest have moved up to an assault position and hold there (`moveUp`). */
   movedUp = false;
+  /** The squads `moveUp` gave a place to, with no assault position drawn; a squad it found none for keeps where it waited. */
+  readonly movedUpSquads = new Set<string>();
   private readonly ground: CompanyGround;
   private readonly suspected: readonly Point[];
 
@@ -514,6 +523,7 @@ export class ScriptedCompany {
       holdingShort: this.holdingShort,
       firesLifted: this.firesLifted,
       movedUp: this.movedUp,
+      ...(this.movedUpSquads.size ? { movedUpSquads: [...this.movedUpSquads] } : {}),
       ...(this.via ? { via: { ...this.via } } : {}),
       ...(this.released !== undefined ? { released: this.released } : {}),
     };
@@ -549,6 +559,8 @@ export class ScriptedCompany {
     this.holdingShort = snap.holdingShort;
     this.firesLifted = snap.firesLifted;
     this.movedUp = snap.movedUp;
+    this.movedUpSquads.clear();
+    for (const id of snap.movedUpSquads ?? []) this.movedUpSquads.add(id);
     this.via = snap.via ? { ...snap.via } : undefined;
     this.released = snap.released;
   }
@@ -577,6 +589,7 @@ export class ScriptedCompany {
       const at = assaultPlaceFrom(this.waitAt.get(u.id) ?? u.position, enemy, watchers, this.ground);
       if (at) {
         this.waitAt.set(u.id, at);
+        this.movedUpSquads.add(u.id);
         any = true;
       }
     }
@@ -842,6 +855,10 @@ export class ScriptedCompany {
       ...(this.bounding ? { boundByPlatoon: true } : {}),
       ...(this.holdingShort || this.gateHolding || this.supportHolding ? { holdShort: true } : {}),
       ...(this.movedUp && this.drawnAssault ? { upToDrawn: true } : {}),
+      ...(this.movedUp ? { movedUp: true } : {}),
+      ...(this.movedUpSquads.size ? { movedUpSquads: this.movedUpSquads } : {}),
+      suspected: this.suspected,
+      ...(this.plan.waitIn === "deadGround" ? { waitInDeadGround: true } : {}),
       fallBackTo: this.home,
       ...(this.plan.coveredRoutes === false ? { coveredRoutes: false } : {}),
       ...(this.plan.arriveTogether === false ? { arriveTogether: false } : {}),
@@ -1062,6 +1079,8 @@ export interface CompanySnapshot {
   holdingShort: boolean;
   firesLifted: boolean;
   movedUp: boolean;
+  /** The squads given a place when the company moved up with no assault position drawn; absent before step 4 of decision 134. */
+  movedUpSquads?: string[];
   via?: Point;
   /** The turn the rest were let go; absent while they hold. */
   released?: number;

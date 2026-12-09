@@ -60,7 +60,7 @@ export const CHART_KINDS = Object.keys(CHART_SHAPE) as Exclude<ChartKind, "fscm"
 export const FSCM_TYPES = Object.keys(FSCM_SHAPE) as FscmType[];
 
 /** The measures given to one platoon: the chart asks which. */
-const PLATOON_KINDS: readonly ChartKind[] = ["supportByFirePosition", "attackByFirePosition", "battlePosition", "sectorOfFire"];
+const PLATOON_KINDS: readonly ChartKind[] = ["pointOfDeparture", "supportByFirePosition", "attackByFirePosition", "battlePosition", "sectorOfFire"];
 export const needsPlatoon = (kind: ChartKind): boolean => PLATOON_KINDS.includes(kind);
 
 /** An axis of advance's width where none is set, in metres (ours). */
@@ -146,7 +146,8 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "targetReferencePoint":
       return { kind: m.kind, name: m.name, at };
     case "pointOfDeparture":
-      return { kind: m.kind, name: m.name, at };
+      // A platoon's own crossing (decision 134, step 4).
+      return { kind: m.kind, name: m.name, ...(m.platoon ? { platoon: m.platoon } : {}), at };
     case "objective":
       return { kind: m.kind, name: m.name, at: { area: pts } };
     case "assaultPosition":

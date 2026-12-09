@@ -279,6 +279,37 @@ describe("an OPORD battle, saved and resumed", () => {
     }
   }, 300_000);
 
+  it("brings back where each waits behind a drawn line of departure and at a platoon's point, and who has gone by it (decision 134, step 4)", () => {
+    const built = listing.build(SEED);
+    const blue = built.game.units.filter((u) => u.side === "BLUE");
+    const y = Math.min(...blue.map((u) => u.position.y)) - 150;
+    const first = blue.filter((u) => u.id.startsWith("BLUE-1-"));
+    const at = { x: first.reduce((t, u) => t + u.position.x, 0) / first.length + 120, y: y + 40 };
+    const departing: OrderChoices = {
+      ...defaultChoices(REFERENCE_ORDERS),
+      hHour: { kind: "fixed", turns: 8 },
+      chart: [
+        { id: "m1", kind: "lineOfDeparture", name: "קו יציאה 1", points: [{ x: 50, y }, { x: 950, y }] },
+        { id: "m2", kind: "pointOfDeparture", name: "נקודת יציאה 1", platoon: "BLUE-1", points: [at] },
+      ],
+    };
+    const END = 120;
+    const straight = start(SEED, departing);
+    steps(straight, 0, END);
+    const memory = straight.ordered.snapshot().drill;
+    expect(memory.departurePosts?.length).toBeGreaterThan(0);
+    expect(memory.passedDeparture?.length).toBeGreaterThan(0);
+    // Saved while the company waits, and once it has gone by the point.
+    for (const SAVE_AT of [3 * 6 + 2, 12 * 6 + 4]) {
+      const before = start(SEED, departing);
+      steps(before, 0, SAVE_AT);
+      const back = resume(save(before, departing), departing);
+      steps(back, SAVE_AT, END);
+      expect(back.g.toRecording(), `saved at activation ${SAVE_AT}`).toEqual(straight.g.toRecording());
+      expect(back.ordered.snapshot().drill.departurePosts).toEqual(memory.departurePosts);
+    }
+  }, 300_000);
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);

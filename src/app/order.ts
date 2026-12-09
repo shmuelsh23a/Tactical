@@ -107,8 +107,20 @@ export type TargetKind = "machineGun" | "infantry" | "command" | "vehicle" | "ob
  */
 export type ControlMeasure =
   // The minimum (2-134): "a PL as the LD … and point of departure; the time to initiate the operation; and the objective".
+  /**
+   * The scenario's start line, or a line drawn on the battle chart (decision
+   * 134, step 4; the author, 2026-12-09): the main body waits behind it until
+   * H-hour or until it moves up, whichever is first, and only the scouts
+   * cross it before; a force already past it at the start counts as across.
+   */
   | { kind: "lineOfDeparture"; at: Place | Line }
-  | { kind: "pointOfDeparture"; name?: string; at: Place }
+  /**
+   * A platoon's own crossing (ADP 3-90: "the point where the unit crosses the
+   * line of departure"; the author, 2026-12-09): the platoon waits at it
+   * before H-hour and leaves from it at H-hour, going by it first if it is
+   * not there yet. One with no platoon is drawn only.
+   */
+  | { kind: "pointOfDeparture"; name?: string; platoon?: string; at: Place }
   | { kind: "objective"; name: string; at: Place }
   // Maneuver.
   | { kind: "checkpoint"; name: string; at: Place }
@@ -291,6 +303,7 @@ export type OrderProblemCode =
   // Fires, tasks.
   | "priorityNeverCalled"
   | "noSuchPlatoon"
+  | "oneLineOfDeparture"
   | "securityNotOffered"
   | "supportNotTasked";
 
@@ -302,7 +315,8 @@ const problem = (code: OrderProblemCode, text: string, more: Omit<OrderProblem, 
  * refused, so an order never plays as if a line of it had been read.
  */
 const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | undefined>> = {
-  lineOfDeparture: (m) => (m.kind === "lineOfDeparture" && isSuggested(m.at, "startLine") ? undefined : "only the start line the scenario gives, for now"),
+  lineOfDeparture: (m) => (m.kind === "lineOfDeparture" && (isSuggested(m.at, "startLine") || "points" in m.at) ? undefined : "only the start line the scenario gives, or a line drawn"),
+  pointOfDeparture: (m) => (m.kind === "pointOfDeparture" && m.platoon && isForm(m.at, "at") ? undefined : "only a point drawn and given a platoon"),
   // Since decision 134's step 2 the seven below are carried out as the chart draws them too: an outline, a pin, a line.
   objective: (m) => (m.kind === "objective" && (isSuggested(m.at, "brief") || isForm(m.at, "area")) ? undefined : "only the objective the tasking gives, or an outline drawn"),
   checkpoint: (m) =>
@@ -338,8 +352,26 @@ export function drawnOnly(m: ControlMeasure): boolean {
   return drawnGeometry(m) !== undefined && !carriedOut(m);
 }
 
+/** How far a drawn point of departure may lie from the drawn line of departure and still be where its platoon crosses it (ours; the author, 2026-12-09: "must be on the LD"). */
+export const PD_OFF_LINE_M = 50;
+
+/** Metres from `p` to the drawn stretch of `line`. */
+function distanceToLine(line: readonly Point[], p: Point): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]!;
+    const b = line[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+    best = Math.min(best, Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t)));
+  }
+  return best;
+}
+
 /** The measures the battle carries out one of to a company, for now; a support-by-fire position and a sector of fire, one to a platoon. */
-const ONE_A_COMPANY: readonly MeasureKind[] = ["assaultPosition", "finalCoordinationLine", "limitOfAdvance", "boundary"];
+const ONE_A_COMPANY: readonly MeasureKind[] = ["lineOfDeparture", "assaultPosition", "finalCoordinationLine", "limitOfAdvance", "boundary"];
 
 /**
  * Which of `measures` are drawn only, each by its place in the list: one
@@ -353,9 +385,15 @@ const ONE_A_COMPANY: readonly MeasureKind[] = ["assaultPosition", "finalCoordina
  */
 export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjective: string): boolean[] {
   const seen = new Set<string>();
+  // The line of departure drawn and in force — the first drawn — that a drawn point of departure must lie on (the author, 2026-12-09).
+  const ld = measures.find((m): m is Extract<ControlMeasure, { kind: "lineOfDeparture" }> => !!m && typeof m === "object" && m.kind === "lineOfDeparture" && !!m.at && typeof m.at === "object" && "points" in m.at && carriedOut(m));
+  const ldPoints = ld && "points" in ld.at ? ld.at.points : undefined;
   return measures.map((m) => {
     if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
     if (!carriedOut(m)) return true;
+    // A point of departure off the drawn line is not where the platoon crosses it (ADP 3-90: "the point where the unit crosses the
+    // line of departure"; the author, 2026-12-09): drawn only. With no line drawn, any point stands in for one (ATP 3-21.10 2-164).
+    if (m.kind === "pointOfDeparture" && ldPoints && "at" in m.at && distanceToLine(ldPoints, m.at.at) > PD_OFF_LINE_M) return true;
     const one =
       m.kind === "objective"
         ? m.name === missionObjective
@@ -363,7 +401,7 @@ export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjec
           : null
         : ONE_A_COMPANY.includes(m.kind)
           ? m.kind
-          : m.kind === "supportByFirePosition" || m.kind === "sectorOfFire"
+          : m.kind === "supportByFirePosition" || m.kind === "sectorOfFire" || m.kind === "pointOfDeparture"
             ? `${m.kind}:${m.platoon}`
             : undefined;
     // An objective the mission does not name is not the one the company is sent to.
@@ -635,6 +673,10 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   const measures = measuresInForce(order);
   // 2-134's minimum: the LD and the objective (the time to initiate is `timeOfAttack`).
   if (!measures.some((m) => m.kind === "lineOfDeparture")) out.push(problem("noLineOfDeparture", "no line of departure (ATP 3-21.10 para 2-134: the minimum)"));
+  if (measures.filter((m) => m.kind === "lineOfDeparture").length > 1) out.push(problem("oneLineOfDeparture", "lineOfDeparture: one a company"));
+  for (const m of measures)
+    if (m.kind === "pointOfDeparture" && m.platoon && platoons && !platoons.includes(m.platoon))
+      out.push(problem("noSuchPlatoon", `pointOfDeparture: the side has no platoon ${m.platoon}`, { name: m.platoon }));
   const objectives = measures.filter((m) => m.kind === "objective");
   if (!objectives.length) out.push(problem("noObjective", "no objective (ATP 3-21.10 para 2-134: the minimum)"));
   if (!objectives.some((m) => m.kind === "objective" && m.name === order.mission.objective))

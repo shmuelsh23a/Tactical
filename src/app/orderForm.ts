@@ -109,6 +109,8 @@ export function hHourOf(t: Trigger): HHour | undefined {
  * is kept as it was set, and is the order's again when the drawing is deleted.
  */
 export interface Replaced {
+  /** A drawn line of departure: the scenario's start line is not written (decision 134, step 4). */
+  lineOfDeparture: boolean;
   objective: boolean;
   assaultPosition: boolean;
   finalCoordinationLine: boolean;
@@ -125,6 +127,7 @@ export function replacedByChart(chart: readonly ChartMeasure[] | undefined): Rep
   const has = (k: ChartKind) => drawn.some((m) => m.kind === k);
   const given = (k: ChartKind) => drawn.flatMap((m) => (m.kind === k && m.platoon ? [m.platoon] : []));
   return {
+    lineOfDeparture: has("lineOfDeparture"),
     objective: has("objective"),
     assaultPosition: has("assaultPosition"),
     finalCoordinationLine: has("finalCoordinationLine"),
@@ -156,7 +159,8 @@ export function orderOf(all: OrderChoices, scenario: string, side: Side, byTurn?
   const r = replacedByChart(all.chart);
   const c = formInForce(all);
   const objective = r.objective ? chartObjective(all.chart ?? [])!.name : OBJECTIVE_NAME;
-  const measures: ControlMeasure[] = [{ kind: "lineOfDeparture", at: { suggested: "startLine" } }];
+  // The scenario's start line, unless the chart draws the line of departure (decision 134, step 4).
+  const measures: ControlMeasure[] = r.lineOfDeparture ? [] : [{ kind: "lineOfDeparture", at: { suggested: "startLine" } }];
   if (!r.objective) measures.push({ kind: "objective", name: OBJECTIVE_NAME, at: { suggested: "brief" } });
   for (const [platoon, task] of Object.entries(c.tasks))
     if (task === "support" && !r.support.includes(platoon)) measures.push({ kind: "supportByFirePosition", name: `SBF ${platoon}`, platoon, at: { suggested: "smallArmsReach" } });

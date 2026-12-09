@@ -1,5 +1,5 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
-import { boundaryAlong, boundaryFrom, limitAlong, limitOfAdvanceFrom, pastLimit, sectorsFrom, type DrillTask, type SectorHalf } from "./drill.js";
+import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, sectorsFrom, type DrillTask, type SectorHalf } from "./drill.js";
 import { measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 
@@ -24,7 +24,7 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,
-  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine"
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture"
 >;
 
 /**
@@ -38,8 +38,16 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   const areas: Record<string, readonly Point[]> = {};
   const route: Point[] = [];
   const support: Record<string, readonly Point[]> = {};
+  const departures: Record<string, Point> = {};
   for (const m of measuresInForce(order)) {
     switch (m.kind) {
+      case "lineOfDeparture":
+        // Drawn (decision 134, step 4): the main body waits behind it until H-hour. The scenario's own start line changes nothing.
+        if ("points" in m.at) out.lineOfDeparture = departureAlong(m.at.points, objective);
+        break;
+      case "pointOfDeparture":
+        if (m.platoon && "at" in m.at) departures[m.platoon] = { x: m.at.at.x, y: m.at.at.y };
+        break;
       case "limitOfAdvance":
         if (m.line) out.limitOfAdvance = limitAlong(m.line.points, startLine, objective);
         else if (m.beyondM !== undefined) out.limitOfAdvance = limitOfAdvanceFrom(startLine, objective, m.beyondM);
@@ -75,6 +83,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   if (Object.keys(halves).length || Object.keys(areas).length) out.sectors = sectorsFrom(startLine, objective, halves, areas);
   if (route.length) out.route = route;
   if (Object.keys(support).length) out.supportPositions = support;
+  if (Object.keys(departures).length) out.pointsOfDeparture = departures;
   return out;
 }
 
