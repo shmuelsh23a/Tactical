@@ -12,6 +12,129 @@ and why" — is what belongs below.
 ---
 
 
+## 2026-12-09 — the header through decision 134, step 2 (the session of 2026-12-08)
+
+**Start here. Current as of 2026-12-08, commit `910b73d` on `main`, pushed; the tree is clean and every `origin/claude/*` branch is already merged into `main`.**
+
+**Next, in one line: the drawn battle chart's step 3 (decision 134) — a granted boundary request redrawn by the player (decision 132; today a grant moves the whole drawn line sideways, `Boundary.shiftWestM` applied by `offsetLine` in `boundaryPath`); then step 4 (the measures not carried out yet, one at a time, each with the author's ruling), then the UX/UI pass.**
+
+**The session of 2026-12-08: decision 134, step 2, and the author's three rulings after it** (commits `cdc7396`, `ff55e31`, `8ed2b4d`, `4315991`, `f252448`, `910b73d`; the header as it ran before is in [handoff-archive.md](handoff-archive.md), *2026-12-08 — the header through decision 134, step 2*):
+
+- **What the battle now carries out, drawn** (the author's six rulings by
+  cards, README decision 134, *Step 2* — do not re-propose any of them):
+  the boundary (its two sides as drawn, a platoon on one, the other or
+  neither — not west/east), the limit of advance, checkpoints (a route, in
+  the order drawn), the assault position (gone by on the way in, halted in
+  only while the assault is held), the support-by-fire position (the
+  platoon stays inside the outline), the objective (the outline; its
+  centre is where the company heads and the plan is made round), a sector
+  of fire (inside the outline is primary) and the final coordination line
+  (no assaulting squad crosses until the fires lift; replaces the drill's
+  200 m).
+- **Three rulings after the first table** (cards, same day; README 134,
+  *The author, after the table*; do not re-propose):
+  1. **The form's "move up" stays in force beside a drawn assault
+     position** — the drawing says where, the form when
+     (`CompanyOrders.upToDrawn`, `checkpointsBefore` in `drill.ts`). Do not
+     re-propose switching "move up" off beside a drawn position.
+  2. **Break Contact still applies** to a platoon in its drawn
+     support-by-fire position.
+  3. **The button outlines the covered ground, not a ring of a size.** He
+     asked what doctrine says of an assault position's size: nothing — "the
+     last covered and concealed position" (FM 3-90 A-44, ATP 3-21.8 7-113).
+     Built as `hullRound` (`polyline.ts`), `assaultPlacesFrom`
+     (`company.ts`), `SUGGESTED.assaultMarginM` 30 m. Do not re-propose a
+     ring of a radius.
+- **Where a new measure's meaning goes**: one compile step, `orderTask.ts`,
+  feeds both the browser's `OrderedAttacker` and `runScenarioBattle`; the
+  meaning goes there and into `drill.ts`, never into either caller.
+  "התחל מהצעות המשחק" draws what the form says as measures to move
+  (`drawSuggestions`); a drawn measure stands in for the form's own of its
+  kind, whose control is switched off and marked (`replacedByChart`,
+  `formInForce`) — all but "move up", which stays live and is marked with
+  where the company goes. It draws NO support-by-fire position (do not
+  re-propose one: a ring on the line of attack took B from 48.5 to 35.5,
+  and no placement tried beat 44.0).
+- **⏳ TEMPORARY, the author's (2026-11-30), to be removed when step 4 is
+  done**: an order with drawn measures the battle does not carry out yet is
+  given, each marked "משורטט בלבד" and ignored — the kinds not carried out,
+  and a surplus drawing of a kind carried out one of (`drawnOnlyAmong` /
+  `measuresInForce` in `order.ts`, `drawnOnlyIds` in `chart.ts`; every
+  reader of the order's measures goes through them — a new reader that
+  does not is a bug). Do not re-propose refusing such an order.
+- **Measured** (balance.md, *The drawn measures*; Tel Azeka, 200 battles a
+  cell, seeds 1000–1199, a cell's ±7; as written → form drawn; do not
+  re-derive): A 75.0 → 75.5, C 68.0 → 68.0, A + flank 60.0 → 58.5, B 48.5 →
+  47.5, D 50.0 → 48.5, E 47.0 → 42.0, **A + move-up 61.0 → 65.0, B +
+  move-up 42.5 → 40.0** (the outlined position; the 40 m ring before it
+  gave 48.5 and 44.5, and the same ring wider 48.0 / 54.0 / 57.0 at 80 /
+  120 / 160 m). Nothing drawn is the same battle (parity 8 of 8). Not
+  measured: a drawn boundary, limit or sector; a second window of seeds;
+  two to one; any ground but Tel Azeka; the six plans without an assault
+  position were not run again after the outline change. Measure with
+  `--tally` (a battle once, a quarter of a second), never the logged
+  runner.
+- **Waiting on the author from step 2** (README 134, ⚠️ Ours): (a) a drawn
+  support-by-fire position is not shown to pay on Tel Azeka — every
+  placement tried is below none; (b) the final coordination line is a line
+  on the ground, where the form's tick is 200 m from the nearest known
+  enemy (E −5); (c) a surplus drawing is drawn only rather than refused;
+  (d) once the objective has been taken — one phase is enough — the drawn
+  support position is done with, and the platoon is not sent back if the
+  objective is lost again; (e) the chart will not finish or keep a line
+  under 1 m or an outline under 1 m²; (f) the suggestion sizes, the 30 m
+  margin of the assault position's outline and the spot grid; (g) how the
+  move-up to a drawn position was built: every assaulting and reserve
+  squad goes in, by the checkpoints that lead to it (those drawn before
+  the first one nearer the objective, in a straight line, than the
+  position's middle). Still waiting from before: `MEASURE_HE` (the
+  measures' Hebrew names, ours) and decision 132's ⚠️ (partial and blocked
+  grants, command groups and routs outside the lanes).
+- **Left as it was, low**: a team split off a squad forgets the squad's
+  place on the FORM's single axis point (`passedVia`), though not on a
+  drawn route — changing it moves the tables of orders with nothing drawn;
+  a hand-written order's `occupy` on a SURPLUS drawn assault position is
+  dropped when the order goes through the form; "the checkpoints that lead
+  to the position" is a straight-line test a wide flanking route could cut
+  one checkpoint early; the single-point `OrderGround.assaultPosition` now
+  only feeds the fallback ring and the form's own mark.
+- **Reviewed**: nine rounds by `code-reviewer`, run on Opus (its first run
+  on the session's model was stopped by a safeguards error — start it with
+  `model: opus`), the last verdict SHIP with nothing changed after. What it
+  caught is in `drawnMeasures.test.ts`: a supporting platoon going to and
+  fro between a taken objective and its position, a split team walking
+  back into the assault position, a bent line slipped across, drawings the
+  chart made and the order refused, an unchecked trigger on a drawn
+  position, a move-up marched through checkpoints beyond the position.
+- **Driven** on telAzekaAssault `?vs=opord`, 2026-12-08: template D with
+  lanes, a limit, "move up" and a sector (seven measures, a battle to turn
+  36); template D with "move up: when the enemy is found" (8 tokens inside
+  the drawn ring by turn 31, out toward the checkpoint from turn 32, BLUE
+  broke on turn 37 before any reached it — **the checkpoints beyond a
+  position being taken from it is covered by tests only**); template A +
+  move-up with the outlined position (about 200 × 256 m, up to 8 tokens
+  inside by turn 31, RED broke on turn 34); a save at turn 18 reloaded
+  with its measures. No console errors from those loads.
+- **Facts a next session needs**: the order's version is `2026-12-08.1` —
+  an older order or saved OPORD battle is read only if it draws nothing;
+  the form's draft version is 2, kept as `tactical.orderDraft`, one a
+  scenario, until the order is given. A saved order's
+  `places.assaultPlaces` is optional (a battle saved before it has none).
+  A finished battle keeps no save: reload a battle still going to check
+  `&saved=1`.
+- **Traps from this session**: in the browser pane a click's or a drag's
+  coordinates are the latest screenshot's frame (800×563 for a 1280×900
+  viewport), `left_click_drag` needs a screenshot taken first, and a drag
+  that starts on an outline's corner moves the corner, not the measure;
+  the console keeps errors "from an earlier page load" (an HMR load
+  between two edits) — read only the current load's; a mutation check
+  edits a source file, so never run one while a tally is going (it reads
+  the sources as each job starts); a scratch harness outside the repo must
+  import by plain path, not a `file://` URL (the repo's Hebrew path is
+  percent-encoded and vite-node cannot load it); a background job dies at
+  ten minutes — the full check, the build, tallies and parity do not fit
+  in one.
+
 ## 2026-12-08 — the header through decision 134, step 2
 
 **Next, in one line: the drawn battle chart's step 3 (decision 134) — a granted boundary request redrawn by the player (decision 132; today a grant moves the whole drawn line sideways, `Boundary.shiftWestM` applied by `offsetLine` in `boundaryPath`); then step 4 (the measures not carried out yet, one at a time, each with the author's ruling), then the UX/UI pass. Step 2 is built (2026-12-08; the author's six rulings by cards are in README decision 134, *Step 2* — do not re-propose any of them): the battle carries out the drawn boundary (its two sides as drawn, a platoon on one, the other or neither — not west/east), the limit of advance, checkpoints (a route, in the order drawn), the assault position (gone by on the way in, halted in only while the assault is held — and moved up to before H-hour when the form's "move up" says so, the author's second ruling of 2026-12-08, built the same day: the drawing says where, the form when; `CompanyOrders.upToDrawn`, `checkpointsBefore` in `drill.ts`; do not re-propose switching the form's "move up" off beside a drawn position), the support-by-fire position (the platoon stays inside the outline), the objective (the outline; its centre is where the company heads and the plan is made round), a sector of fire (inside the outline is primary) and the final coordination line (no assaulting squad crosses until the fires lift; replaces the drill's 200 m). "התחל מהצעות המשחק" on the chart draws what the order form says as measures to move (`drawSuggestions`); a drawn measure stands in for the form's own of its kind, whose control is switched off and marked (`replacedByChart`, `formInForce`) — all but "move up", which stays live beside a drawn assault position and is marked with where the company goes. One compile step, `orderTask.ts`, feeds both the browser's `OrderedAttacker` and `runScenarioBattle`: a new measure's meaning goes there and into `drill.ts`, never into either caller. Step 1 (2026-11-30): two full-screen planning tabs, every 2-134 measure drawable by clicks or freehand, smoothing, snapping, doctrinal graphics, the chart kept in the order, the recording and the save. ⏳ TEMPORARY, the author's (2026-11-30), to be removed when step 4 is done: an order with drawn measures the battle does not carry out yet is given, each marked "משורטט בלבד" and ignored — now the kinds not carried out and a surplus drawing of a kind carried out one of (`drawnOnlyAmong`/`measuresInForce` in `order.ts`, `drawnOnlyIds` in `chart.ts`; every reader of the order's measures goes through them — a new reader that does not is a bug). Do not re-propose refusing such an order. Measured (balance.md, *The drawn measures*; Tel Azeka, 200 battles a cell, as written → form drawn; do not re-derive): A 75.0 → 75.5, C 68.0 → 68.0, A + flank 60.0 → 58.5, B 48.5 → 47.5, D 50.0 → 48.5, E 47.0 → 42.0, A + move-up 61.0 → 49.5 (the one cell outside ±7: the meaning changed, hence the ruling above), B + move-up 42.5 → 46.5; nothing drawn is the same battle (parity 8 of 8). With the move-up ruling built: A + move-up 61.0 → 48.5 and B + move-up 42.5 → 44.5, the end turn back from 37 to 31, the other cells and the parity unmoved; the ring alone drawn wider under A + move-up: 80 m 48.0, 120 m 54.0, 160 m 57.0, the attacker's own-fire losses 3.85 → 2.70 a battle (the form's 2.49) — the 40 m ring crowded the company. The author then asked what doctrine says of the size (nothing: "the last covered and concealed position", FM 3-90 A-44, ATP 3-21.8 7-113) and ruled by card, 2026-12-08: the button outlines the covered ground the form's own move-up would use (`hullRound`, `assaultPlacesFrom`, `SUGGESTED.assaultMarginM` 30 m; do not re-propose a ring of a size) — measured A + move-up 61.0 → 65.0 and B + move-up 42.5 → 40.0 with the form drawn, both inside ±7, parity 8 of 8. The suggestions draw NO support-by-fire position — do not re-propose one: a ring on the line of attack took B from 48.5 to 35.5, and no placement tried beat 44.0. Measure with `--tally` (a battle once, a quarter of a second), never the logged runner (a replay for every question). Ruled by cards 2026-12-08, do not re-propose: Break Contact still applies to a platoon in its drawn support-by-fire position. Waiting on the author from step 2 (README 134, ⚠️ Ours): above all (a) a drawn support-by-fire position is not shown to pay on Tel Azeka — every placement tried is below none; (b) the final coordination line is a line on the ground, where the form's tick is 200 m from the nearest known enemy (E −5); (c) a surplus drawing is drawn only rather than refused; (d) once the objective has been taken — one phase is enough — the drawn support position is done with, and the platoon is not sent back to it if the objective is lost again; (e) the chart will not finish or keep a line under 1 m or an outline under 1 m²; (f) the suggestion sizes and the spot grid. Left as it was, an old weakness: a team split off a squad forgets the squad's place on the FORM's single axis point (`passedVia`), though not on a drawn route — changing it moves the tables of orders with nothing drawn. Four review rounds (the reviewer run on Opus: its first run on the session's model was stopped by a safeguards error): a supporting platoon going to and fro between a taken objective and its position, a split team walking back into the assault position, a bent line slipped across, drawings the chart made and the order refused — all fixed with tests in `drawnMeasures.test.ts`. Three more rounds on the move-up ruling: the trigger on a drawn position was not checked (no scouts with "when the enemy is found" was accepted; a trigger that is none would have stopped a battle), the move-up marched through checkpoints drawn beyond the position, a squad going by the position took one phase straight at the objective — fixed with tests there; left, low: a hand-written order's `occupy` on a SURPLUS drawn assault position is dropped when the order goes through the form (`orderOf` puts the form's trigger on the first drawn position only), and "the checkpoints that lead to the position" is a straight-line test (nearer the objective than the position's middle), which a wide flanking route could cut one checkpoint early. Two rounds on the outlined assault position, both SHIP: the saved order's `places.assaultPlaces` is now checked like the rest of a save, and is optional (a battle saved before it has none). The order's version is `2026-12-08.1`: an older order or saved OPORD battle is read only if it draws nothing; the form's draft version is 2. The order being written is kept as a draft (`tactical.orderDraft`, one a scenario) until it is given. Driven on telAzekaAssault `?vs=opord`, 2026-12-08: template D with lanes, a limit of advance and a sector — the suggestions drew seven measures, the form's controls went off and marked, a boundary's sides were set and shown on the map, a corner of the support position dragged, the order given, and by turn 32 the supporting platoon was in its ring and each laned platoon on its side; template B with lanes saved at turn 18, reloaded with its measures on the map, played on to turn 28; no console errors. Driven again after the review's fixes (same day): template D with lanes, a limit of advance, "move up" and a sector — seven measures and no support position, the switched-off controls showing what is in force, a line's corner dragged onto its other end not taken, the order given and played to its end (turn 36, RED broke, a request to move the drawn boundary granted on turn 32, 52 m); on a fresh chart two clicks 0.6 m apart show "הקו קצר מדי" with the finish button off. Driven for the move-up ruling on its final code (same day): template D with "move up: when the enemy is found" — the suggestions drew four measures (objective, final coordination line, checkpoint, assault position), "move up" stayed live and marked "אל העמדה המשורטטת במפת הקרב" while the axis went off; the order given; from turn 17 the company closed on the drawn ring, 8 tokens inside it and 11 within 80 m by turn 31, then out of it toward the checkpoint from turn 32; BLUE broke on turn 37 before any reached the checkpoint; no console errors from that load. Driven once more for the outlined assault position (same day): template A + move-up — the button drew the objective and one assault position, an outline about 200 × 256 m between the start line and the tel in place of the ring; "move up" live and marked; the order given; up to 8 tokens inside the outline by turns 30–31; RED broke on turn 34; no console errors from that load. Driving trap: in the browser pane a click's or a drag's coordinates are the latest screenshot's frame (800×563 for a 1280×900 viewport), `left_click_drag` needs a screenshot taken first, and a drag that starts on an outline's corner moves the corner, not the measure. A finished battle keeps no save: reload a battle still going to check `&saved=1`. (The order in the debrief is built: the *הפקודה* panel, `orderText.ts`, 2026-11-30; the author's, 2026-11-30: the enemy reads it only once the umpire's picture is revealed, and a note shows from its turn's combat phase — do not re-propose). Decision 128's control measures are all built now except the drawn lines and FSCMs. Done 2026-11-25: decisions 131 (sectors of fire), 132 (boundaries, with in-battle requests to redraw them — the first thing a subordinate asks the player during play) and 133 (small-arms friendly fire and masked fire). 133 moves every attack table: wins −10 to −13 in three cells of four, about a fifth of the attacker's losses its own fire, on our stray chances (0.05 / 0.10), which the author kept for now (2026-11-25) after seeing that figure — tentative, never tuned without him. Split boundaries now save men under B at 3:1 (+7.5); sectors and the rest stay inside the noise on Tel Azeka. Done 2026-11-30: an OPORD battle is saved and resumed like any other (`OrderedAttacker.snapshot`/`restore`, the session's `opord` part, `opordResume.test.ts`), driven on telAzekaAssault seed 1001 with lanes BLUE-1 west / BLUE-2 east: a request on turn 15 survives a reload, its grant moves the line 20 m and the reload draws it there, the picker resumes it as פקודת מבצע. 133 driven in the app 2026-11-30 (a planted hotseat battle on flat ground, docs/driving-the-game.md *Planting a position*): the fire card warns of the masked target and of the friend at risk, a masked shot is refused and logged, a stray is logged live, and the debrief tells it to the umpire and the firer's side only, its lessons counting the firer's losses. The commit gate enforces since 2026-11-25. Waiting on the author: `MEASURE_HE` (the measures' Hebrew names, ours), and decision 132's ⚠️ (partial and blocked grants, command groups and routs outside the lanes). The sideways redraw the author accepted for now (2026-11-25): with drawn lines on the battle chart, a granted change means the player redraws the lines — build it that way then.**

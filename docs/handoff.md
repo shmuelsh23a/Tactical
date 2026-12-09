@@ -1,125 +1,134 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-08, commit `910b73d` on `main`, pushed; the tree is clean and every `origin/claude/*` branch is already merged into `main`.**
+**Start here. Current as of 2026-12-09, commit `94344a3` on `main`, pushed; the tree is clean.**
 
-**Next, in one line: the drawn battle chart's step 3 (decision 134) — a granted boundary request redrawn by the player (decision 132; today a grant moves the whole drawn line sideways, `Boundary.shiftWestM` applied by `offsetLine` in `boundaryPath`); then step 4 (the measures not carried out yet, one at a time, each with the author's ruling), then the UX/UI pass.**
+**Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. Still drawn only: phase line, axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
-**The session of 2026-12-08: decision 134, step 2, and the author's three rulings after it** (commits `cdc7396`, `ff55e31`, `8ed2b4d`, `4315991`, `f252448`, `910b73d`; the header as it ran before is in [handoff-archive.md](handoff-archive.md), *2026-12-08 — the header through decision 134, step 2*):
+**The session of 2026-12-09: decision 134 steps 3 and 4 (first two), and the map's signs by doctrine.** Commits `c5bf0b9`, `6745408`, `b4206bd`, `eb6d9db`, `3c96bcc`, `958d004`, `b8c16dc`, `ab65555`, `94344a3`. The header as it ran before is in [handoff-archive.md](handoff-archive.md), *2026-12-09 — the header through decision 134, step 2 (the session of 2026-12-08)*.
 
-- **What the battle now carries out, drawn** (the author's six rulings by
-  cards, README decision 134, *Step 2* — do not re-propose any of them):
-  the boundary (its two sides as drawn, a platoon on one, the other or
-  neither — not west/east), the limit of advance, checkpoints (a route, in
-  the order drawn), the assault position (gone by on the way in, halted in
-  only while the assault is held), the support-by-fire position (the
-  platoon stays inside the outline), the objective (the outline; its
-  centre is where the company heads and the plan is made round), a sector
-  of fire (inside the outline is primary) and the final coordination line
-  (no assaulting squad crosses until the fires lift; replaces the drill's
-  200 m).
-- **Three rulings after the first table** (cards, same day; README 134,
-  *The author, after the table*; do not re-propose):
-  1. **The form's "move up" stays in force beside a drawn assault
-     position** — the drawing says where, the form when
-     (`CompanyOrders.upToDrawn`, `checkpointsBefore` in `drill.ts`). Do not
-     re-propose switching "move up" off beside a drawn position.
-  2. **Break Contact still applies** to a platoon in its drawn
-     support-by-fire position.
-  3. **The button outlines the covered ground, not a ring of a size.** He
-     asked what doctrine says of an assault position's size: nothing — "the
-     last covered and concealed position" (FM 3-90 A-44, ATP 3-21.8 7-113).
-     Built as `hullRound` (`polyline.ts`), `assaultPlacesFrom`
-     (`company.ts`), `SUGGESTED.assaultMarginM` 30 m. Do not re-propose a
-     ring of a radius.
-- **Where a new measure's meaning goes**: one compile step, `orderTask.ts`,
-  feeds both the browser's `OrderedAttacker` and `runScenarioBattle`; the
-  meaning goes there and into `drill.ts`, never into either caller.
-  "התחל מהצעות המשחק" draws what the form says as measures to move
-  (`drawSuggestions`); a drawn measure stands in for the form's own of its
-  kind, whose control is switched off and marked (`replacedByChart`,
-  `formInForce`) — all but "move up", which stays live and is marked with
-  where the company goes. It draws NO support-by-fire position (do not
-  re-propose one: a ring on the line of attack took B from 48.5 to 35.5,
-  and no placement tried beat 44.0).
+- **Step 3, a boundary request redrawn by the player** (four rulings by
+  card; README 134, *Step 3*; do not re-propose):
+  - A request is answered three ways: the game's sideways move, a
+    redraw on the chart, or a refusal.
+  - The form's boundary is redrawn the same way.
+  - Any line the player draws is taken.
+  - A button between turns redraws it unasked.
+  - Headless, `--boundary-requests grant|refuse` answers as before.
+- **The signs by FM 1-02.2** (two cards; README 134, *The signs and
+  markings by doctrine*; do not re-propose):
+  - Friendly measures are drawn black and solid.
+  - Each line carries its function at both ends: LD, PL, FCL, LOA…
+  - Each area carries its function inside: OBJ, ASLT…
+  - A boundary is drawn heavy, with its echelon mark and the designation
+    of the unit on each side.
+  - Abbreviations are in doctrine's English; designations are short, as
+    the game names them.
+  - The battle map draws the order the way the chart does, in place of
+    the form's yellow marks.
+- **Step 4, the drawn line and point of departure** (eight rulings by
+  card; README 134, *Step 4*; do not re-propose any):
+  - Before H-hour the main body waits behind a drawn LD: in the nearest
+    dead ground behind it where the form says dead ground, else 15 m
+    short of it.
+  - Only the scouts cross before H-hour.
+  - Forces already past the LD at the start count as across.
+  - A PD is given a platoon on the chart. That platoon waits at it and,
+    at H-hour, goes by it first.
+  - Moving up is crossing, but only for the squads the company actually
+    gave a place (`movedUpSquads`, saved).
+  - With no scouts the company goes at once, each platoon by its PD.
+  - A PD more than 50 m off the drawn LD (`PD_OFF_LINE_M`) is drawn
+    only, with its reason shown (`DRAWN_ONLY_WHY_HE`).
+  - **The cost stays as ruled:** a drawn LD never pays on Tel Azeka.
+- **Measured, do not re-derive** (balance.md, *The line of departure*;
+  `jev-sim --opord ref:<plan> --ld <m> --tally --seed 1000 --n 200`):
+
+  | Plan | No LD | LD at the company's front | 50 m ahead | 150 m ahead |
+  |---|---|---|---|---|
+  | A | 75.0 | 65.5 | 61.5 | 39.5 |
+  | B | 48.5 | — | — | 32.0 |
+
+  - At 150 m the main body waits about 250 m from the defence, in its
+    sight. Dead ground is judged from the plan's suspected points, never
+    the truth.
+  - On seed 1003 the company lost 13 men while held and broke on turn
+    12.
+  - Spreading the squads apart (they had stacked) moved nothing: 41.5 →
+    39.5.
+  - Nothing drawn is the same battle: parity 8 of 8.
+- **Where it lives:**
+  - `order.ts`: `CARRIED_OUT`, `drawnOnlyAmong` (the PD-on-LD rule),
+    `oneLineOfDeparture`.
+  - `orderTask.ts`: `lineOfDeparture` via `departureAlong`;
+    `pointsOfDeparture` by platoon.
+  - `drill.ts`: `departurePostFor` (each place chosen once and kept in
+    `DrillState.departurePosts`; `null` means already across), `clearSpot`
+    (15 m apart), `movedUpPast`, and the PD pass-through after release
+    (`passedDeparture`).
+  - `company.ts`: `movedUpSquads`, `suspected`, `waitInDeadGround` on
+    `CompanyOrders`.
+  - `session.ts` validates the new saved fields.
 - **⏳ TEMPORARY, the author's (2026-11-30), to be removed when step 4 is
-  done**: an order with drawn measures the battle does not carry out yet is
-  given, each marked "משורטט בלבד" and ignored — the kinds not carried out,
-  and a surplus drawing of a kind carried out one of (`drawnOnlyAmong` /
-  `measuresInForce` in `order.ts`, `drawnOnlyIds` in `chart.ts`; every
-  reader of the order's measures goes through them — a new reader that
-  does not is a bug). Do not re-propose refusing such an order.
-- **Measured** (balance.md, *The drawn measures*; Tel Azeka, 200 battles a
-  cell, seeds 1000–1199, a cell's ±7; as written → form drawn; do not
-  re-derive): A 75.0 → 75.5, C 68.0 → 68.0, A + flank 60.0 → 58.5, B 48.5 →
-  47.5, D 50.0 → 48.5, E 47.0 → 42.0, **A + move-up 61.0 → 65.0, B +
-  move-up 42.5 → 40.0** (the outlined position; the 40 m ring before it
-  gave 48.5 and 44.5, and the same ring wider 48.0 / 54.0 / 57.0 at 80 /
-  120 / 160 m). Nothing drawn is the same battle (parity 8 of 8). Not
-  measured: a drawn boundary, limit or sector; a second window of seeds;
-  two to one; any ground but Tel Azeka; the six plans without an assault
-  position were not run again after the outline change. Measure with
-  `--tally` (a battle once, a quarter of a second), never the logged
-  runner.
-- **Waiting on the author from step 2** (README 134, ⚠️ Ours): (a) a drawn
-  support-by-fire position is not shown to pay on Tel Azeka — every
-  placement tried is below none; (b) the final coordination line is a line
-  on the ground, where the form's tick is 200 m from the nearest known
-  enemy (E −5); (c) a surplus drawing is drawn only rather than refused;
-  (d) once the objective has been taken — one phase is enough — the drawn
-  support position is done with, and the platoon is not sent back if the
-  objective is lost again; (e) the chart will not finish or keep a line
-  under 1 m or an outline under 1 m²; (f) the suggestion sizes, the 30 m
-  margin of the assault position's outline and the spot grid; (g) how the
-  move-up to a drawn position was built: every assaulting and reserve
-  squad goes in, by the checkpoints that lead to it (those drawn before
-  the first one nearer the objective, in a straight line, than the
-  position's middle). Still waiting from before: `MEASURE_HE` (the
-  measures' Hebrew names, ours) and decision 132's ⚠️ (partial and blocked
-  grants, command groups and routs outside the lanes).
-- **Left as it was, low**: a team split off a squad forgets the squad's
-  place on the FORM's single axis point (`passedVia`), though not on a
-  drawn route — changing it moves the tables of orders with nothing drawn;
-  a hand-written order's `occupy` on a SURPLUS drawn assault position is
-  dropped when the order goes through the form; "the checkpoints that lead
-  to the position" is a straight-line test a wide flanking route could cut
-  one checkpoint early; the single-point `OrderGround.assaultPosition` now
-  only feeds the fallback ring and the form's own mark.
-- **Reviewed**: nine rounds by `code-reviewer`, run on Opus (its first run
-  on the session's model was stopped by a safeguards error — start it with
-  `model: opus`), the last verdict SHIP with nothing changed after. What it
-  caught is in `drawnMeasures.test.ts`: a supporting platoon going to and
-  fro between a taken objective and its position, a split team walking
-  back into the assault position, a bent line slipped across, drawings the
-  chart made and the order refused, an unchecked trigger on a drawn
-  position, a move-up marched through checkpoints beyond the position.
-- **Driven** on telAzekaAssault `?vs=opord`, 2026-12-08: template D with
-  lanes, a limit, "move up" and a sector (seven measures, a battle to turn
-  36); template D with "move up: when the enemy is found" (8 tokens inside
-  the drawn ring by turn 31, out toward the checkpoint from turn 32, BLUE
-  broke on turn 37 before any reached it — **the checkpoints beyond a
-  position being taken from it is covered by tests only**); template A +
-  move-up with the outlined position (about 200 × 256 m, up to 8 tokens
-  inside by turn 31, RED broke on turn 34); a save at turn 18 reloaded
-  with its measures. No console errors from those loads.
-- **Facts a next session needs**: the order's version is `2026-12-08.1` —
-  an older order or saved OPORD battle is read only if it draws nothing;
-  the form's draft version is 2, kept as `tactical.orderDraft`, one a
-  scenario, until the order is given. A saved order's
-  `places.assaultPlaces` is optional (a battle saved before it has none).
-  A finished battle keeps no save: reload a battle still going to check
-  `&saved=1`.
-- **Traps from this session**: in the browser pane a click's or a drag's
-  coordinates are the latest screenshot's frame (800×563 for a 1280×900
-  viewport), `left_click_drag` needs a screenshot taken first, and a drag
-  that starts on an outline's corner moves the corner, not the measure;
-  the console keeps errors "from an earlier page load" (an HMR load
-  between two edits) — read only the current load's; a mutation check
-  edits a source file, so never run one while a tally is going (it reads
-  the sources as each job starts); a scratch harness outside the repo must
-  import by plain path, not a `file://` URL (the repo's Hebrew path is
-  percent-encoded and vite-node cannot load it); a background job dies at
-  ten minutes — the full check, the build, tallies and parity do not fit
-  in one.
+  done**:
+  - An order with drawn measures the battle does not carry out yet is
+    still given; each such measure is marked "משורטט בלבד" and ignored.
+  - This covers the kinds above, and a surplus drawing of a kind the
+    battle carries out one of: a second LD, or a second PD for a platoon.
+    It runs through `drawnOnlyAmong` / `measuresInForce` (`order.ts`) and
+    `drawnOnlyIds` (`chart.ts`).
+  - Every reader of the order's measures goes through them; a new reader
+    that does not is a bug.
+  - Do not re-propose refusing such an order.
+- **Facts a next session needs:**
+  - **Order files and saves:** an order file the form wrote before
+    `b8c16dc` with an LD drawn carries both the start line and the drawn
+    line. It is now refused (`oneLineOfDeparture`), and a saved battle
+    with one is refused with its reason.
+  - **Order version:** still `2026-12-08.1`.
+  - **`--ld`:** draws a 900 m LD square to the line of attack.
+  - **Where meaning goes:** a new measure's meaning goes into
+    `orderTask.ts` and `drill.ts`, never into either caller
+    (`OrderedAttacker`, `runScenarioBattle`).
+- **Waiting on the author** (README 134, Step 4's ⚠️ Ours, none
+  questioned yet):
+  - The numbers: 15 m behind the line; 25 m spread at the PD plus up to
+    30 m to stay clear; 15 m between places; dead ground sought within
+    300 m on a 20 m grid; 250 m enemy-near.
+  - Dead ground is read from the plan's points only. With none within
+    300 m the squad waits at the line, in sight.
+  - "Its own lane" ignores a drawn boundary, so a squad's place can fall
+    in the next platoon's lane.
+  - A platoon given a PD goes to it even if it started past the LD.
+  - Old order files with an LD drawn are refused.
+  - Also still waiting: step 2's (a)–(g) and decision 132's ⚠️, listed in
+    the archived header.
+- **Reviewed:** `code-reviewer` on Opus, three rounds, last SHIP with
+  nothing changed after. What it caught is tested in
+  `drawnMeasures.test.ts`:
+  - A platoon that moved up walked back to its PD.
+  - A reserve walked back from the line to its old dead ground.
+  - Squads with no assault place were sent back.
+  - A split team inherited no "passed".
+  - The drawn-only mark gave no reason.
+- **Driven** (`?scenario=telAzekaAssault&vs=opord&seed=1001`, 1280×900):
+  - The order: an LD at y 760, a PD on it for BLUE-1, and a PD 150 m off
+    it for BLUE-2. Only the second was marked "משורטט בלבד", with its
+    reason.
+  - The battle map labelled the LD and both PDs.
+  - At turn 6 the main body stood at the LD and BLUE-1 at its PD.
+  - No console errors.
+- **Traps from this session:**
+  - **The browser pane:** chart drawing is scripted by dispatching
+    pointer events on `svg.chart` through `getScreenCTM()`. A line is
+    finished by a `dblclick`, then Enter.
+  - **Debug scripts:** a battle traced headless with a `tools/_dbg_*.ts`
+    script (copy `play()` from `drawnMeasures.test.ts`) answers a
+    question in seconds. Delete it before committing.
+  - **The stop hook** runs the whole suite (about 2.5 minutes) whenever
+    `src/` or `tools/` is dirty.
+  - **The fixture:** `chart.test.ts`'s `everyMeasure` puts its PD on the
+    fixture's LD. A new placement rule may need the fixture moved; never
+    the assertion.
 
 **Before it, still current** (2026-11-25 to 11-30): decisions 131 (sectors of fire), 132 (boundaries, with in-battle requests to redraw them — the first thing a subordinate asks the player during play) and 133 (small-arms friendly fire and masked fire). 133 moves every attack table: wins −10 to −13 in three cells of four, about a fifth of the attacker's losses its own fire, on our stray chances (0.05 / 0.10), which the author kept for now (2026-11-25) after seeing that figure — tentative, never tuned without him. Split boundaries save men under B at 3:1 (+7.5); sectors and the rest stay inside the noise on Tel Azeka. An OPORD battle is saved and resumed like any other (`OrderedAttacker.snapshot`/`restore`, the session's `opord` part, `opordResume.test.ts`). The order in the debrief is built (the *הפקודה* panel, `orderText.ts`; the enemy reads it only once the umpire's picture is revealed — do not re-propose). Decision 128's control measures are all built now except the FSCMs and the drawn kinds still drawn only. The sideways redraw of a granted boundary the author accepted for now (2026-11-25): with drawn lines on the chart, a granted change means the player redraws the lines — that is step 3. The commit gate enforces since 2026-11-25.
 
@@ -188,10 +197,10 @@ out of here on purpose:
 - [docs/validation.md](validation.md) — the game's numbers against the
   research, with sources, and what `npm run validate` measures.
 
-## Green as of decision 134, step 2 (2026-12-08)
+## Green as of decision 134, step 4's line and point of departure (2026-12-09)
 
 ```
-npm run check       lint + both typechecks clean, 1,503 tests in 100 files
+npm run check       lint + both typechecks clean, 1,523 tests in 100 files
 npm run jev-sim -- --rule --no-friendly-fire --scenario telAzekaAssault --seed 1000 --n 200
                     small arms hit only what they are aimed at, as before decision 133
 npm run jev-sim -- --opord parity --n 20
@@ -202,6 +211,9 @@ npm run jev-sim -- --opord ref:B --drawn --tally --seed 1000 --n 200
                     suggestions", decision 134 step 2); --tally plays each
                     battle once and prints the cell (no logs): seconds, not
                     the replay-per-question minutes of the logged run
+npm run jev-sim -- --opord ref:A --ld 150 --tally --seed 1000 --n 200
+                    a line of departure drawn that far ahead of the company's
+                    foremost force (decision 134 step 4)
 npm run jev-sim -- --rule --sectors BLUE-1=west,BLUE-2=east --scenario telAzekaAssault --seed 1000 --n 200
                     sectors of fire (decision 131); an order's own via --opord
 npm run jev-sim -- --rule --boundary BLUE-1=west,BLUE-2=east --boundary-requests grant --scenario telAzekaAssault --seed 1000 --n 200
@@ -849,9 +861,9 @@ Measurements that cost real time and are already recorded:
 
 ## What I would pick up next
 
-**Now:** the drawn battle chart's step 3, then step 4 and the UX/UI pass
-(decision 134; the header at the top of this note has the state and the
-traps). The items below are the older queue, still open.
+**Now:** the drawn battle chart's step 4, the measures still drawn only,
+one at a time, then the UX/UI pass (decision 134; the header at the top of
+this note has the state and the traps). The items below are the older queue, still open.
 
 **Ammunition's follow-ups (decision 127, 2026-11-19):** (1) the computer
 seeking resupply — its squads refill only where they stand, so a player who
