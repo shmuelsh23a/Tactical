@@ -53,6 +53,7 @@ export { DEFAULT_FIRE_CHOICES, type FirePlanChoices };
 import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
 import type { CompanyOrder } from "../app/order.js";
+import type { TraceContext } from "./battleTrace.js";
 import { orderHoldLine, orderObjective, orderTask } from "../app/orderTask.js";
 export { askAttackerFire, notInSight } from "../app/askedCompany.js";
 import type { InteriorPlan } from "../engine/index.js";
@@ -137,8 +138,11 @@ export interface ScenarioBattleOptions {
    * registers them on the open ground first instead (thirty-seventh round).
    */
   defenderFirePlan?: boolean | "open";
-  /** Called at the end of each turn's fire phase with the game, to trace a battle (read it; never change it). */
-  onTurn?: (g: Game, turn: number) => void;
+  /**
+   * Called at the end of each turn's fire phase with the game, to trace a battle (read it; never change it): with the
+   * attacking company's orders that turn and the drill's memory (`jev-sim --trace`, `battleTrace.ts`).
+   */
+  onTurn?: (g: Game, turn: number, ctx: TraceContext) => void;
   /** Fire on the move (`GameOptions.fireOnTheMove`), set on the scenario's game before the first turn. */
   fireOnTheMove?: number;
   /** The attacker's breakpoint (`GameOptions.attackerBreakpoint`), set on the scenario's game before the first turn. */
@@ -504,7 +508,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
     const fighting = g.advanceToPhase("combat");
     asked?.heard(fighting.resolved);
     for (const side of g.initiativeOrder) drillCombat(g, tasks[side], side === attacker ? drill : defenderDrill, state);
-    opts.onTurn?.(g, turn);
+    opts.onTurn?.(g, turn, { company: tasks[attacker].company, state });
     if (settle()) break;
     const next = g.advanceToPhase("initiative");
     asked?.heard(next.resolved);

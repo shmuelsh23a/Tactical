@@ -879,7 +879,7 @@ function clearSpot(from: Point, taken: readonly Point[], extent: { width: number
  * company gave a place to when it moved up with none drawn — not one it found
  * no place for, which keeps where it waited.
  */
-function movedUpPast(company: CompanyOrders, id: string): boolean {
+export function movedUpPast(company: CompanyOrders, id: string): boolean {
   if (!company.movedUp) return false;
   if (company.upToDrawn) return true;
   return inherited(id, (k) => company.movedUpSquads?.has(k) || undefined) ?? false;

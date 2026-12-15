@@ -92,6 +92,15 @@
  * long, this far ahead of the company's foremost force on each seed's ground.
  * The main body waits behind it until H-hour. With or without `--drawn`.
  *   npm run jev-sim -- --opord ref:A --ld 150 --tally --seed 1000 --n 200
+ *
+ * `--trace` (with `--opord`) plays each battle once, as `--tally` does, and
+ * prints it turn by turn (`src/sim/battleTrace.ts`): the defender's real
+ * positions, whether the company holds or goes, the men down on each side and
+ * who was hit since the line before (and where that force stands), a side
+ * broken, and where each squad waited; the END line gives the battle's own
+ * count, the last turn's summary phase included.
+ * For finding why a cell moved; the battle is the same traced or not.
+ *   npm run jev-sim -- --opord ref:A --ld 150 --trace --seed 1003 --n 1
  */
 import "./env.js";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -111,8 +120,11 @@ import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, measuresInForce, secto
 import { platoonKey } from "../src/app/company.js";
 import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
 import { orderGround } from "../src/app/orderedAttacker.js";
+import { battleTracer } from "../src/sim/battleTrace.js";
 
 const args = process.argv.slice(2);
+// `--trace`: each battle turn by turn (`battleTrace.ts`), with --opord, a battle once as --tally plays it.
+const trace = args.includes("--trace");
 const value = (flag: string) => {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
@@ -297,6 +309,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
       return { ask: async (q) => ({ answer: d(q), confidence: 1, model: "order" }), notes: () => d.notes };
     };
     framing = `order:${ref ? ref.key : opordArg}`;
+    if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (drawnForm) {
       framing += ", its form drawn";
       orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
@@ -419,8 +432,8 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     }
   };
   const seeds = Array.from({ length: n }, (_, i) => seed + i);
-  if (args.includes("--tally")) {
-    if (!opordArg) throw new Error("--tally: goes with --opord (an order answers at once; the other commanders are asked over the network)");
+  if (args.includes("--tally") || trace) {
+    if (!opordArg) throw new Error(`${trace ? "--trace" : "--tally"}: goes with --opord (an order answers at once; the other commanders are asked over the network)`);
     const defender = attacker === "BLUE" ? "RED" : "BLUE";
     const ends: number[] = [];
     const down = { [attacker]: 0, [defender]: 0 } as Record<string, number>;
@@ -429,7 +442,22 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     let granted = 0;
     for (const s of seeds) {
       const o = orderAt(s)!;
-      const r = runScenarioBattle(listing, s, { drill, fire: DEFAULT_FIRE_CHOICES, ...engine, order: o, decide: orderDecider(o, platoonsOf(s)) });
+      const tracer = trace ? battleTracer(attacker, defender) : undefined;
+      if (tracer) console.log(`TRACE ${id} seed ${s} (${framing})`);
+      const r = runScenarioBattle(listing, s, {
+        drill,
+        fire: DEFAULT_FIRE_CHOICES,
+        ...engine,
+        order: o,
+        decide: orderDecider(o, platoonsOf(s)),
+        ...(tracer ? { onTurn: (g, turn, ctx) => { for (const line of tracer(g, turn, ctx)) console.log(line); } } : {}),
+      });
+      if (tracer)
+        // The battle's own count: the last turn's summary phase (the fight inside, bleeding, morale) comes after the last traced line.
+        console.log(
+          `END seed ${s}: ${r.winner === attacker ? "the attack won" : r.winner === "draw" ? "a draw" : r.outOfTime ? "the defence held: out of time" : r.delayed ? "the defence held: its delay done" : "the defence held"} ` +
+            `on turn ${r.turns}; men down ${attacker} ${r.down[attacker]}, ${defender} ${r.down[defender]}; company went on turn ${r.released ?? "-"}, ${r.downWhileWaiting} down while it waited\n`,
+        );
       if (r.winner === attacker) wins++;
       if (r.outOfTime) late++;
       ends.push(r.turns);
