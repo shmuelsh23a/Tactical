@@ -121,9 +121,11 @@
   - **The browser pane:** chart drawing is scripted by dispatching
     pointer events on `svg.chart` through `getScreenCTM()`. A line is
     finished by a `dblclick`, then Enter.
-  - **Debug scripts:** a battle traced headless with a `tools/_dbg_*.ts`
-    script (copy `play()` from `drawnMeasures.test.ts`) answers a
-    question in seconds. Delete it before committing.
+  - **Why a cell moved:** `jev-sim --opord <plan> [--ld m] --trace --seed
+    N --n 1` (added 2026-12-15) prints a battle turn by turn: held or
+    going, H-hour, the men down and who was hit where, a side broken, the
+    waits. Use it before writing a `tools/_dbg_*.ts` script; a question it
+    cannot answer is a line to add to `battleTrace.ts`.
   - **The stop hook** runs the whole suite (about 2.5 minutes) whenever
     `src/` or `tools/` is dirty.
   - **The fixture:** `chart.test.ts`'s `everyMeasure` puts its PD on the
