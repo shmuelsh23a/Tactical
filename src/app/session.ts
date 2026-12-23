@@ -235,8 +235,8 @@ function formMakesOrder(s: OpordSession, scenarioId: string): boolean {
 /**
  * The form with each axis of advance as wide as the order being played has it.
  * One whose width the player never set is saved without one, and the width
- * the game gives it has changed since (60 m to 400 m for the company's,
- * 2026-12-23): the battle keeps the width it was given with, on the map too.
+ * the game gives it has changed since (60 m to 400 m for the company's and
+ * 200 m for a platoon's, 2026-12-23): the battle keeps the width it was given with, on the map too.
  */
 function withOrderedWidths(s: OpordSession): OpordSession {
   const widths = s.attacker.order.execution.measures.flatMap((m) => (m.kind === "axisOfAdvance" ? [m.widthM] : []));

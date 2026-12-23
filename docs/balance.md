@@ -6722,6 +6722,9 @@ arrows meet, 5.5, was inside its ±6.
   points on plan C.** At 200 m they gain 6 to 12 on both.
 - **120 m does as well as 200 m where the arrows meet** (1.0 ±4.1 between
   them); side by side 200 m is better by 9.5. Plan A only.
+- **So a platoon's axis is 200 m wide unless set** (the author, the same day),
+  in `--axis-of` too: the platoons' and BLUE-2's 60 m rows now need
+  `--axis-width 60`.
 - **A squad's 60 m is wide enough**: 120 m is within the noise of it, on
   plan A.
 - **Arrows side by side beat arrows that meet on plan A only**: by 6 to 10

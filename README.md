@@ -4742,10 +4742,11 @@ on the stated reasoning, still awaiting the author's word.
       - The fire support coordination measures' Hebrew names
         (`chartText.ts`), like `MEASURE_HE`'s.
       - Snapping reaches 12 screen pixels; the grid snaps to its 100 m
-        lines and the points half-way; a platoon's or squad's axis of
-        advance is 60 m wide unless set (the company's, 400 m, is the
-        author's: *Step 4, the axis of advance*); a freehand stroke is followed to 3 pixels; a drawing
-        has at most 400 points. A drawn line's two default switches are
+        lines and the points half-way; a squad's axis of advance
+        is 60 m wide unless set (the company's 400 m and a platoon's 200 m
+        are the author's: *Step 4, the axis of advance*); a freehand
+        stroke is followed to 3 pixels; a drawing has at most 400
+        points. A drawn line's two default switches are
         roads and terrain features on, grid and contours off.
       - On the battle map and in the debrief the chart's symbols are sized
         for a 900-pixel map, which does not zoom; the chart's own tab does.
@@ -5243,12 +5244,11 @@ on the stated reasoning, still awaiting the author's word.
       - **It is joined at its start:** every force goes to the arrow's
         tail first. One already past the tail joins at the nearest point.
       - **A company axis is 400 m wide unless set** (the author, the same
-        day, on the measurements below; it was 60 m). A platoon's or a
-        squad's stays 60 m, ⚠️ ours. Measured since: enough for a squad;
-        platoons win 6 to 19 points more at 200 m than at 60 m (plans A
-        and C, each difference ±4 to ±6), and no more at 300 m
-        (docs/balance.md). A platoon's default is the
-        author's to rule on.
+        day, on the measurements below; it was 60 m). A platoon's is
+        200 m (the author, the same day): platoons win 6 to 19 points more
+        at 200 m than at 60 m (plans A and C, each difference ±4 to ±6),
+        and no more at 300 m (docs/balance.md). A squad's stays 60 m,
+        ⚠️ ours; 120 m measured no better (plan A).
     - **Built** (`axisOfAdvance.ts` the geometry and the bypass rule;
       `unitTree.ts` who answers to whom, read from the id at any depth;
       `order.ts` `axesInForce`; `drill.ts` `axesNow`, `AxisEnemies`): the

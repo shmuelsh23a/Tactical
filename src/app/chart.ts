@@ -2,6 +2,7 @@ import type { Point } from "../engine/index.js";
 import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
 import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
+import { ORDERED_UNIT, superiorOf } from "./unitTree.js";
 
 /**
  * The battle chart (מפת קרב, rules decision 134): the order's control
@@ -64,11 +65,13 @@ export const FSCM_TYPES = Object.keys(FSCM_SHAPE) as FscmType[];
 const PLATOON_KINDS: readonly ChartKind[] = ["pointOfDeparture", "supportByFirePosition", "attackByFirePosition", "battlePosition", "sectorOfFire"];
 export const needsPlatoon = (kind: ChartKind): boolean => PLATOON_KINDS.includes(kind);
 
-/** An axis of advance's width unless set: the whole company's (the author, 2026-12-23), and a platoon's or a squad's (⚠️ ours, not measured). */
+/** An axis of advance's width unless set, in metres: the whole company's, a platoon's (both the author's, 2026-12-23) and a squad's (⚠️ ours; measured, docs/balance.md). */
 export const COMPANY_AXIS_WIDTH_M = 400;
-export const UNIT_AXIS_WIDTH_M = 60;
+export const PLATOON_AXIS_WIDTH_M = 200;
+export const SQUAD_AXIS_WIDTH_M = 60;
 /** How wide an axis of advance is: as set, else by whose it is. */
-export const axisWidthM = (m: { widthM?: number; unit?: string }): number => m.widthM ?? (m.unit ? UNIT_AXIS_WIDTH_M : COMPANY_AXIS_WIDTH_M);
+export const axisWidthM = (m: { widthM?: number; unit?: string }): number =>
+  m.widthM ?? (!m.unit ? COMPANY_AXIS_WIDTH_M : superiorOf(m.unit) === ORDERED_UNIT ? PLATOON_AXIS_WIDTH_M : SQUAD_AXIS_WIDTH_M);
 
 /**
  * The most measures a chart holds. Below the order's own limit (`MAX_MEASURES`) by more than the form can write

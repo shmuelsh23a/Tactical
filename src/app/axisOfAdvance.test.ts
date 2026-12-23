@@ -689,10 +689,10 @@ describe("the axis in the order", () => {
     expect(formInForce({ ...choices, chart: [m] }).axis).toBe("west");
   });
 
-  it("is 400 m wide for the company and 60 m for a unit in it, unless set", () => {
+  it("is 400 m wide for the company, 200 m for a platoon and 60 m for a squad, unless set", () => {
     const width = (m: Partial<ChartMeasure>) => (chartMeasure({ id: "m1", kind: "axisOfAdvance", name: "JAN", points: DOGLEG, ...m }) as { widthM: number }).widthM;
     expect(width({})).toBe(400);
-    expect(width({ unit: "BLUE-1" })).toBe(60);
+    expect(width({ unit: "BLUE-1" })).toBe(200);
     expect(width({ unit: "BLUE-1-1" })).toBe(60);
     expect(width({ widthM: 120 })).toBe(120);
     expect(width({ widthM: 120, unit: "BLUE-1" })).toBe(120);

@@ -38,12 +38,14 @@
   company's, marked drawn only; saved, reloaded at turn 19, the recording
   the same as the unbroken battle's.
 - **Saves:** `ORDER_DRAFT_VERSION` 4; an older planning draft is dropped.
-- **Width unless set** (`axisWidthM`): 400 m for the company, the author's
-  ruling the same day; 60 m for a platoon or squad, ours. Measured since
-  (docs/balance.md; `jev-sim --axis-of platoon|squad|<unit> [--axis-spread
-  <0 to 1>]`): 60 m is enough for a squad; platoons win 6 to 19
-  points more at 200 m (each difference ±4 to ±6; plans A and C).
-  **For the author: a platoon's default, 200 m proposed.**
+- **Width unless set** (`axisWidthM`): 400 m for the company and 200 m for a
+  platoon, both the author's rulings the same day; 60 m for a squad, ours.
+  Measured (docs/balance.md; `jev-sim --axis-of platoon|squad|<unit>
+  [--axis-spread <0 to 1>]`): platoons win 6 to 19 points more at 200 m than
+  at 60 m; for a squad 120 m measured no better than 60 m (plan A). A platoon
+  is told by its name (`BLUE-1`): before the operation order is offered on a
+  scenario whose own forces have two-part names (`telAzeka`, `yokneamIllit`,
+  `yokneamUrban`), see to it that a lone machine gun team is not taken for one.
   With it: the width box takes a number typed digit by digit (200 used to come
   out 400), and a wide arrow's head no longer covers most of its length. A
   saved battle keeps the width its order was given with (`withOrderedWidths`).

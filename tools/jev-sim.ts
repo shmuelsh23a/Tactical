@@ -103,8 +103,8 @@
  * only up to `--bypass <team|squad>` (decision 134, step 4):
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-width 200 --tally --seed 1000 --n 200
  * `--axis-of <platoon|squad|a unit's name>` draws one for each platoon, each
- * squad or that unit, from its own front, in place of the company's (60 m
- * wide unless given). They meet at the objective, or, with
+ * squad or that unit, from its own front, in place of the company's (as wide
+ * as the battle chart draws that unit's, unless given). They meet at the objective, or, with
  * `--axis-spread <0 to 1>`, end that share of their distance apart at the
  * start (1: side by side all the way):
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-of platoon --axis-spread 1 --tally --seed 1000 --n 200
@@ -134,7 +134,7 @@ import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
 import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
-import { COMPANY_AXIS_WIDTH_M, UNIT_AXIS_WIDTH_M, type ChartMeasure } from "../src/app/chart.js";
+import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
 import { BYPASS_SIZES, type BypassSize } from "../src/app/axisOfAdvance.js";
 import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
@@ -292,7 +292,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   const axisSpread = Number(value("--axis-spread") ?? 0);
   if (axisOf !== undefined && axisM === undefined) throw new Error("--axis-of: a unit's axis, with --axis");
   if (value("--axis-spread") !== undefined && (axisOf === undefined || !(axisSpread >= 0 && axisSpread <= 1))) throw new Error("--axis-spread: 0 to 1, with --axis-of");
-  const axisWidth = Number(value("--axis-width") ?? (axisOf === undefined ? COMPANY_AXIS_WIDTH_M : UNIT_AXIS_WIDTH_M));
+  const axisWidth = Number(value("--axis-width") ?? (axisOf === "platoon" ? PLATOON_AXIS_WIDTH_M : axisOf === "squad" ? SQUAD_AXIS_WIDTH_M : axisWidthM({ unit: axisOf })));
   const bypass = value("--bypass");
   if (axisM !== undefined && (!opordArg || !Number.isFinite(axisM) || !(axisWidth > 0))) throw new Error("--axis: a distance in metres, with --opord");
   if (bypass !== undefined && (axisM === undefined || !(BYPASS_SIZES as readonly string[]).includes(bypass))) throw new Error(`--bypass: ${BYPASS_SIZES.join(" or ")}, with --axis`);
