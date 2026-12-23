@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-23: the phase line, on the branch `claude/charming-clarke-d9ee3v`, pushed; not merged to `main`.**
+**Start here. Current as of 2026-12-23: the phase line, commit `d9bca3d`, on `main`, pushed; the tree is clean.**
 
 **Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. The phase line is built (2026-12-23). Next is the axis of advance. Still drawn only: axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
