@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-23: the axis of advance, on the branch `claude/charming-clarke-d9ee3v`, not on `main` until the author says so; `main` has the phase line (`d9bca3d`).**
+**Start here. Current as of 2026-12-23: the axis of advance, commit `1be97be`, on `main`, pushed; the tree is clean.**
 
 **Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. The phase line and the axis of advance are built (2026-12-23). Next is the direction of attack (FM 3-90 (2023) para A-51: "more restrictive" than an axis, "units are not free to maneuver off the assigned route"). Still drawn only: direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
