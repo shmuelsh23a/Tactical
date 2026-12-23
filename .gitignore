@@ -25,6 +25,8 @@ docs/Doctrine/**/chunks.parquet
 # (tools/doctrine.py --import): derived, so fetched again, not versioned.
 docs/Doctrine/**/text/
 docs/Doctrine/**/parsed/
+# …and the pieces as --export-text writes them, in the folder the author keeps them in.
+/doctrine_export/
 
 # Secrets. Keys live only here, never in a settings file, a command line or
 # a committed default. .env.example records the NAMES a tool looks for and
