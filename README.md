@@ -5145,6 +5145,28 @@ on the stated reasoning, still awaiting the author's word.
         (`oneLineOfDeparture`); a saved battle with a drawn LD no longer
         replays and is refused with its reason.
 
+    **Step 4, the phase line: ruled, 🚧 not built** (the author,
+    2026-12-23, three cards). Doctrine: a phase line is "an easily
+    identified feature in the operational area utilized for control and
+    coordination of military operations"; "Units normally report crossing
+    PLs, but do not halt unless specifically directed"; PLs "are not
+    boundaries unless designated as such" (FM 3-90 (2023) para A-33). The
+    platoon leader "controls the movement to contact of the platoon by
+    using phase lines, contact points, and checkpoints as required" (ATP
+    3-21.8 (2024) para 4-65).
+    - **The author's rulings:**
+      - **Crossing is reported, and nobody stops unless the order says
+        so.** A halt is an option set on that one line.
+      - **What releases a halt, each a choice on the line:** every
+        assaulting platoon still able to move has reached it; a set turn;
+        the enemy near the objective in sight; the commander's word, a
+        button between turns.
+      - **Each platoon reports once**, when its first squad crosses: in
+        its own side's log and in the debrief. The enemy does not see the
+        report during the battle.
+    - **Until it is built** a drawn phase line is drawn only, as the
+      temporary rule says.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.
