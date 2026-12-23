@@ -29,7 +29,7 @@ import {
 import { isGone, sideView } from "./hotseat.js";
 import { spread, whatIf, type WhatIf } from "./whatIf.js";
 import { chartOf } from "./chart.js";
-import { chartOnTurn, eventsAgainstOrder, orderParagraphsHe, orderShownTo, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
+import { chartOnTurn, eventsAgainstOrder, orderParagraphsHe, orderShownTo, phaseLineReports, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
 import { battleScore } from "./score.js";
 
 /** How many alternate battles a re-roll fights. Cheap: a battle replays in ms. */
@@ -327,7 +327,7 @@ export function Debrief({
               )
             : opord &&
               orderShownTo(opord.order.side, side, showTruth) && (
-                <OrderPanel recorded={opord} turn={game.turn} events={eventsAgainstOrder(opord, game.turn, game.phase, nameOf)} />
+                <OrderPanel recorded={opord} turn={game.turn} events={eventsAgainstOrder(opord, game.turn, game.phase, nameOf)} lines={phaseLineReports(opord, game.turn, game.phase, index === total)} />
               )}
 
           <div className="panel">
@@ -444,7 +444,7 @@ export function Debrief({
  * each boundary request and its answer. Revealed with the steps, so stepping
  * through the battle reads the order meeting it.
  */
-function OrderPanel({ recorded, turn, events }: { recorded: RecordedOrder; turn: number; events: readonly OrderEvent[] }) {
+function OrderPanel({ recorded, turn, events, lines }: { recorded: RecordedOrder; turn: number; events: readonly OrderEvent[]; lines: readonly OrderEvent[] }) {
   return (
     <div className="panel order-review">
       <h3>
@@ -473,6 +473,17 @@ function OrderPanel({ recorded, turn, events }: { recorded: RecordedOrder; turn:
           <div className="muted">עד כאן הקרב התנהל לפי הפקודה.</div>
         )}
       </div>
+      {/* What happened at the order's phase lines: reports, not departures from the order, so a list of their own (decision 134, step 4). */}
+      {lines.length > 0 && (
+        <div className="unit-card phase-line-reports">
+          <div className="unit-name">קווי בקרה — עד תור {turn}</div>
+          {lines.map((e, i) => (
+            <div key={i} className="c2-line">
+              <span className="log-turn">T{e.turn}</span> {e.text}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

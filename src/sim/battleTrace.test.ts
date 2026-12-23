@@ -76,4 +76,19 @@ describe("a battle traced turn by turn (jev-sim --trace)", () => {
     const moved = play(withLine({ moveUp: "found" }), true);
     expect(moved.lines.find((l) => /^T\d+ waited: /.test(l))).toMatch(/moved up/);
   }, 120_000);
+
+  it("tells what happened at a drawn phase line, each once, the runner giving the word the turn after the company halts", () => {
+    const front = Math.min(...listing.build(SEED).game.units.filter((u) => u.side === "BLUE").map((u) => u.position.y));
+    const y = front - 150;
+    const order = orderOf({ ...choicesOf(A)!, chart: [{ id: "pl", kind: "phaseLine", name: "PL", points: [{ x: 50, y }, { x: 950, y }], holdUntil: { when: "onOrder" } }] }, A.scenario, A.side, A.mission.byTurn);
+    const { result, lines } = play(order, true);
+    const told = lines.filter((l) => l.includes("phase line"));
+    expect(told).toHaveLength(result.phaseLines!.length);
+    const halted = result.phaseLines!.find((e) => e.what === "halted")!;
+    expect(told[0]).toBe(`T${halted.turn} phase line 1: the company halts (onOrder)`);
+    expect(told[1]).toBe(`T${halted.turn + 1} phase line 1: released (onOrder)`);
+    expect(told.some((l) => /^T\d+ phase line 1: BLUE-\d crosses$/.test(l))).toBe(true);
+    // With none drawn there is nothing to tell.
+    expect(play(A, true).result.phaseLines).toBeUndefined();
+  }, 120_000);
 });

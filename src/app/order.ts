@@ -77,6 +77,28 @@ export type Trigger =
   | { all: Trigger[] }
   | { any: Trigger[] };
 
+/**
+ * What releases a halt at a drawn phase line (decision 134, step 4; the
+ * author, 2026-12-23: "each a choice on the line"): every assaulting platoon
+ * still able to move has reached it, a set turn, the enemy near the objective
+ * in sight, or the commander's word (a button between turns). Not a
+ * {@link Trigger}: that is what the company is asked before it goes, while a
+ * line is read every turn, so any turn will do.
+ */
+export type HoldRelease = { when: "allUp" } | { when: "turn"; turn: number } | { when: "enemyFound" } | { when: "onOrder" };
+
+/** What may release a halt, in the order the chart offers them. */
+export const HOLD_RELEASES: readonly HoldRelease["when"][] = ["allUp", "turn", "enemyFound", "onOrder"];
+
+/** Whether `x`, read from a file, a save or a draft, is a release a line can have. */
+export function isHoldRelease(x: unknown): x is HoldRelease {
+  if (!x || typeof x !== "object") return false;
+  const { when, turn } = x as { when?: unknown; turn?: unknown };
+  if (when === "turn") return Number.isSafeInteger(turn) && (turn as number) >= 1;
+  // A turn beside another release would be read by nobody: refused rather than dropped.
+  return (HOLD_RELEASES as readonly unknown[]).includes(when) && turn === undefined;
+}
+
 /** What a platoon does once the company goes. */
 export type OrderTask = "assault" | "support" | "reserve" | "security";
 
@@ -124,7 +146,14 @@ export type ControlMeasure =
   | { kind: "objective"; name: string; at: Place }
   // Maneuver.
   | { kind: "checkpoint"; name: string; at: Place }
-  | { kind: "phaseLine"; line: Line; holdUntil?: Trigger }
+  /**
+   * Drawn on the battle chart, any number of them (decision 134, step 4; the
+   * author, 2026-12-23): each platoon reports crossing it once, and nobody
+   * stops at it (FM 3-90 (2023) para A-33: units "normally report crossing
+   * PLs, but do not halt unless specifically directed") unless `holdUntil`
+   * says so — then the main body halts short of it until released.
+   */
+  | { kind: "phaseLine"; line: Line; holdUntil?: HoldRelease }
   | { kind: "axisOfAdvance"; name?: string; via: Place[]; widthM: number }
   | { kind: "directionOfAttack"; name?: string; via: Place[] }
   /**
@@ -323,6 +352,8 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
     m.kind === "checkpoint" && (isSuggested(m.at, "flank") || isSuggested(m.at, "scoutPost") || isForm(m.at, "at")) ? undefined : "only a flank or a scout's post the engine offers, or a point drawn",
   assaultPosition: (m) => (m.kind === "assaultPosition" && (isSuggested(m.at, "lastCover") || isForm(m.at, "area")) ? undefined : "only the last cover the engine finds, or an outline drawn"),
   finalCoordinationLine: () => undefined,
+  // Any number a company, each carried out (decision 134, step 4).
+  phaseLine: () => undefined,
   supportByFirePosition: (m) =>
     m.kind === "supportByFirePosition" && (isSuggested(m.at, "smallArmsReach") || isForm(m.at, "area")) ? undefined : "only where the base-of-fire drill stops, or an outline drawn",
   limitOfAdvance: (m) =>
@@ -636,6 +667,9 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (m.kind === "finalCoordinationLine" && typeof m.holdUntilLifted !== "boolean") shape("finalCoordinationLine.holdUntilLifted", "true or false");
       // A drawn line is where the fires are lifted for the assault (FM 3-90 A-52): one that does not hold is not a final coordination line.
       else if (m.kind === "finalCoordinationLine" && m.line !== undefined && m.holdUntilLifted !== true) shape("finalCoordinationLine.holdUntilLifted", "a drawn line always holds: true");
+      else if (m.kind === "phaseLine" && !m.line) out.push(problem("measureNoPlace", "phaseLine: no line", { kind: m.kind }));
+      else if (m.kind === "phaseLine" && m.holdUntil !== undefined && !isHoldRelease(m.holdUntil))
+        shape("phaseLine.holdUntil", `one of ${HOLD_RELEASES.join(", ")}, and for a turn a whole number from 1`);
       else if (m.kind === "limitOfAdvance" && m.line !== undefined && m.beyondM !== undefined) shape("limitOfAdvance", "a line drawn, or a distance past the objective: not both");
       else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.area === undefined ? m.primary !== "west" && m.primary !== "east" : m.primary !== undefined)))
         shape("sectorOfFire", 'a platoon and its primary half, "west" or "east", or a drawn sector');

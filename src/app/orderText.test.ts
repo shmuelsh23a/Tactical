@@ -66,12 +66,12 @@ describe("the order in the debrief", () => {
     const note = { turn: 3, question: "scout.BLUE-1-1.3", answer: "here", why: "not covered" as const };
     const answer = { platoon: "BLUE-1", turn: 15, granted: true, partly: true, from: 0, to: 20 };
     expect(recordedOrder({ actions: [] })).toBeUndefined();
-    expect(recordedOrder({ opord: { order, byIntent: [note], boundaryRequests: [answer] } })).toEqual({ order, byIntent: [note], boundaryRequests: [answer], boundaryRedraws: [] });
+    expect(recordedOrder({ opord: { order, byIntent: [note], boundaryRequests: [answer] } })).toEqual({ order, byIntent: [note], boundaryRequests: [answer], boundaryRedraws: [], phaseLines: [] });
     // A file written before decision 132 carries no requests.
-    expect(recordedOrder({ opord: { order, byIntent: [] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [] });
+    expect(recordedOrder({ opord: { order, byIntent: [] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [], phaseLines: [] });
     // A boundary the player redrew (decision 134, step 3): read back, and a broken one refused, never drawn.
     const redrawn = { turn: 9, line: [{ x: 0, y: 0 }, { x: 10, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] };
-    expect(recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [redrawn] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [redrawn] });
+    expect(recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [redrawn] } })).toEqual({ order, byIntent: [], boundaryRequests: [], boundaryRedraws: [redrawn], phaseLines: [] });
     for (const broken of [{ ...redrawn, line: [{ x: 0, y: 0 }] }, { ...redrawn, line: [{ x: 0 }, { x: 1, y: 1 }] }, { ...redrawn, line: [{ x: 5, y: 5 }, { x: 5, y: 5 }] }, { ...redrawn, line: Array.from({ length: 401 }, (_, i) => ({ x: i, y: 0 })) }, { ...redrawn, left: [1] }, { ...redrawn, right: undefined }, { ...redrawn, turn: "9" }, { ...redrawn, platoon: 2 }])
       expect(recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [broken] } })).toBe("unreadable");
     expect(recordedOrder({ opord: "yes" })).toBe("unreadable");
@@ -140,6 +140,7 @@ describe("the order in the debrief", () => {
         { turn: 9, line: [{ x: 0, y: 0 }, { x: 50, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"], platoon: "BLUE-1" },
         { turn: 11, line: [{ x: 0, y: 0 }, { x: 80, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] },
       ],
+      phaseLines: [],
     };
     const at = (turn: number, phase: Parameters<typeof eventsAgainstOrder>[2]) => eventsAgainstOrder(recorded, turn, phase, (id) => id).map((e) => e.turn);
     // Planning's note from the start.

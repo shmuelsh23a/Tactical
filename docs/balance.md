@@ -6628,6 +6628,41 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The phase line, built and measured, 2026-12-23 (decision 134, step 4)
+
+The author's rulings (cards, 2026-12-23; README decision 134, *Step 4, the
+phase line*): crossing is reported and nobody stops, unless a halt is set
+on the line; four things may release it.
+
+`jev-sim --scenario telAzekaAssault --opord ref:A [--pl <m> [--hold
+<release>]] --tally --seed 1000 --n 200`: `--pl m` draws the line square
+to the line of attack, m metres ahead of the company's foremost force.
+*Down*: men down a battle, attacker / defender. A cell's ±7.
+
+| Line | Halt | Won | End turn | Down | Out of time |
+|---|---|---|---|---|---|
+| none | — | 75.0% | 36 | 11.6 / 10.6 | 0 |
+| 300 m | none, reported only | 75.0% | 36 | 11.6 / 10.6 | 0 |
+| 300 m | every assaulting platoon is up | 74.0% | 36 | 11.6 / 10.7 | 1 |
+| 300 m | the enemy in sight | 75.5% | 36 | 11.6 / 10.6 | 0 |
+| 300 m | the commander's word, the turn after | 76.0% | 36 | 11.7 / 10.6 | 0 |
+| 300 m | turn 30 | 77.0% | 36 | 11.6 / 10.7 | 0 |
+| 150 m | every assaulting platoon is up | 72.5% | 37 | 11.2 / 10.8 | 1 |
+
+- **A halt neither pays nor costs on this ground**: every cell is inside
+  the ±7. Plan B and the other plans are not measured.
+- **At 300 m the halt often never bites.** Traced with "every platoon is
+  up": in 110 of the 200 battles there was no halt; in 35 the company
+  halted and was released (median wait 2 turns, longest 8); in 55 it was
+  still halted when the battle ended.
+- **The one battle out of time is seed 1053**: BLUE-1's three squads,
+  unhurt, never leave where they began, so the others wait for them from
+  turn 42 to 60. They do not leave it with nothing drawn either (one
+  battle of the 200): a fault of the drill from before, not looked into
+  further here.
+- **Nothing drawn is as before**: `jev-sim --opord parity --seed 1000
+  --n 20`, 8 of 8 the same.
+
 ## The line of departure, built and measured, 2026-12-09 (decision 134, step 4)
 
 The author's rulings (cards, 2026-12-09; README decision 134, *Step 4*):

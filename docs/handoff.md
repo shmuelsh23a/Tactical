@@ -1,10 +1,50 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-09, commit `94344a3` on `main`, pushed; the tree is clean.**
+**Start here. Current as of 2026-12-23: the phase line, on the branch `claude/charming-clarke-d9ee3v`, pushed; not merged to `main`.**
 
-**Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. Still drawn only: phase line, axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
+**Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. The phase line is built (2026-12-23). Next is the axis of advance. Still drawn only: axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
-**The session of 2026-12-23: the doctrine from a cloud session.** `tools/doctrine.py` works without the index, on text fetched from the author's Drive (AGENTS.md, *In a cloud session the index is not there*). **The export is done** (the same day): nine pieces, on the author's Drive in the folder `doctrine_export`, inside his Tactical folder. A new cloud session finds them by searching Drive for the title `doctrine_text`, downloads all nine and runs `--import`; it should report `9 of 9 pieces held` (237,370 chunks, 455 manuals: checked). It needs no index and no question to the author. **The phase line is next, and it is ruled but not built**: the author's three rulings and the doctrine are in README decision 134, *Step 4, the phase line*; build from those, with no card to ask again on what they settle. The session's own attempt at the code was stopped part-way by an automated safety check and is not in the repo; the author knows. No game code changed.
+**The session of 2026-12-23: the doctrine from a cloud session.** `tools/doctrine.py` works without the index, on text fetched from the author's Drive (AGENTS.md, *In a cloud session the index is not there*). **The export is done** (the same day): nine pieces, on the author's Drive in the folder `doctrine_export`, inside his Tactical folder. A new cloud session finds them by searching Drive for the title `doctrine_text`, downloads all nine and runs `--import`; it should report `9 of 9 pieces held` (237,370 chunks, 455 manuals: checked). It needs no index and no question to the author. No game code changed in that session.
+
+**The phase line, built 2026-12-23** (three rulings by card; README 134, *Step 4, the phase line*; do not re-propose any):
+
+- **What it does:** each platoon reports once when its first squad crosses.
+  Nobody stops unless a halt is set on the line. A halt is released by one
+  of four: every assaulting platoon still able to move is up; a set turn;
+  the enemy in sight near the objective; the commander's word.
+- **Where it lives:** `order.ts` `HoldRelease`; `orderTask.ts` `phaseLines`;
+  `drill.ts` `phaseLineHalts`, `settlePhaseLines`, `releasePhaseLine`
+  and `DrillState.phaseLineEvents` / `shortOfPhaseLine` (saved);
+  `orderedAttacker.ts` `linesOnOrder`, `releaseLine`; `orderText.ts`
+  `phaseLineReports`. Tests: `phaseLine.test.ts`.
+- **Measured, do not re-derive** (balance.md, *The phase line*;
+  `jev-sim --pl <m> [--hold allUp|enemyFound|onOrder|<turn>]`): plan A
+  75.0% with none, 72.5–77.0% with a halt: inside the noise.
+- **Saves:** a planning draft kept from before is dropped
+  (`ORDER_DRAFT_VERSION` 3). The order version is unchanged.
+- **The battle log's turn numbers were one too high in an order's battle**,
+  and are fixed: `pushLog` read the turn when React drew, after the turn
+  had been played. A value used inside a `setX((old) => …)` must be read
+  before it.
+- **Found, not fixed:** on seed 1053 (plan A, nothing drawn) BLUE-1's
+  squads never leave where they began, unhurt; one battle of 200. In
+  `drillMovement` they are given a step every other turn and do not move.
+  Probably `coverNear` puts the step's end back in the cover they stand in;
+  not confirmed. Under "every platoon is up" the others wait for them to
+  the time limit.
+- **Review caught, now tested:** the halt was judged before a phase's acts
+  and released after them. An assault that put out the enemy who had opened
+  the line left the rest of the company halted for good (49 of 50 seeds in
+  a set-up case; none of the 200 measured battles).
+- **Driven** (`?scenario=telAzekaAssault&vs=opord&seed=1001`, 1280×900):
+  two lines, the first held for the commander's word. The auto-play paused
+  at the halt; it was saved, reloaded and released; the reports stood in
+  the log and the debrief on the same turns; RED's debrief showed none.
+- **Trap:** a finished battle keeps no save. To look at its debrief, save
+  the recording before leaving the page.
+- **Waiting on the author:** the ⚠️ Ours list there. First of them: a
+  platoon that is able to move and does not come is waited for, however
+  long.
 
 **The session of 2026-12-09: decision 134 steps 3 and 4 (first two), and the map's signs by doctrine.** Commits `c5bf0b9`, `6745408`, `b4206bd`, `eb6d9db`, `3c96bcc`, `958d004`, `b8c16dc`, `ab65555`, `94344a3`. The header as it ran before is in [handoff-archive.md](handoff-archive.md), *2026-12-09 — the header through decision 134, step 2 (the session of 2026-12-08)*.
 

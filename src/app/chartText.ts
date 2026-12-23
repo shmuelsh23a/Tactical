@@ -1,6 +1,6 @@
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
-import { PD_OFF_LINE_M, type FscmType } from "./order.js";
+import { PD_OFF_LINE_M, type FscmType, type HoldRelease } from "./order.js";
 
 /**
  * The battle chart's words (decision 134), Hebrew only for now. The measures'
@@ -87,6 +87,17 @@ export function boundarySidesHe(left: readonly string[], right: readonly string[
   return `${of("left", left)} · ${of("right", right)}`;
 }
 
+/** A phase line's halt, as the chart offers it (decision 134, step 4): nobody stops unless the player says so here. */
+export const HOLD_LABEL_HE = "עצירה בקו";
+export const HOLD_NONE_HE = "אין — רק מדווחים";
+export const HOLD_KIND_HE: Readonly<Record<HoldRelease["when"], string>> = {
+  allUp: "עד שכל המחלקות המסתערות הגיעו",
+  turn: "עד תור מסוים",
+  enemyFound: "עד שהאויב נראה ליד היעד",
+  onOrder: "עד פקודת המפקד",
+};
+export const HOLD_TURN_HE = "עד תור";
+
 /** What a drawn measure the battle now acts on means, said where it is selected (decision 134, step 2). */
 export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   objective: "היעד הוא קו המתאר: נכבש כשכוח מסתער בתוכו ואין בו אויב ידוע. הפלוגה, האש והתצפיות מכוונות למרכזו.",
@@ -94,6 +105,8 @@ export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   assaultPosition: "הכוחות המסתערים עוברים בעמדה בדרך ליעד, ונעצרים בה רק כל עוד הסיוע לא ערוך או האש לא הורמה.",
   finalCoordinationLine: "הכוחות המסתערים אינם חוצים את הקו עד שהאש מורמת.",
   supportByFirePosition: "המחלקה המסייעת נכנסת לעמדה ונשארת בתוכה, כל כיתה בנקודה שרואה את האויב הכי טוב. למחלקה במשימת סיוע בלבד.",
+  phaseLine:
+    "כל מחלקה מדווחת פעם אחת, כשהכיתה הראשונה שלה חוצה, ואיש אינו נעצר. נבחרה עצירה — כל הכוח העיקרי נעצר לפני הקו עד שהיא מוסרת. הסיירים אינם נעצרים ואינם מדווחים.",
   limitOfAdvance: "אף כוח אינו עובר את הקו; אחרי כיבוש היעד נדחפת אליו כיתת אבטחה.",
   sectorOfFire: "גזרת האש הראשית של המחלקה היא קו המתאר; כל השאר — משנית.",
   boundary: "כל מחלקה נעה רק בצד שניתן לה, ויכולה לבקש להזיז את הקו. מחלקה שלא שויכה לצד נעה בחופשיות.",

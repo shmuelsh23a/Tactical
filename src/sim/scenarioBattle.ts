@@ -9,6 +9,9 @@ import {
   designateBreachSquads,
   drillCombat,
   drillMovement,
+  phaseLinesOnOrder,
+  releasePhaseLine,
+  type PhaseLineEvent,
   limitOfAdvanceFrom,
   sectorsFrom,
   type BoundaryAnswer,
@@ -257,6 +260,8 @@ export interface ScenarioBattleResult {
   counterattacks: number;
   /** The attacker's requests to redraw its boundary, and how each was answered (decision 132). */
   boundaryRequests: BoundaryAnswer[];
+  /** What happened at the order's phase lines (decision 134, step 4); absent with none. */
+  phaseLines?: PhaseLineEvent[];
   /** What each side's small arms did to its own men (decision 133): hits, and men put out of the fight. */
   friendlyFire: Record<Side, { hits: number; casualties: number }>;
   /**
@@ -520,6 +525,8 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       const a = answerBoundaryRequest(g, tasks[attacker], state, platoon, opts.boundaryRequests === "grant");
       if (a) result.boundaryRequests.push(a);
     }
+    // So is its word at a phase line that waits for it (decision 134, step 4): given once the company has halted there.
+    for (const l of phaseLinesOnOrder(tasks[attacker], state)) if (l.halted) releasePhaseLine(g, tasks[attacker], state, l.line);
     // A delay mission done (decision 109): the defender held the attack as long as it was to.
     if (delayHeld(g)) { result.winner = defender; result.delayed = true; break; }
   }
@@ -536,6 +543,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
     const u = g.getUnit(id);
     if (!u.neutralized && !u.routing && !u.surrendered && distance(u.position, post) <= HOLDS_POST_M) result.retaken++;
   }
+  if (state.phaseLineEvents.length) result.phaseLines = [...state.phaseLineEvents];
   result.friendlyFire = g.friendlyFireTally;
   const tally = g.urbanTally;
   result.urban = { damaged: 0, rubble: 0, ...tally, vehiclesOut: { RED: 0, BLUE: 0 }, vehicles: { RED: 0, BLUE: 0 } };

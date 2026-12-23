@@ -31,10 +31,10 @@ import {
   type SnapKind,
   type SnapSources,
 } from "../chart.js";
-import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
-import { MAX_NAME_LENGTH, type FscmType } from "../order.js";
+import { HOLD_RELEASES, MAX_NAME_LENGTH, type FscmType, type HoldRelease } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
@@ -101,6 +101,9 @@ const DRAG_PX = 6;
 /** How closely a freehand stroke is followed, in screen pixels. */
 const FREEHAND_PX = 3;
 const MAX_ZOOM = 12;
+/** The turn a halt "until a turn" opens on, and the last it may name here (ours). */
+const HOLD_TURN = 10;
+const HOLD_TURN_MOST = 999;
 
 const SNAP_ORDER: readonly SnapKind[] = ["grid", "contour", "road", "feature"];
 
@@ -697,6 +700,42 @@ export function ChartTab(props: ChartTabProps) {
               <label>
                 רוחב הציר (מ')
                 <input type="number" min={10} max={400} step={10} value={selected.widthM ?? 60} onChange={(e) => edit((m) => ({ ...m, widthM: Math.max(10, Math.min(400, Number(e.target.value) || 60)) }))} />
+              </label>
+            )}
+            {selected.kind === "phaseLine" && (
+              <label>
+                {HOLD_LABEL_HE}
+                <select
+                  className="chart-hold"
+                  value={selected.holdUntil?.when ?? ""}
+                  onChange={(e) =>
+                    edit((m) => {
+                      const { holdUntil: _was, ...rest } = m;
+                      const when = e.target.value as HoldRelease["when"] | "";
+                      return when ? { ...rest, holdUntil: when === "turn" ? { when, turn: HOLD_TURN } : { when } } : rest;
+                    })
+                  }
+                >
+                  <option value="">{HOLD_NONE_HE}</option>
+                  {HOLD_RELEASES.map((w) => (
+                    <option key={w} value={w}>
+                      {HOLD_KIND_HE[w]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selected.holdUntil?.when === "turn" && (
+              <label>
+                {HOLD_TURN_HE}
+                <input
+                  className="chart-hold-turn"
+                  type="number"
+                  min={1}
+                  max={HOLD_TURN_MOST}
+                  value={selected.holdUntil.turn}
+                  onChange={(e) => edit((m) => ({ ...m, holdUntil: { when: "turn", turn: Math.max(1, Math.min(HOLD_TURN_MOST, Math.round(Number(e.target.value)) || 1)) } }))}
+                />
               </label>
             )}
             {selected.kind === "boundary" && (

@@ -33,6 +33,7 @@ export function battleTracer(attacker: Side, defender: Side): (g: Game, turn: nu
   const seenDown = new Set<string>();
   let wasHeld: boolean | undefined;
   let waits = "";
+  let told = 0;
   const broken = new Set<Side>();
   return (g, turn, ctx = {}) => {
     const lines: string[] = [];
@@ -81,6 +82,11 @@ export function battleTracer(attacker: Side, defender: Side): (g: Game, turn: nu
       if (line && line !== waits) lines.push(`T${turn} ${turn === 1 ? "waits" : "waited"}: ${line}`);
       waits = line;
     }
+    // What happened at the order's phase lines since the last line (decision 134, step 4): the commander's word is given after it.
+    const events = ctx.state?.phaseLineEvents ?? [];
+    for (const e of events.slice(told))
+      lines.push(`T${e.turn} phase line ${e.line + 1}: ${e.what === "crossed" ? `${e.platoon} crosses` : e.what === "halted" ? `the company halts (${e.until.when})` : `released (${e.why})`}`);
+    told = events.length;
     wasHeld = held;
     return lines;
   };

@@ -13,14 +13,17 @@ import {
   designateBreachSquads,
   drillCombat,
   drillMovement,
+  phaseLinesOnOrder,
   pruneBoundaryRequests,
   redrawBoundary,
+  releasePhaseLine,
   type BoundaryAnswer,
   type BoundaryRedrawn,
   type BoundaryRequest,
   type DrillReport,
   type DrillStateSnapshot,
   type DrillTask,
+  type PhaseLineEvent,
   type SquadDrill,
 } from "./drill.js";
 import type { CompanyOrder } from "./order.js";
@@ -224,6 +227,21 @@ export class OrderedAttacker {
 
   combat(g: Game, report?: DrillReport): void {
     drillCombat(g, this.task, this.drill, this.state, report);
+  }
+
+  /** The phase lines that wait for the commander's word, and whether the company has halted at each yet (decision 134, step 4). */
+  linesOnOrder(): { line: number; name: string; halted: boolean }[] {
+    return phaseLinesOnOrder(this.task, this.state);
+  }
+
+  /** The commander's word: the halt at the `line`th phase line is released. Undefined where it waits for none. */
+  releaseLine(g: Game, line: number): PhaseLineEvent | undefined {
+    return releasePhaseLine(g, this.task, this.state, line);
+  }
+
+  /** Everything that has happened at the order's phase lines, in order (decision 134, step 4). */
+  get phaseLineEvents(): readonly PhaseLineEvent[] {
+    return this.state.phaseLineEvents;
   }
 
   /** The request waiting on the commander to redraw the boundary, the earliest first (decision 132). */

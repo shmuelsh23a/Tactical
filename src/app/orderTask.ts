@@ -1,5 +1,5 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
-import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, sectorsFrom, type DrillTask, type SectorHalf } from "./drill.js";
+import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type PhaseLine, type SectorHalf } from "./drill.js";
 import { measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 
@@ -24,7 +24,7 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,
-  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture"
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks"
 >;
 
 /**
@@ -39,6 +39,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   const route: Point[] = [];
   const support: Record<string, readonly Point[]> = {};
   const departures: Record<string, Point> = {};
+  const phaseLines: PhaseLine[] = [];
   for (const m of measuresInForce(order)) {
     switch (m.kind) {
       case "lineOfDeparture":
@@ -47,6 +48,10 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
         break;
       case "pointOfDeparture":
         if (m.platoon && "at" in m.at) departures[m.platoon] = { x: m.at.at.x, y: m.at.at.y };
+        break;
+      case "phaseLine":
+        // Every one drawn, in the order drawn: its place in the list is what the drill's memory knows it by (decision 134, step 4).
+        phaseLines.push({ name: m.line.name, limit: phaseLineAlong(m.line.points, startLine, objective), ...(m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}) });
         break;
       case "limitOfAdvance":
         if (m.line) out.limitOfAdvance = limitAlong(m.line.points, startLine, objective);
@@ -84,11 +89,12 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   if (route.length) out.route = route;
   if (Object.keys(support).length) out.supportPositions = support;
   if (Object.keys(departures).length) out.pointsOfDeparture = departures;
+  if (phaseLines.length) {
+    out.phaseLines = phaseLines;
+    out.orderedTasks = { ...order.execution.tasks };
+  }
   return out;
 }
-
-/** A squad this far short of a drawn final coordination line, or nearer, is held at it (ours: the drill stops it 5 m short, and the next squad a bound behind). */
-export const HELD_AT_LINE_M = 30;
 
 /**
  * Where the order holds the assault, for the company (`ScriptedCompany.setHoldLine`):

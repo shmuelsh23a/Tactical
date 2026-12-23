@@ -5145,8 +5145,8 @@ on the stated reasoning, still awaiting the author's word.
         (`oneLineOfDeparture`); a saved battle with a drawn LD no longer
         replays and is refused with its reason.
 
-    **Step 4, the phase line: ruled, 🚧 not built** (the author,
-    2026-12-23, three cards). Doctrine: a phase line is "an easily
+    **Step 4, the phase line** (✅ the author's rulings, 2026-12-23,
+    three cards; built the same day). Doctrine: a phase line is "an easily
     identified feature in the operational area utilized for control and
     coordination of military operations"; "Units normally report crossing
     PLs, but do not halt unless specifically directed"; PLs "are not
@@ -5164,8 +5164,56 @@ on the stated reasoning, still awaiting the author's word.
       - **Each platoon reports once**, when its first squad crosses: in
         its own side's log and in the debrief. The enemy does not see the
         report during the battle.
-    - **Until it is built** a drawn phase line is drawn only, as the
-      temporary rule says.
+    - **Built** (`order.ts` `HoldRelease`, `orderTask.ts`, `drill.ts`
+      `phaseLineAlong`/`settlePhaseLines`/`releasePhaseLine`): the
+      chart's phase line carries `holdUntil` when a halt is set on it. The
+      halt is held in the movement phase, after the lanes, and an assault
+      does not go in across a held line. In the app: the choice on the
+      selected line, a card between turns with the commander's word, the
+      reports in the side's log, and a list of them in the debrief's
+      *הפקודה* panel. The battle log now stamps each line with the turn it
+      was written in; in an order's battle it had stamped the next one.
+      `jev-sim --pl <m> [--hold allUp|enemyFound|onOrder|<turn>]` draws a
+      line m metres ahead of the company's foremost force.
+    - **Measured** (docs/balance.md, *The phase line*): plan A 75.0% with
+      none drawn, 75.0% with one only reported (the same battles), and
+      72.5–77.0% with a halt on it: inside the noise.
+    - **⚠️ Ours:**
+      - **One release a line**, not several joined; a set turn is any
+        whole turn.
+      - **Who halts:** every force of the main body, whatever its
+        platoon's task, support and reserve too. Scouts and command groups
+        are neither halted nor counted. Before H-hour the halt holds as
+        well, so moving up does not cross it.
+      - **"Reached"** is a platoon's first squad within 30 m of the line
+        (`HELD_AT_LINE_M`, the final coordination line's own figure) or
+        past it.
+      - **"Still able to move"** leaves out a platoon with nobody left in
+        play, or with every force pinned. A platoon that is able and does
+        not come is waited for, however long: on seed 1053 an unhurt
+        platoon never leaves its start (it does not with nothing drawn
+        either) and the halt lasts to the time limit.
+      - **No assaulting platoon left** to wait for releases the line.
+      - **Who assaults, before H-hour,** is read from the order's tasks:
+        the company is given them only as it goes.
+      - **A line is judged once a phase, before anybody acts**: a squad let
+        in over an open line that puts out the enemy who opened it has
+        released it for everyone.
+      - **Two corners left as they are:** if that squad is itself put out
+        in the same phase, with nobody else within 30 m of the line, the
+        release is not recorded and the rest halt when they come up. And
+        with one platoon left at H-hour that the order had in support or
+        reserve, the release may be worded "no assaulting platoon left".
+      - **A halt is released only with somebody at the line.** An enemy
+        seen while the company is still far back, and lost again, does not
+        release it. The commander's word counts at once, and may be given
+        ahead. Once released, a line stays released.
+      - **Past the line** is the objective's side of it; for a line drawn
+        beyond the objective, the far side. A force past it when the
+        battle opens is across, and reports nothing.
+      - **The auto-play stops once** when the company halts for the
+        commander's word. The headless runner gives the word the turn
+        after the halt.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

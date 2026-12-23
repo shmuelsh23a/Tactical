@@ -1032,16 +1032,26 @@ export class ScriptedCompany {
 
   /** A fresh report (this turn or last) of an enemy at the objective: held in sight, not merely once found. */
   holdingInSight(game: Game): boolean {
-    const within = this.plan.recon?.findWithin ?? FIND_WITHIN_M;
-    return sideView(game, this.side).units.some(
-      (e) =>
-        e.side !== this.side &&
-        !e.neutralized &&
-        !e.surrendered &&
-        distance(e.position, this.objective) <= within &&
-        (game.contactFor(this.side, e.id)?.lastSeenTurn ?? -Infinity) >= game.turn - 1,
-    );
+    return enemyInSightNear(game, this.side, this.objective, this.plan.recon?.findWithin);
   }
+}
+
+/**
+ * Whether `side` has an enemy still in the fight within `within` metres of
+ * `objective` in sight, this turn or last: the company's "enemy found", and
+ * what releases a halt at a phase line that waits for it (decision 134, step
+ * 4). One test for both; the company may set its own distance
+ * (`recon.findWithin`), which no order does.
+ */
+export function enemyInSightNear(game: Game, side: Side, objective: Point, within: number = FIND_WITHIN_M): boolean {
+  return sideView(game, side).units.some(
+    (e) =>
+      e.side !== side &&
+      !e.neutralized &&
+      !e.surrendered &&
+      distance(e.position, objective) <= within &&
+      (game.contactFor(side, e.id)?.lastSeenTurn ?? -Infinity) >= game.turn - 1,
+  );
 }
 
 /** {@link ScriptedCompany} as plain data, for a saved battle. */

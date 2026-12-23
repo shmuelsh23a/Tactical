@@ -85,7 +85,7 @@ import {
   reinforcementHe,
   weaponName,
 } from "./debriefText.js";
-import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe } from "./debriefText.js";
+import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE } from "./debriefText.js";
 import type { FriendlyHit, Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
 import {
@@ -443,9 +443,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    */
   function pushLog(text: string, kind: LogEntry["kind"], audience: Audience) {
     const { readers, side } = disclose(audience);
+    // Read now, not in the updater: React runs that at the next render, and an order's battle plays a whole turn before it.
+    const turn = game.turn;
     setLog((l) => [
       ...l,
-      { id: ++logIdRef.current, turn: game.turn, text, kind, readers, ...(side ? { side } : {}) },
+      { id: ++logIdRef.current, turn, text, kind, readers, ...(side ? { side } : {}) },
     ]);
   }
 
@@ -880,6 +882,15 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (!o || !request) return;
     const a = o.answer(game, request.platoon, grant);
     if (a) pushLog(boundaryAnswerHe(a), "info", onlyFor(o.side));
+    force();
+  }
+
+  /** The commander's word at a phase line, between turns (decision 134, step 4; the author, 2026-12-23): the halt there is released. */
+  function releaseLine(line: number) {
+    const o = ordered.current;
+    if (!o) return;
+    const e = o.releaseLine(game, line);
+    if (e) pushLog(phaseLineEventHe(e), "info", onlyFor(o.side));
     force();
   }
 
@@ -1720,7 +1731,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // OPORD mode: the order as written, and what was done by the intent where it said nothing (decision 126),
     // beside the actions that replay the battle; the debrief shows it (`orderText.ts`, `recordedOrder`).
     const file = ordered.current
-      ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers, boundaryRedraws: ordered.current.boundaryRedraws } }
+      ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers, boundaryRedraws: ordered.current.boundaryRedraws, phaseLines: ordered.current.phaseLineEvents } }
       : recording;
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1892,6 +1903,12 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       },
       // An assault says its own result, from the engine's.
       assaulted: (u, target, grenades, r) => logAssault(u, target, grenades, r),
+      // Its own side's to know during the battle (the author, 2026-12-23); a halt that waits for the commander's word stops the
+      // auto-play the once, so the word is asked for when it is wanted.
+      phaseLine: (e) => {
+        pushLog(phaseLineEventHe(e), "info", onlyFor(side.side));
+        if (e.what === "halted" && e.until.when === "onOrder") setAutoplay(false);
+      },
     };
     try {
       if (phase === "targeting") side.targeting(game);
@@ -2359,6 +2376,15 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                   </div>
                 </div>
               )}
+              {/* The commander's word at each phase line that waits for it (decision 134, step 4; the author, 2026-12-23). */}
+              {ordered.current?.linesOnOrder().map((l) => (
+                <div key={l.line} className="boundary-request phase-line-hold">
+                  <p>{phaseLineWaitHe(l)}</p>
+                  <button className="btn-primary" onClick={() => releaseLine(l.line)}>
+                    {RELEASE_LINE_HE}
+                  </button>
+                </div>
+              ))}
               {/* Between turns the commander may redraw the boundary unasked (decision 134, step 3; the author, 2026-12-09). */}
               {!request && ordered.current?.boundaryLine() && (
                 <button className="btn-ghost boundary-redraw" onClick={() => openRedraw()} disabled={autoplay}>

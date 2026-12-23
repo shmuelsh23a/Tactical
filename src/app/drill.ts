@@ -3,6 +3,7 @@ import {
   EXPLOSIVES,
   EYE_HEIGHT,
   FACINGS,
+  PHASES,
   facingOf,
   GOES_INSIDE,
   RIFLE_GRENADIERS,
@@ -17,6 +18,7 @@ import {
   type Game,
   type MapObject,
   type MovementMode,
+  type Phase,
   type Point,
   type Side,
   type AssaultResult,
@@ -28,7 +30,8 @@ import {
   MASKED_BY_FRIENDS,
 } from "../engine/index.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
-import { HOLD_SHORT_M, platoonKey, type CompanyOrders } from "./company.js";
+import { HOLD_RELEASES, isHoldRelease, type HoldRelease } from "./order.js";
+import { HOLD_SHORT_M, enemyInSightNear, platoonKey, type CompanyOrders } from "./company.js";
 import { bestVantages, isDeadGround } from "./deadGround.js";
 import { against, hasLength, middleOf, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
 
@@ -622,6 +625,29 @@ export interface DrillTask {
    * the enemy is already close ({@link DEPARTURE_ENEMY_NEAR_M}).
    */
   pointsOfDeparture?: Readonly<Record<string, Point>>;
+  /**
+   * The order's drawn phase lines, in the order drawn (decision 134, step 4;
+   * the author, 2026-12-23): each platoon reports each line once, when its
+   * first squad crosses, and at a line with a halt the main body stops short
+   * until it is released. A line's place in the list is its name in the
+   * drill's memory. Absent: none.
+   */
+  phaseLines?: readonly PhaseLine[];
+  /**
+   * The order's own task for each platoon, beside its phase lines: the company
+   * is given its tasks only as it goes, and a halt before H-hour that waits
+   * for every assaulting platoon must know by then who they are.
+   */
+  orderedTasks?: Readonly<Record<string, string>>;
+}
+
+/** A drawn phase line as the drill reads it ({@link DrillTask.phaseLines}). */
+export interface PhaseLine {
+  name: string;
+  /** The line, its "past" side the way the company is going (`phaseLineAlong`). */
+  limit: LimitOfAdvance;
+  /** What releases a halt at it; absent: nobody stops. */
+  holdUntil?: HoldRelease;
 }
 
 /** Whether a point is on the objective: inside its drawn outline, or with none within `within` metres of its centre. */
@@ -899,6 +925,21 @@ export function limitAlong(line: readonly Point[], from: Point, toward: Point): 
   return { at, beyond: { x: n.x * side, y: n.y * side }, halfWidth: LOA_HALF_WIDTH_M, line: pts, side };
 }
 
+/**
+ * A drawn phase line as the drill reads it (decision 134, step 4): past it is
+ * the objective's side — for a line drawn behind the company's middle too, so
+ * its rear squads cross it going forward — or, for a line drawn beyond the
+ * objective (both on one side of it, the objective nearer), the side away
+ * from where the company starts, `from`. ⚠️ Ours.
+ */
+export function phaseLineAlong(line: readonly Point[], from: Point, objective: Point): LimitOfAdvance {
+  const ahead = departureAlong(line, objective);
+  return pastLimit(ahead, from) < pastLimit(ahead, objective) ? ahead : limitAlong(line, from, objective);
+}
+
+/** A squad this far short of a drawn line that holds it, or nearer, is at it (ours: the drill stops it 5 m short, and the next squad a bound behind). */
+export const HELD_AT_LINE_M = 30;
+
 /** Whether an enemy is in `u`'s primary sector, when the order gave its platoon one; undefined when not. */
 export function sectorOf(task: DrillTask, u: Unit): ((e: Unit) => boolean) | undefined {
   const s = task.sectors;
@@ -994,6 +1035,41 @@ export interface DrillReport {
   explosive?(u: Unit, target: Unit, weapon: "tankRound" | "rpgVsArmor", r: WithCoveringFire<DirectExplosiveResult>): void;
   grenadiers?(u: Unit, target: Unit, volleys: WithCoveringFire<DirectExplosiveResult>[]): void;
   assaulted?(u: Unit, target: Unit, grenades: number, r: WithCoveringFire<AssaultResult>): void;
+  /** A platoon's report of crossing a phase line, or a halt at one begun or released (decision 134, step 4): its own side's to know. */
+  phaseLine?(e: PhaseLineEvent): void;
+}
+
+/**
+ * What happened at a drawn phase line (decision 134, step 4; the author,
+ * 2026-12-23), `line` its place among the order's phase lines: a platoon
+ * reported crossing it — once a platoon — the main body first halted at it, or
+ * the halt was released, and why (`nobodyLeft`: no assaulting platoon is left
+ * that could reach it).
+ */
+export type PhaseLineEvent =
+  | (AtPhaseLine & { what: "crossed"; platoon: string })
+  | (AtPhaseLine & { what: "halted"; until: HoldRelease })
+  | (AtPhaseLine & { what: "released"; why: HoldRelease["when"] | "nobodyLeft" });
+
+/** Which line, by its place and its name in the order, and when: the phase too, so the debrief tells nothing before the step that brought it about. */
+interface AtPhaseLine {
+  line: number;
+  name: string;
+  turn: number;
+  phase: Phase;
+}
+
+const copyPhaseLineEvent = (e: PhaseLineEvent): PhaseLineEvent => (e.what === "halted" ? { ...e, until: { ...e.until } } : { ...e });
+
+/** Whether `x`, read from a save or a recording, is an event the drill, the log and the debrief can read. */
+export function isPhaseLineEvent(x: unknown): x is PhaseLineEvent {
+  if (!x || typeof x !== "object") return false;
+  const e = x as Record<string, unknown>;
+  const whole = (v: unknown, least: number) => Number.isSafeInteger(v) && (v as number) >= least;
+  if (!whole(e.line, 0) || typeof e.name !== "string" || !whole(e.turn, 1) || !(PHASES as readonly unknown[]).includes(e.phase)) return false;
+  if (e.what === "crossed") return typeof e.platoon === "string";
+  if (e.what === "halted") return isHoldRelease(e.until);
+  return e.what === "released" && (e.why === "nobodyLeft" || (HOLD_RELEASES as readonly unknown[]).includes(e.why));
 }
 
 /**
@@ -1189,6 +1265,10 @@ export class DrillState {
    */
   readonly departurePosts = new Map<string, Point | null>();
   readonly passedDeparture = new Set<string>();
+  /** Everything that has happened at the drawn phase lines, in order (decision 134, step 4): who has reported, and which halts are released, is read from it. */
+  readonly phaseLineEvents: PhaseLineEvent[] = [];
+  /** The forces seen short of each phase line, by {@link shortKey}: a force first seen past one was across from the start, and is no crossing. */
+  readonly shortOfPhaseLine = new Set<string>();
   /** Each supporting squad's place in its platoon's drawn support-by-fire position (`DrillTask.supportPositions`). */
   readonly supportPosts = new Map<string, Point>();
   /** The objective has been taken once: the drawn support-by-fire positions are done with, whatever happens to it after. */
@@ -1253,6 +1333,8 @@ export class DrillState {
       ...(this.passedAssaultPosition.size ? { passedAssaultPosition: [...this.passedAssaultPosition] } : {}),
       ...(this.departurePosts.size ? { departurePosts: [...this.departurePosts].map(([k, p]) => [k, p ? { ...p } : null] as [string, Point | null]) } : {}),
       ...(this.passedDeparture.size ? { passedDeparture: [...this.passedDeparture] } : {}),
+      ...(this.phaseLineEvents.length ? { phaseLineEvents: this.phaseLineEvents.map(copyPhaseLineEvent) } : {}),
+      ...(this.shortOfPhaseLine.size ? { shortOfPhaseLine: [...this.shortOfPhaseLine] } : {}),
       ...(this.supportPosts.size ? { supportPosts: [...this.supportPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
       ...(this.supportReleased ? { supportReleased: true } : {}),
     };
@@ -1296,6 +1378,8 @@ export class DrillState {
     (snap.passedAssaultPosition ?? []).forEach((id) => s.passedAssaultPosition.add(id));
     (snap.departurePosts ?? []).forEach(([k, p]) => s.departurePosts.set(k, p ? { ...p } : null));
     (snap.passedDeparture ?? []).forEach((id) => s.passedDeparture.add(id));
+    (snap.phaseLineEvents ?? []).forEach((e) => s.phaseLineEvents.push(copyPhaseLineEvent(e)));
+    (snap.shortOfPhaseLine ?? []).forEach((k) => s.shortOfPhaseLine.add(k));
     (snap.supportPosts ?? []).forEach(([k, p]) => s.supportPosts.set(k, { ...p }));
     s.supportReleased = snap.supportReleased ?? false;
     return s;
@@ -1345,6 +1429,9 @@ export interface DrillStateSnapshot {
   /** Where each waits by the drawn line or point of departure, and who has gone by its point (decision 134, step 4). */
   departurePosts?: [string, Point | null][];
   passedDeparture?: string[];
+  /** What has happened at the drawn phase lines, and who was seen short of each (decision 134, step 4). */
+  phaseLineEvents?: PhaseLineEvent[];
+  shortOfPhaseLine?: string[];
   supportPosts?: [string, Point][];
   supportReleased?: boolean;
   watched: [string, number][];
@@ -2003,16 +2090,145 @@ function securityFor(
 /** How far from its point on the limit the security squad looks for cover (⚠️ ours). */
 const SECURITY_COVER_M = 40;
 
-/** Every move of the side's forces held short of the limit of advance (decision 130). */
-function holdShortOfLimit(game: Game, forces: readonly Unit[], loa: LimitOfAdvance): void {
+/** How the drill's memory names a force seen short of the `line`th phase line. */
+const shortKey = (line: number, id: string): string => `${line}:${id}`;
+
+/** The forces a phase line is for (⚠️ ours, as the line of departure): the main body — the scouts go ahead of it, and a command group follows. */
+const phaseLineForces = (game: Game, task: DrillTask): Unit[] =>
+  game.units.filter((u) => u.side === task.side && u.kind !== "command" && inPlay(u) && inherited(u.id, (id) => task.company?.scouts.has(id) || undefined) === undefined);
+
+/** Whether the halt at the `line`th phase line has been released. */
+const phaseLineReleased = (state: DrillState, line: number): boolean => state.phaseLineEvents.some((e) => e.what === "released" && e.line === line);
+
+/** Why a halt at `pl` would be released now; undefined while it holds. The commander's word is given by {@link releasePhaseLine}, and never read here. */
+function phaseLineOpen(game: Game, task: DrillTask, pl: PhaseLine): Extract<PhaseLineEvent, { what: "released" }>["why"] | undefined {
+  const until = pl.holdUntil!;
+  if (until.when === "turn") return game.turn >= until.turn ? "turn" : undefined;
+  if (until.when === "enemyFound") return enemyInSightNear(game, task.side, task.objective) ? "enemyFound" : undefined;
+  if (until.when === "onOrder") return undefined;
+  // Every assaulting platoon still able to move has reached it (the author): by its first squad, as it reports crossing.
+  const company = task.company;
+  const platoons = new Map<string, Unit[]>();
+  for (const u of phaseLineForces(game, task)) {
+    const key = platoonIn(company, u.id) ?? platoonKey(u.id);
+    if ((company?.platoonTasks?.get(key) ?? task.orderedTasks?.[key] ?? "assault") === "assault") platoons.set(key, [...(platoons.get(key) ?? []), u]);
+  }
+  const able = [...platoons.values()].filter((us) => us.some((u) => suppressionLevel(u) !== "pinned"));
+  if (!able.length) return platoons.size ? undefined : "nobodyLeft";
+  return able.every((us) => us.some((u) => pastLimit(pl.limit, u.position) >= -HELD_AT_LINE_M)) ? "allUp" : undefined;
+}
+
+/** The halts not released yet, as a phase's acts begin: the lines that hold the main body, and those open, each with why. */
+interface PhaseLineHalts {
+  holding: PhaseLine[];
+  opened: Map<PhaseLine, NonNullable<ReturnType<typeof phaseLineOpen>>>;
+}
+
+/**
+ * Judged once, before anybody acts, and handed to {@link settlePhaseLines}
+ * after: an assault let in over an open line may put out the very enemy that
+ * opened it, and the halt is released all the same — not closed again behind
+ * the one squad that went.
+ */
+function phaseLineHalts(game: Game, task: DrillTask, state: DrillState): PhaseLineHalts {
+  const out: PhaseLineHalts = { holding: [], opened: new Map() };
+  if (!task.attacking) return out;
+  (task.phaseLines ?? []).forEach((pl, i) => {
+    if (!pl.holdUntil || phaseLineReleased(state, i)) return;
+    const why = phaseLineOpen(game, task, pl);
+    if (why) out.opened.set(pl, why);
+    else out.holding.push(pl);
+  });
+  return out;
+}
+
+/** Before anyone moves: who stands short of each phase line. A force never seen short of one began past it, and reports nothing (as at the line of departure). */
+function markShortOfPhaseLines(game: Game, task: DrillTask, state: DrillState): void {
+  const lines = task.attacking ? (task.phaseLines ?? []) : [];
+  if (!lines.length) return;
+  const forces = phaseLineForces(game, task);
+  lines.forEach((pl, i) => forces.forEach((u) => pastLimit(pl.limit, u.position) <= 0 && state.shortOfPhaseLine.add(shortKey(i, u.id))));
+}
+
+/**
+ * After a phase's moves (an assault carries a squad forward too): the halts
+ * begun, the halts released — once what releases one holds and a force is at
+ * the line or over it, so an enemy seen before anybody got there and lost
+ * again releases nothing — and each platoon's one report of crossing.
+ * `opened` are the lines open as the phase began, and `heldBack` the forces
+ * whose move each line cut short in it.
+ */
+function settlePhaseLines(
+  game: Game,
+  task: DrillTask,
+  state: DrillState,
+  report: DrillReport | undefined,
+  opened: PhaseLineHalts["opened"],
+  heldBack?: ReadonlyMap<PhaseLine, ReadonlySet<string>>,
+): void {
+  const lines = task.attacking ? (task.phaseLines ?? []) : [];
+  if (!lines.length) return;
+  const forces = phaseLineForces(game, task);
+  const happened = (e: PhaseLineEvent) => {
+    state.phaseLineEvents.push(e);
+    report?.phaseLine?.(e);
+  };
+  lines.forEach((pl, line) => {
+    const about = { line, name: pl.name, turn: game.turn, phase: game.phase };
+    // A team split off a squad was short of the line if its squad was.
+    const wasShort = (u: Unit) => inherited(u.id, (id) => state.shortOfPhaseLine.has(shortKey(line, id)) || undefined) !== undefined;
+    const at = (u: Unit) => pastLimit(pl.limit, u.position) >= -HELD_AT_LINE_M;
+    const known = (what: PhaseLineEvent["what"]) => state.phaseLineEvents.some((e) => e.what === what && e.line === line);
+    if (pl.holdUntil && !known("released")) {
+      const back = heldBack?.get(pl);
+      if (back && !known("halted") && forces.some((u) => back.has(u.id) && at(u))) happened({ what: "halted", ...about, until: { ...pl.holdUntil } });
+      const why = opened.get(pl) ?? phaseLineOpen(game, task, pl);
+      if (why && forces.some((u) => wasShort(u) && at(u))) happened({ what: "released", ...about, why });
+    }
+    for (const u of forces) {
+      if (pastLimit(pl.limit, u.position) <= 0 || !wasShort(u)) continue;
+      const platoon = platoonIn(task.company, u.id) ?? platoonKey(u.id);
+      if (state.phaseLineEvents.some((e) => e.what === "crossed" && e.line === line && e.platoon === platoon)) continue;
+      happened({ what: "crossed", ...about, platoon });
+    }
+  });
+}
+
+/**
+ * The commander's word at the `line`th phase line (decision 134, step 4; the
+ * author: "the commander's word, a button between turns"): the halt there is
+ * released from the next move on, whether anybody has reached it or not.
+ * Undefined where the line waits for no such word, or it was given already.
+ */
+export function releasePhaseLine(game: Game, task: DrillTask, state: DrillState, line: number): PhaseLineEvent | undefined {
+  const pl = task.phaseLines?.[line];
+  if (pl?.holdUntil?.when !== "onOrder" || phaseLineReleased(state, line)) return undefined;
+  const e: PhaseLineEvent = { what: "released", line, name: pl.name, turn: game.turn, phase: game.phase, why: "onOrder" };
+  state.phaseLineEvents.push(e);
+  return e;
+}
+
+/** The phase lines that wait for the commander's word, and whether the main body has halted at each yet (decision 134, step 4). */
+export function phaseLinesOnOrder(task: DrillTask, state: DrillState): { line: number; name: string; halted: boolean }[] {
+  return (task.phaseLines ?? []).flatMap((pl, line) =>
+    pl.holdUntil?.when === "onOrder" && !phaseLineReleased(state, line)
+      ? [{ line, name: pl.name, halted: state.phaseLineEvents.some((e) => e.what === "halted" && e.line === line) }]
+      : [],
+  );
+}
+
+/** Every move of the side's forces held short of the limit of advance (decision 130), or of another line; the forces it held. */
+function holdShortOfLimit(game: Game, forces: readonly Unit[], loa: LimitOfAdvance): Set<string> {
+  const held = new Set<string>();
   for (const u of forces) {
     const order = game.standingOrderFor(u.id);
     if (!order?.destination || pastLimit(loa, order.destination) + LOA_SHORT_M <= 0) continue;
     const to = shortOfLimit(loa, u.position, order.destination);
     const { destination: _was, ...rest } = order;
     // Refused (out of command, decision 6): it keeps the order it has, and may go on past the line — it never got the word.
-    game.setStandingOrder(u.id, distance(to, u.position) < 2 ? rest : { ...rest, destination: to });
+    if (game.setStandingOrder(u.id, distance(to, u.position) < 2 ? rest : { ...rest, destination: to })) held.add(u.id);
   }
+  return held;
 }
 
 /** A platoon the boundary held back asks the commander to redraw it (decision 132). */
@@ -2989,8 +3205,18 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
   }
   // The boundary (FM 3-90 A-16): each laned force moves only in its lane, and asks to have the line redrawn (decision 132).
   if (task.attacking && task.boundary) holdInLane(game, forces, task, state);
+  // A halt at a drawn phase line (FM 3-90 A-33; decision 134, step 4): no force of the main body short of it crosses until it is
+  // released, whatever its task. After the lane, whose sideways move could put it across.
+  markShortOfPhaseLines(game, task, state);
+  const heldBack = new Map<PhaseLine, Set<string>>();
+  const halts = phaseLineHalts(game, task, state);
+  for (const pl of halts.holding) {
+    const short = phaseLineForces(game, task).filter((u) => pastLimit(pl.limit, u.position) <= 0);
+    heldBack.set(pl, holdShortOfLimit(game, short, pl.limit));
+  }
   const done = game.executeStandingOrders(side);
   report?.executed?.(done);
+  settlePhaseLines(game, task, state, report, halts.opened, heldBack);
 
   const live = forces.filter(inPlay);
   if (live.length === 0) return;
@@ -3053,6 +3279,11 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
   // from the next turn, when its standing order has been widened (`massedOpening`).
   const openedBefore = new Set(state?.opened ?? []);
   const follows = followers(game, task, drill, state);
+  // The phase lines that hold the main body now: an assault is a move across too, so nobody halted goes in over one (decision 134, step 4).
+  const halts = state ? phaseLineHalts(game, task, state) : undefined;
+  const holding = halts?.holding ?? [];
+  const mainBody = new Set(holding.length ? phaseLineForces(game, task).map((u) => u.id) : []);
+  const acrossHeldLine = (u: Unit, to: Point) => mainBody.has(u.id) && holding.some((pl) => pastLimit(pl.limit, u.position) <= 0 && pastLimit(pl.limit, to) > 0);
   // Still forces first, then the quicker (rules decision 72).
   for (const u of game.firingOrder(side).filter(inPlay)) {
     // A force at charge work spends the turn on it: a shot or an assault would throw it away (decision 16).
@@ -3064,7 +3295,7 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const insidePastLoa =
       !!inside &&
       task.attacking &&
-      ((!!task.limitOfAdvance && pastLimit(task.limitOfAdvance, inside.position) > 0) || acrossFrom(task, laneHolding(task, u), inside.position));
+      ((!!task.limitOfAdvance && pastLimit(task.limitOfAdvance, inside.position) > 0) || acrossFrom(task, laneHolding(task, u), inside.position) || acrossHeldLine(u, inside.position));
     if (follow?.goIn && inside && !insidePastLoa && distance(u.position, follow.door) <= ASSAULT_RANGE_M && distance(u.position, inside.position) <= ASSAULT_RANGE_M) {
       if (u.covering) game.setCovering(u.id, false); // a posture is no reason not to go in
       const r = game.assault(u.id, inside.id, drill.assault.grenades);
@@ -3194,7 +3425,9 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const pastLoa = task.attacking && !!task.limitOfAdvance && pastLimit(task.limitOfAdvance, target.position) > 0;
     // Nor onto an enemy across the boundary: fired on from its own lane, never closed with (decision 132).
     const across = acrossFrom(task, lane, target.position);
-    if (u.kind !== "command" && !fight && !holdsHouse && !breakingNow && !awaitsBreach && !pastLoa && !across && !game.interior.inFight(target.id) && distance(u.position, target.position) <= drill.assault.range) {
+    // Nor over a phase line it is halted at (decision 134, step 4).
+    const halted = acrossHeldLine(u, target.position);
+    if (u.kind !== "command" && !fight && !holdsHouse && !breakingNow && !awaitsBreach && !pastLoa && !across && !halted && !game.interior.inFight(target.id) && distance(u.position, target.position) <= drill.assault.range) {
       const r = game.assault(u.id, target.id, drill.assault.grenades);
       report?.assaulted?.(u, target, drill.assault.grenades, r);
     } else if (tank && fired(game.fireExplosive("tankRound", u.id, target.id), (r) => report?.explosive?.(u, target, "tankRound", r))) {
@@ -3220,6 +3453,8 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     // Its platoon's fire is open once a shot has gone: the rest of it fires with it from the next turn (`massedOpening`).
     if (!task.attacking && drill.massedOpening && u.firedThisTurn) state?.opened.add(platoonKey(u.id));
   }
+  // An assault, or a fight carried on inside, may have taken a squad over a line.
+  if (state && halts) settlePhaseLines(game, task, state, report, halts.opened);
 }
 
 /** Report a tank round only when it went downrange, and say whether it did. */

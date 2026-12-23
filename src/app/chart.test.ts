@@ -152,9 +152,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure — and
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure and phase line — and
     // on every other still.
-    const acted = ["lineOfDeparture", "boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.
@@ -163,7 +163,8 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(validateOrder(order(withChart(more)), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
     const text = orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
     expect(text).toContain("מפת קרב");
-    expect(text).toContain("קו בקרה 1 — קו בקרה · משורטט בלבד");
+    expect(text).toContain("קו פריסה משוער 1 — קו פריסה משוער · משורטט בלבד");
+    expect(text).not.toMatch(/קו בקרה 1 — .*משורטט בלבד/);
     expect(text).toContain("(מחלקה BLUE-2)");
     // A measure acted on carries no mark, and a boundary says who is on each of its sides.
     expect(text).not.toMatch(/יעד 1 — יעד.*משורטט בלבד/);

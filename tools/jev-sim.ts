@@ -93,6 +93,11 @@
  * The main body waits behind it until H-hour. With or without `--drawn`.
  *   npm run jev-sim -- --opord ref:A --ld 150 --tally --seed 1000 --n 200
  *
+ * `--pl <metres>` (with `--opord`) draws a phase line on the chart in the same
+ * way (decision 134, step 4), and `--hold <allUp|enemyFound|onOrder|a turn>`
+ * a halt at it; `onOrder` is given its word the turn after the company halts.
+ *   npm run jev-sim -- --opord ref:A --pl 400 --hold allUp --tally --seed 1000 --n 200
+ *
  * `--trace` (with `--opord`) plays each battle once, as `--tally` does, and
  * prints it turn by turn (`src/sim/battleTrace.ts`): the defender's real
  * positions, whether the company holds or goes, the men down on each side and
@@ -116,8 +121,9 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
+import type { ChartMeasure } from "../src/app/chart.js";
 import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
 import { orderGround } from "../src/app/orderedAttacker.js";
 import { battleTracer } from "../src/sim/battleTrace.js";
@@ -259,21 +265,33 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   // `--ld <metres>`: a line of departure drawn that far ahead of the company's foremost force, square to the line of attack.
   const ldM = value("--ld") !== undefined ? Number(value("--ld")) : undefined;
   if (ldM !== undefined && (!opordArg || !Number.isFinite(ldM))) throw new Error("--ld: a distance in metres, with --opord");
-  const withLd = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined) return o;
+  // `--pl <metres>`, `--hold <release>`: a phase line drawn the same way, and what releases a halt at it.
+  const plM = value("--pl") !== undefined ? Number(value("--pl")) : undefined;
+  if (plM !== undefined && (!opordArg || !Number.isFinite(plM))) throw new Error("--pl: a distance in metres, with --opord");
+  const holdArg = value("--hold");
+  const holdUntil: unknown = holdArg === undefined ? undefined : /^\d+$/.test(holdArg) ? { when: "turn", turn: Number(holdArg) } : { when: holdArg };
+  if (holdUntil !== undefined && (plM === undefined || !isHoldRelease(holdUntil))) throw new Error("--hold: allUp, enemyFound, onOrder or a turn, with --pl");
+  const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
+    if (ldM === undefined && plM === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
     const along = { x: (ground.objective.x - ground.startLine.x) / d, y: (ground.objective.y - ground.startLine.y) / d };
     const ahead = Math.max(...built.game.units.filter((u) => u.side === o.side).map((u) => (u.position.x - ground.startLine.x) * along.x + (u.position.y - ground.startLine.y) * along.y));
-    const at = { x: ground.startLine.x + along.x * (ahead + ldM), y: ground.startLine.y + along.y * (ahead + ldM) };
-    const end = (s2: number) => ({ x: at.x - along.y * 450 * s2, y: at.y + along.x * 450 * s2 });
-    const chart = [...(choices.chart ?? []).filter((m) => m.kind !== "lineOfDeparture"), { id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: [end(1), end(-1)] }];
+    const lineAt = (metres: number) => {
+      const at = { x: ground.startLine.x + along.x * (ahead + metres), y: ground.startLine.y + along.y * (ahead + metres) };
+      return [1, -1].map((end) => ({ x: at.x - along.y * 450 * end, y: at.y + along.x * 450 * end }));
+    };
+    const chart: ChartMeasure[] = [
+      ...(choices.chart ?? []).filter((m) => ldM === undefined || m.kind !== "lineOfDeparture"),
+      ...(ldM !== undefined ? [{ id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: lineAt(ldM) }] : []),
+      ...(plM !== undefined ? [{ id: "pl", kind: "phaseLine" as const, name: "PL", points: lineAt(plM), ...(holdUntil !== undefined ? { holdUntil } : {}) }] : []),
+    ];
     return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
   };
-  const orderAt = (s: number): CompanyOrder | undefined => (written ? withLd(drawnForm ? drawnOrder(written, s) : written, s) : written);
+  const orderAt = (s: number): CompanyOrder | undefined => (written ? withLines(drawnForm ? drawnOrder(written, s) : written, s) : written);
   // What the order says of sectors and lanes, for the run's record and so the command line does not say it twice.
   let orderSectors: Record<string, "west" | "east"> | undefined;
   let orderLanes: Record<string, "west" | "east"> | undefined;
@@ -310,6 +328,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     };
     framing = `order:${ref ? ref.key : opordArg}`;
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
+    if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";
       orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);

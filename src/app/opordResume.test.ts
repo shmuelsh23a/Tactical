@@ -24,7 +24,8 @@ const listing = telAzekaAssaultListing;
 const CHOICES: OrderChoices = {
   ...defaultChoices(REFERENCE_ORDERS),
   lanes: { "BLUE-1": "west", "BLUE-2": "east" },
-  // A battle chart beside the order (decision 134), of measures drawn only for now, so the battle is the same one, and the save carries it.
+  // A battle chart beside the order (decision 134), of a phase line nobody halts at (step 4) and a measure drawn only for now, so the
+  // battle is the same one, and the save carries it.
   chart: [
     { id: "m1", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 500, y: 690 }, { x: 800, y: 710 }] },
     { id: "m2", kind: "engagementArea", name: "שטח השמדה 1", points: [{ x: 450, y: 420 }, { x: 600, y: 420 }, { x: 600, y: 540 }, { x: 450, y: 540 }] },

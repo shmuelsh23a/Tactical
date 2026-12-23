@@ -1,5 +1,5 @@
 import type { Point } from "../engine/index.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, type ControlMeasure, type FscmType, type MeasureKind } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
 
 /**
@@ -96,6 +96,8 @@ export interface ChartMeasure {
    */
   left?: string[];
   right?: string[];
+  /** A phase line's halt: what releases it (decision 134, step 4); absent: nobody stops at it. */
+  holdUntil?: HoldRelease;
 }
 
 export function shapeOf(m: Pick<ChartMeasure, "kind" | "fscm">): ChartShape {
@@ -128,6 +130,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "lineOfDeparture":
       return { kind: m.kind, at: line };
     case "phaseLine":
+      return { kind: m.kind, line, ...(m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}) };
     case "probableLineOfDeployment":
       return { kind: m.kind, line };
     case "triggerLine":
@@ -200,6 +203,7 @@ export function chartOf(measures: readonly ControlMeasure[]): ChartMeasure[] {
       ...(fscm ? { fscm } : {}),
       ...(m.kind === "axisOfAdvance" ? { widthM: m.widthM } : {}),
       ...(m.kind === "boundary" && m.sides ? { left: [...m.sides.left], right: [...m.sides.right] } : {}),
+      ...(m.kind === "phaseLine" && m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}),
     });
   }
   return out;
@@ -219,6 +223,7 @@ export function isChart(x: unknown): x is ChartMeasure[] {
     if (typeof c.kind !== "string" || !(c.kind === "fscm" || Object.hasOwn(CHART_SHAPE, c.kind))) return false;
     if (c.kind === "fscm" ? !(typeof c.fscm === "string" && Object.hasOwn(FSCM_SHAPE, c.fscm)) : c.fscm !== undefined) return false;
     if (c.platoon !== undefined && typeof c.platoon !== "string") return false;
+    if (c.holdUntil !== undefined && !(c.kind === "phaseLine" && isHoldRelease(c.holdUntil))) return false;
     if (c.widthM !== undefined && !(Number.isFinite(c.widthM) && (c.widthM as number) > 0)) return false;
     for (const side of [c.left, c.right]) if (side !== undefined && !(Array.isArray(side) && side.length <= MAX_MEASURES && side.every((k) => typeof k === "string" && k.length <= MAX_NAME_LENGTH))) return false;
     const shape = shapeOf(c as unknown as ChartMeasure);

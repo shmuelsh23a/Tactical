@@ -4,6 +4,7 @@ import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
 import { battleChart, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
+import { isPhaseLineEvent } from "./drill.js";
 import { MAX_DRAWN_POINTS } from "./order.js";
 import { hasLength } from "./polyline.js";
 import { OrderedAttacker, type OrderGround, type OrderedSnapshot } from "./orderedAttacker.js";
@@ -155,6 +156,8 @@ export function isDrillSnapshot(d: unknown): boolean {
     (d.passedAssaultPosition === undefined || isStringArray(d.passedAssaultPosition)) &&
     (d.departurePosts === undefined || isPairs(d.departurePosts, (v) => v === null || isPoint(v))) &&
     (d.passedDeparture === undefined || isStringArray(d.passedDeparture)) &&
+    (d.phaseLineEvents === undefined || (Array.isArray(d.phaseLineEvents) && d.phaseLineEvents.every(isPhaseLineEvent))) &&
+    (d.shortOfPhaseLine === undefined || isStringArray(d.shortOfPhaseLine)) &&
     (d.supportPosts === undefined || isPairs(d.supportPosts, isPoint)) &&
     (d.supportReleased === undefined || typeof d.supportReleased === "boolean")
   );
@@ -425,7 +428,7 @@ export const ORDER_DRAFT_KEY = "tactical.orderDraft";
  * The draft's own version: raised whenever the form's choices gain or change a field a screen reads, so a draft
  * written before is dropped rather than proved again by checks that do not know the new field.
  */
-export const ORDER_DRAFT_VERSION = 2;
+export const ORDER_DRAFT_VERSION = 3;
 
 /**
  * Keep the order being written and its battle chart (decision 134): a chart

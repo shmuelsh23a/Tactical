@@ -26,12 +26,13 @@ import {
   westOfBoundary,
   type DrillTask,
   type SquadDrill,
+  HELD_AT_LINE_M,
 } from "./drill.js";
 import { buildActivations } from "./hotseat.js";
 import { MAX_DRAWN_COORD_M, PD_OFF_LINE_M, drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { SUGGESTED, choicesOf, defaultChoices, drawSuggestions, formInForce, formMarks, orderOf, replacedByChart, type OrderChoices } from "./orderForm.js";
-import { HELD_AT_LINE_M, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
+import { orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
 import { MAX_SPOT_GRID, SPOT_MARGIN_M, against, areaOf, centreOf, clipAreaToMap, clipSegmentToMap, fromEdge, hullRound, middleOf, nearestOnLine, offsetLine, ringRound, spotsInside } from "./polyline.js";
 import { isDrillSnapshot } from "./session.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";

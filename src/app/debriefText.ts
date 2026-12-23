@@ -1,6 +1,6 @@
-import { BOUNDARY_ASK_AGAIN_TURNS, type BoundaryAnswer, type BoundaryRequest } from "./drill.js";
+import { BOUNDARY_ASK_AGAIN_TURNS, type BoundaryAnswer, type BoundaryRequest, type PhaseLineEvent } from "./drill.js";
 import type { IntentNote } from "./orderCommander.js";
-import { GO_ASKED_EVERY, LOA_RANGE_M, type MeasureKind, type OrderProblem, type OrderProblemCode } from "./order.js";
+import { GO_ASKED_EVERY, LOA_RANGE_M, type HoldRelease, type MeasureKind, type OrderProblem, type OrderProblemCode } from "./order.js";
 import {
   ASSAULT_RANGE_M,
   CHARGE_LAYING,
@@ -1264,6 +1264,7 @@ const ORDER_FIELD_HE: Readonly<Record<string, string>> = {
   "fires.policy": "מדיניות האש",
   "fires.priorityTarget": "מטרת העדיפות",
   "fires.holdUntilTimeOfAttack": "עצירת אש עד שעת ש׳",
+  "phaseLine.holdUntil": "העצירה בקו הבקרה",
 };
 
 /** A control measure's Hebrew name (ATP 3-21.10 para 2-134; the IDF's terms where it has one). */
@@ -1318,6 +1319,48 @@ export function boundaryAnswerHe(a: BoundaryAnswer): string {
 
 /** A boundary the player redrew unasked (decision 134, step 3); one that answered a request is worded by its answer. */
 export const BOUNDARY_REDRAWN_HE = "גבול הגזרה שורטט מחדש ביוזמת המפקד";
+
+/** What a halt at a phase line waits for (decision 134, step 4): completes "a halt until…". */
+export function holdUntilHe(h: HoldRelease): string {
+  switch (h.when) {
+    case "allUp":
+      return "עד שכל המחלקות המסתערות הגיעו אליו";
+    case "turn":
+      return `עד תור ${h.turn}`;
+    case "enemyFound":
+      return "עד שהאויב נראה ליד היעד";
+    case "onOrder":
+      return "עד פקודת המפקד";
+  }
+}
+
+/** A phase line by its name; one named without the word "line" is given its kind, so a report says what was crossed. */
+export function phaseLineNameHe(name: string): string {
+  const own = name.trim();
+  return !own ? MEASURE_HE.phaseLine : /(^|[^א-ת])ה?קו(?![א-ת])/.test(own) ? own : `${MEASURE_HE.phaseLine} "${own}"`;
+}
+
+/** What happened at a phase line, for its own side's log and the debrief (decision 134, step 4). */
+export function phaseLineEventHe(e: PhaseLineEvent): string {
+  const line = phaseLineNameHe(e.name);
+  if (e.what === "crossed") return `מחלקה ${e.platoon} מדווחת: חצתה את ${line}`;
+  if (e.what === "halted") return `הפלוגה נעצרה לפני ${line} — ${holdUntilHe(e.until)}`;
+  const why: Record<typeof e.why, string> = {
+    allUp: "כל המחלקות המסתערות הגיעו אליו",
+    turn: "הגיע התור שנקבע",
+    enemyFound: "האויב נראה ליד היעד",
+    onOrder: "בפקודת המפקד",
+    nobodyLeft: "לא נותרה מחלקה מסתערת",
+  };
+  return `העצירה לפני ${line} הוסרה: ${why[e.why]}`;
+}
+
+/** A phase line that waits for the commander's word, between turns: the company at it, or still on the way. */
+export function phaseLineWaitHe(l: { name: string; halted: boolean }): string {
+  const line = phaseLineNameHe(l.name);
+  return l.halted ? `הפלוגה עצורה לפני ${line} וממתינה לפקודתך.` : `הפלוגה תיעצר לפני ${line} עד לפקודתך.`;
+}
+export const RELEASE_LINE_HE = "הסר את העצירה";
 
 /** An order's problem, worded for the player (`validateOrder`'s codes). */
 export function orderProblemHe(p: OrderProblem): string {

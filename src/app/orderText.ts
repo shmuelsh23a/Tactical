@@ -4,8 +4,8 @@ import {
   type Phase,
   type Side,
 } from "../engine/index.js";
-import type { BoundaryAnswer, BoundaryRedrawn, SectorHalf } from "./drill.js";
-import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, intentNoteHe } from "./debriefText.js";
+import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type PhaseLineEvent, type SectorHalf } from "./drill.js";
+import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
 import { chartOf, drawnOnlyIds, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
 import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, boundarySidesHe, kindHe } from "./chartText.js";
@@ -191,7 +191,8 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
     const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
+    const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${halt}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
   });
   if (others > 0)
     lines.push(`ועוד ${others} שנכתבו מחוץ למפה · ${DRAWN_ONLY_SHORT_HE}`);
@@ -292,6 +293,8 @@ export interface RecordedOrder {
   boundaryRequests: BoundaryAnswer[];
   /** Every boundary the player redrew in the battle (decision 134, step 3); none in a battle saved before it. */
   boundaryRedraws: BoundaryRedrawn[];
+  /** What happened at the order's phase lines (decision 134, step 4); none in a battle saved before it. */
+  phaseLines: PhaseLineEvent[];
 }
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
@@ -399,10 +402,13 @@ function readRecordedOrder(
   const byIntent = o.byIntent ?? [];
   const boundaryRequests = o.boundaryRequests ?? [];
   const boundaryRedraws = o.boundaryRedraws ?? [];
+  const phaseLines = o.phaseLines ?? [];
   if (!Array.isArray(byIntent) || !byIntent.every(isNote)) return "unreadable";
   if (!Array.isArray(boundaryRequests) || !boundaryRequests.every(isAnswer))
     return "unreadable";
   if (!Array.isArray(boundaryRedraws) || !boundaryRedraws.every(isRedrawn))
+    return "unreadable";
+  if (!Array.isArray(phaseLines) || !phaseLines.every(isPhaseLineEvent))
     return "unreadable";
   // Worded once here, inside `recordedOrder`'s guard, so the panel's own wording cannot throw.
   orderParagraphsHe(order);
@@ -411,6 +417,7 @@ function readRecordedOrder(
     byIntent: byIntent as IntentNote[],
     boundaryRequests: boundaryRequests as BoundaryAnswer[],
     boundaryRedraws: boundaryRedraws as BoundaryRedrawn[],
+    phaseLines,
   };
 }
 
@@ -476,4 +483,19 @@ export function eventsAgainstOrder(
       .filter((r) => r.platoon === undefined && r.turn <= turn)
       .map((r) => ({ turn: r.turn, text: BOUNDARY_REDRAWN_HE })),
   ].sort((a, b) => a.turn - b.turn);
+}
+
+/**
+ * What happened at the order's phase lines up to a step of the debrief, in
+ * order (decision 134, step 4; the author, 2026-12-23): each platoon's report
+ * of crossing, and each halt begun and released. An event of the turn on
+ * screen waits until its own phase is over, never told before the step that
+ * brought it about; the commander's word is given as the turn opens. `ended`:
+ * the last step, after which nothing is held back.
+ */
+export function phaseLineReports(recorded: RecordedOrder, turn: number, phase: Phase, ended: boolean): OrderEvent[] {
+  const now = PHASES.indexOf(phase);
+  const due = (e: PhaseLineEvent) =>
+    e.turn < turn || (e.turn === turn && (ended || now > PHASES.indexOf(e.phase) || (e.what === "released" && e.why === "onOrder")));
+  return recorded.phaseLines.filter(due).map((e) => ({ turn: e.turn, text: phaseLineEventHe(e) }));
 }
