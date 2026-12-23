@@ -152,9 +152,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure and phase line — and
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line and axis of advance — and
     // on every other still.
-    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.

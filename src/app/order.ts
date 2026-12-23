@@ -1,6 +1,8 @@
 import type { Point, Side } from "../engine/index.js";
+import { BYPASS_SIZES, lineWithin, type BypassSize } from "./axisOfAdvance.js";
 import type { SectorHalf } from "./drill.js";
 import { hasGround, hasLength } from "./polyline.js";
+import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
 /**
  * OPORD mode's order (backlog 13, rules decisions 126 and 128): a company
@@ -154,7 +156,15 @@ export type ControlMeasure =
    * says so — then the main body halts short of it until released.
    */
   | { kind: "phaseLine"; line: Line; holdUntil?: HoldRelease }
-  | { kind: "axisOfAdvance"; name?: string; via: Place[]; widthM: number }
+  /**
+   * Drawn on the battle chart (decision 134, step 4; the author, 2026-12-23):
+   * `unit`'s — any unit down to a squad, named as `unitTree.ts` names it;
+   * absent, the whole company's — and every unit under it with none of its
+   * own moves by it. One a unit, its line inside its superiors' (FM 3-90
+   * para A-49); one that is not is drawn only. `bypass` is the largest enemy
+   * outside it that is gone by; absent, every one is.
+   */
+  | { kind: "axisOfAdvance"; name?: string; via: Place[]; widthM: number; unit?: string; bypass?: BypassSize }
   | { kind: "directionOfAttack"; name?: string; via: Place[] }
   /**
    * One a company (decision 132): the line of attack from the start line to
@@ -354,6 +364,7 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
   finalCoordinationLine: () => undefined,
   // Any number a company, each carried out (decision 134, step 4).
   phaseLine: () => undefined,
+  axisOfAdvance: (m) => (m.kind === "axisOfAdvance" && m.via.length > 0 && m.via.every((p) => isForm(p, "at")) ? undefined : "only an axis drawn"),
   supportByFirePosition: (m) =>
     m.kind === "supportByFirePosition" && (isSuggested(m.at, "smallArmsReach") || isForm(m.at, "area")) ? undefined : "only where the base-of-fire drill stops, or an outline drawn",
   limitOfAdvance: (m) =>
@@ -404,6 +415,27 @@ function distanceToLine(line: readonly Point[], p: Point): number {
 /** The measures the battle carries out one of to a company, for now; a support-by-fire position and a sector of fire, one to a platoon. */
 const ONE_A_COMPANY: readonly MeasureKind[] = ["lineOfDeparture", "assaultPosition", "finalCoordinationLine", "limitOfAdvance", "boundary"];
 
+/** The unit a drawn axis of advance is given to; the one the order is given to where it names none. */
+const axisUnit = (m: Extract<ControlMeasure, { kind: "axisOfAdvance" }>): string => m.unit ?? ORDERED_UNIT;
+
+/**
+ * The drawn axes of advance in force, by their places in the list (the
+ * author, 2026-12-23; FM 3-90 para A-49): one a unit, the first drawn that
+ * may be, and each unit's line within the axis of every unit above it that
+ * has one. Superiors first, whatever order they were drawn in.
+ */
+function axesInForce(measures: readonly ControlMeasure[]): Set<number> {
+  const drawn = measures.flatMap((m, at) => {
+    if (!m || typeof m !== "object" || m.kind !== "axisOfAdvance" || !drawnGeometry(m) || !carriedOut(m)) return [];
+    const chain = chainOf(axisUnit(m));
+    return [{ at, unit: axisUnit(m), above: chain.slice(1), line: drawnGeometry(m)!.points, halfWidth: m.widthM / 2 }];
+  });
+  const byUnit = new Map<string, (typeof drawn)[number]>();
+  for (const a of [...drawn].sort((x, y) => x.above.length - y.above.length || x.at - y.at))
+    if (!byUnit.has(a.unit) && a.above.every((k) => !byUnit.has(k) || lineWithin(a.line, byUnit.get(k)!))) byUnit.set(a.unit, a);
+  return new Set([...byUnit.values()].map((a) => a.at));
+}
+
 /**
  * Which of `measures` are drawn only, each by its place in the list: one
  * whose drawn form the battle does not carry out ({@link drawnOnly}), and —
@@ -411,6 +443,7 @@ const ONE_A_COMPANY: readonly MeasureKind[] = ["lineOfDeparture", "assaultPositi
  * the battle carries out one only (the same temporary rule: given, marked,
  * ignored): a second assault position, limit of advance, final coordination
  * line or boundary; a platoon's second support-by-fire position or sector;
+ * a unit's second axis of advance, or one outside its superior's;
  * and every drawn objective but the first the mission names. Checkpoints are
  * all carried out, as a route in the order drawn.
  */
@@ -419,9 +452,11 @@ export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjec
   // The line of departure drawn and in force — the first drawn — that a drawn point of departure must lie on (the author, 2026-12-09).
   const ld = measures.find((m): m is Extract<ControlMeasure, { kind: "lineOfDeparture" }> => !!m && typeof m === "object" && m.kind === "lineOfDeparture" && !!m.at && typeof m.at === "object" && "points" in m.at && carriedOut(m));
   const ldPoints = ld && "points" in ld.at ? ld.at.points : undefined;
-  return measures.map((m) => {
+  const axes = axesInForce(measures);
+  return measures.map((m, at) => {
     if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
     if (!carriedOut(m)) return true;
+    if (m.kind === "axisOfAdvance") return !axes.has(at);
     // A point of departure off the drawn line is not where the platoon crosses it (ADP 3-90: "the point where the unit crosses the
     // line of departure"; the author, 2026-12-09): drawn only. With no line drawn, any point stands in for one (ATP 3-21.10 2-164).
     if (m.kind === "pointOfDeparture" && ldPoints && "at" in m.at && distanceToLine(ldPoints, m.at.at) > PD_OFF_LINE_M) return true;
@@ -670,6 +705,11 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (m.kind === "phaseLine" && !m.line) out.push(problem("measureNoPlace", "phaseLine: no line", { kind: m.kind }));
       else if (m.kind === "phaseLine" && m.holdUntil !== undefined && !isHoldRelease(m.holdUntil))
         shape("phaseLine.holdUntil", `one of ${HOLD_RELEASES.join(", ")}, and for a turn a whole number from 1`);
+      else if (m.kind === "axisOfAdvance" && !Array.isArray(m.via)) out.push(problem("measureNoPlace", "axisOfAdvance: no line", { kind: m.kind }));
+      else if (m.kind === "axisOfAdvance" && m.widthM === undefined) shape("axisOfAdvance.widthM", "a width in metres");
+      else if (m.kind === "axisOfAdvance" && m.unit !== undefined && !(typeof m.unit === "string" && m.unit !== ORDERED_UNIT && m.unit.length <= MAX_NAME_LENGTH))
+        shape("axisOfAdvance.unit", "a unit by its name; none for the company's");
+      else if (m.kind === "axisOfAdvance" && m.bypass !== undefined && !BYPASS_SIZES.includes(m.bypass)) shape("axisOfAdvance.bypass", `one of ${BYPASS_SIZES.join(", ")}`);
       else if (m.kind === "limitOfAdvance" && m.line !== undefined && m.beyondM !== undefined) shape("limitOfAdvance", "a line drawn, or a distance past the objective: not both");
       else if (m.kind === "sectorOfFire" && (typeof m.platoon !== "string" || (m.area === undefined ? m.primary !== "west" && m.primary !== "east" : m.primary !== undefined)))
         shape("sectorOfFire", 'a platoon and its primary half, "west" or "east", or a drawn sector');
@@ -691,9 +731,9 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
 
 /**
  * What is wrong with an order; empty when it plays. `platoons`, where given,
- * are the platoons the side has (`platoonKey`).
+ * are the platoons the side has (`platoonKey`), and `forces` its squads and other forces.
  */
-export function validateOrder(order: CompanyOrder, platoons?: readonly string[]): OrderProblem[] {
+export function validateOrder(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[]): OrderProblem[] {
   // A file that is not an order in shape is not read further: the checks below trust the type.
   const shape = shapeProblems(order);
   if (shape.length) return shape;
@@ -711,6 +751,12 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[])
   for (const m of measures)
     if (m.kind === "pointOfDeparture" && m.platoon && platoons && !platoons.includes(m.platoon))
       out.push(problem("noSuchPlatoon", `pointOfDeparture: the side has no platoon ${m.platoon}`, { name: m.platoon }));
+  // An axis of advance is any unit's (decision 134, step 4): a platoon, or a squad of one.
+  for (const m of measures) {
+    if (m.kind !== "axisOfAdvance" || m.unit === undefined || !platoons || platoons.includes(m.unit)) continue;
+    const known = forces ? forces.includes(m.unit) : chainOf(m.unit).some((k) => platoons.includes(k));
+    if (!known) out.push(problem("noSuchPlatoon", `axisOfAdvance: the side has no unit ${m.unit}`, { name: m.unit }));
+  }
   const objectives = measures.filter((m) => m.kind === "objective");
   if (!objectives.length) out.push(problem("noObjective", "no objective (ATP 3-21.10 para 2-134: the minimum)"));
   if (!objectives.some((m) => m.kind === "objective" && m.name === order.mission.objective))

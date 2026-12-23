@@ -29,10 +29,12 @@ import {
   type WithCoveringFire,
   MASKED_BY_FRIENDS,
 } from "../engine/index.js";
+import { AXIS_CLOSE_M, AXIS_END_M, AXIS_TURN_ASIDE_M, axesOf, axisStep, bypassedBy, clearOnAxis, insideAxis, lengthOf, whereAlong, type Axis, type AxisStep } from "./axisOfAdvance.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
 import { HOLD_RELEASES, isHoldRelease, type HoldRelease } from "./order.js";
 import { HOLD_SHORT_M, enemyInSightNear, platoonKey, type CompanyOrders } from "./company.js";
 import { bestVantages, isDeadGround } from "./deadGround.js";
+import { chainOf } from "./unitTree.js";
 import { against, hasLength, middleOf, nearestOnLine, offsetLine, spotsInside } from "./polyline.js";
 
 /**
@@ -633,6 +635,15 @@ export interface DrillTask {
    * drill's memory. Absent: none.
    */
   phaseLines?: readonly PhaseLine[];
+  /**
+   * The order's drawn axes of advance (decision 134, step 4; the author,
+   * 2026-12-23), one a unit at most: once the company goes, or moves up, each
+   * assaulting or supporting force moves by its own unit's, inside its
+   * superiors', else by the nearest above it, until it closes on an enemy it
+   * does not go by or reaches the tip. In place of the checkpoints beside it
+   * and of {@link CompanyOrders.attackVia}. Absent: none.
+   */
+  axes?: readonly Axis[];
   /**
    * The order's own task for each platoon, beside its phase lines: the company
    * is given its tasks only as it goes, and a halt before H-hour that waits
@@ -1265,6 +1276,9 @@ export class DrillState {
    */
   readonly departurePosts = new Map<string, Point | null>();
   readonly passedDeparture = new Set<string>();
+  /** The axes of advance each force has reached the tip of, by {@link axisKey}, and how far out to its left (-1 to 1) each moves on one (decision 134, step 4). */
+  readonly pastAxis = new Set<string>();
+  readonly axisShares = new Map<string, number>();
   /** Everything that has happened at the drawn phase lines, in order (decision 134, step 4): who has reported, and which halts are released, is read from it. */
   readonly phaseLineEvents: PhaseLineEvent[] = [];
   /** The forces seen short of each phase line, by {@link shortKey}: a force first seen past one was across from the start, and is no crossing. */
@@ -1333,6 +1347,8 @@ export class DrillState {
       ...(this.passedAssaultPosition.size ? { passedAssaultPosition: [...this.passedAssaultPosition] } : {}),
       ...(this.departurePosts.size ? { departurePosts: [...this.departurePosts].map(([k, p]) => [k, p ? { ...p } : null] as [string, Point | null]) } : {}),
       ...(this.passedDeparture.size ? { passedDeparture: [...this.passedDeparture] } : {}),
+      ...(this.pastAxis.size ? { pastAxis: [...this.pastAxis] } : {}),
+      ...(this.axisShares.size ? { axisShares: [...this.axisShares] } : {}),
       ...(this.phaseLineEvents.length ? { phaseLineEvents: this.phaseLineEvents.map(copyPhaseLineEvent) } : {}),
       ...(this.shortOfPhaseLine.size ? { shortOfPhaseLine: [...this.shortOfPhaseLine] } : {}),
       ...(this.supportPosts.size ? { supportPosts: [...this.supportPosts].map(([k, p]) => [k, { ...p }] as [string, Point]) } : {}),
@@ -1378,6 +1394,8 @@ export class DrillState {
     (snap.passedAssaultPosition ?? []).forEach((id) => s.passedAssaultPosition.add(id));
     (snap.departurePosts ?? []).forEach(([k, p]) => s.departurePosts.set(k, p ? { ...p } : null));
     (snap.passedDeparture ?? []).forEach((id) => s.passedDeparture.add(id));
+    (snap.pastAxis ?? []).forEach((k) => s.pastAxis.add(k));
+    fill(s.axisShares, snap.axisShares ?? []);
     (snap.phaseLineEvents ?? []).forEach((e) => s.phaseLineEvents.push(copyPhaseLineEvent(e)));
     (snap.shortOfPhaseLine ?? []).forEach((k) => s.shortOfPhaseLine.add(k));
     (snap.supportPosts ?? []).forEach(([k, p]) => s.supportPosts.set(k, { ...p }));
@@ -1429,6 +1447,9 @@ export interface DrillStateSnapshot {
   /** Where each waits by the drawn line or point of departure, and who has gone by its point (decision 134, step 4). */
   departurePosts?: [string, Point | null][];
   passedDeparture?: string[];
+  /** Who has reached the tip of each drawn axis of advance, and each one's place across its width (decision 134, step 4). */
+  pastAxis?: string[];
+  axisShares?: [string, number][];
   /** What has happened at the drawn phase lines, and who was seen short of each (decision 134, step 4). */
   phaseLineEvents?: PhaseLineEvent[];
   shortOfPhaseLine?: string[];
@@ -1463,8 +1484,9 @@ const COVERED = { straightWithinM: 150, minProgress: 0.4 } as const;
  * A step of `d` metres toward `to` through ground out of sight of `watchers`,
  * where some step that still closes on it is: the straight one if it is
  * covered, else the one nearest it, up to 60° off. Undefined when none is.
+ * With `may`, only to a place it allows.
  */
-function coveredStep(terrain: NonNullable<Game["terrain"]>, from: Point, to: Point, d: number, watchers: Point[]): Point | undefined {
+function coveredStep(terrain: NonNullable<Game["terrain"]>, from: Point, to: Point, d: number, watchers: Point[], may?: (p: Point) => boolean): Point | undefined {
   const r = distance(from, to);
   if (r <= d) return undefined;
   const bearing = Math.atan2(to.y - from.y, to.x - from.x);
@@ -1472,6 +1494,7 @@ function coveredStep(terrain: NonNullable<Game["terrain"]>, from: Point, to: Poi
     const a = bearing + (off * Math.PI) / 180;
     const p = { x: from.x + Math.cos(a) * d, y: from.y + Math.sin(a) * d };
     if (r - distance(p, to) < COVERED.minProgress * d) continue;
+    if (may && !may(p)) continue;
     if (isDeadGround({ terrain, watchers }, p)) return p;
   }
   return undefined;
@@ -1512,7 +1535,7 @@ interface Follow {
 /** Of the men a squad took in, the share that may be out before it is spent (decision 100, ⚠️ ours). */
 const SPENT_SHARE = 0.5;
 
-function followers(game: Game, task: DrillTask, drill: SquadDrill, state?: DrillState): Map<string, Follow> {
+function followers(game: Game, task: DrillTask, drill: SquadDrill, byAxis: AxisEnemies, state?: DrillState): Map<string, Follow> {
   const out = new Map<string, Follow>();
   if (!task.attacking) return out;
   const company = task.company;
@@ -1557,7 +1580,9 @@ function followers(game: Game, task: DrillTask, drill: SquadDrill, state?: Drill
       !state?.fellBack.has(u.id) &&
       !(drill.breakContact && state && readyShare(u, state) < drill.breakContact.readyShareBelow) &&
       (company?.platoonTasks?.get(platoon) ?? "assault") !== "support" &&
-      platoonOf(u.id) === platoon;
+      platoonOf(u.id) === platoon &&
+      // Nor one that goes by the house's defender on its axis of advance (decision 134, step 4).
+      !byAxis.goesBy(u, defenderId);
     // The squad already following stays the one, while it may (no switching turn by turn).
     const kept = state?.following.get(e.buildingId);
     const keptUnit = kept ? game.units.find((u) => u.id === kept) : undefined;
@@ -1654,7 +1679,7 @@ export function seizedBy(task: DrillTask, drill: SquadDrill, enemies: readonly U
  * given `notNearer`, never nearer any of those points than `p` is. None
  * that near: undefined.
  */
-function coverNear(game: Game, p: Point, within: number, notNearer: readonly Point[] = []): Point | undefined {
+function coverNear(game: Game, p: Point, within: number, notNearer: readonly Point[] = [], may?: (q: Point) => boolean): Point | undefined {
   const houses = game.terrain.objects.filter((o) => o.kind === "building" && o.footprint.shape === "polygon");
   const inHouse = (q: Point) => houses.some((o) => o.footprint.shape === "polygon" && pointInPolygon(q, o.footprint.points));
   // No nearer any of `notNearer` (the enemy) than `p` is: cover is not bought by closing on him.
@@ -1669,6 +1694,7 @@ function coverNear(game: Game, p: Point, within: number, notNearer: readonly Poi
       const a = (k * Math.PI) / 8;
       const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
       if (inHouse(q)) continue;
+      if (may && !may(q)) continue;
       if (game.groundCoverAt(q) === "none") continue;
       if (notNearer.length && gap(q) < keep) continue;
       const d = distance(q, p);
@@ -1975,6 +2001,106 @@ function checkpointsBefore(task: DrillTask): number {
   const position = distance(middle, task.objective);
   const past = route.findIndex((p) => distance(p, task.objective) < position);
   return past < 0 ? route.length : past;
+}
+
+/** A force on one of the order's axes of advance, in the drill's memory. */
+const axisKey = (axis: Axis, id: string): string => `${axis.unit}:${id}`;
+
+/**
+ * The axes of advance a force moves by now, its own unit's first (decision
+ * 134, step 4): those it has not reached the tip of. Empty for a force that
+ * is not on the move with the company — a scout, one still waiting, one kept
+ * back in reserve or for security.
+ */
+function axesNow(task: DrillTask, state: DrillState | undefined, u: Unit): Axis[] {
+  const company = task.attacking ? task.company : undefined;
+  if (!company || !state || !task.axes?.length || u.kind === "command" || company.scouts.has(u.id)) return [];
+  if (company.hold && !movedUpPast(company, u.id)) return [];
+  const platoon = platoonIn(company, u.id);
+  const job = (platoon && company.platoonTasks?.get(platoon)) ?? "assault";
+  if (!company.hold && job !== "assault" && job !== "support") return [];
+  const all = axesOf(task.axes, u.id);
+  const left = (a: Axis) => inherited(u.id, (id) => state.pastAxis.has(axisKey(a, id)) || undefined);
+  return all.filter((a) => !left(a));
+}
+
+/**
+ * How far out to its left a force moves on an axis (-1 to 1): the forces that
+ * move by it side by side across its width, in the order they stood across it
+ * when the first of them set out (⚠️ ours), not all on its middle line. A team
+ * keeps its squad's place.
+ */
+function axisShare(game: Game, task: DrillTask, state: DrillState, axis: Axis, u: Unit): number {
+  const known = inherited(u.id, (id) => state.axisShares.get(axisKey(axis, id)));
+  if (known !== undefined) return known;
+  const across = game.units
+    .filter((o) => o.side === task.side && o.kind !== "command" && !o.id.includes("/") && chainOf(o.id).includes(axis.unit))
+    .map((o) => ({ id: o.id, left: against(axis.line, o.position).left }))
+    .sort((a, b) => a.left - b.left || (a.id < b.id ? -1 : 1));
+  across.forEach((o, i) => state.axisShares.set(axisKey(axis, o.id), across.length > 1 ? (2 * i) / (across.length - 1) - 1 : 0));
+  return inherited(u.id, (id) => state.axisShares.get(axisKey(axis, id))) ?? 0;
+}
+
+/**
+ * How the forces on an axis of advance take the enemies their side knows of
+ * (the author, 2026-12-23): which each goes by — fired on in reach and never
+ * closed with — and which it may leave its axis for now, being close to him.
+ * A force on no axis goes by nobody. Made once a phase.
+ */
+class AxisEnemies {
+  private readonly passed = new Map<Axis, Set<string>>();
+  constructor(
+    private readonly task: DrillTask,
+    private readonly drill: SquadDrill,
+    private readonly state: DrillState | undefined,
+    private readonly enemies: readonly Unit[],
+  ) {}
+  private onObjective(p: Point): boolean {
+    return onObjective(this.task, p, this.drill.consolidate?.nothingWithin ?? 100);
+  }
+  goesBy(u: Unit, enemyId: string, axis = axesNow(this.task, this.state, u)[0]): boolean {
+    if (!axis) return false;
+    let ids = this.passed.get(axis);
+    if (!ids) this.passed.set(axis, (ids = bypassedBy(axis, this.enemies, (p) => this.onObjective(p))));
+    return ids.has(enemyId);
+  }
+  closesOn(u: Unit, e: Unit, axis = axesNow(this.task, this.state, u)[0]): boolean {
+    if (!axis) return true;
+    if (this.goesBy(u, e.id, axis)) return false;
+    const inItsWay = insideAxis(axis, e.position) || this.onObjective(e.position);
+    return distance(u.position, e.position) <= (inItsWay ? AXIS_CLOSE_M : AXIS_TURN_ASIDE_M);
+  }
+}
+
+/** The drawn checkpoints beside an axis of advance are passed with it: the first one left is the first drawn after the last beside it (⚠️ ours). */
+function passCheckpointsBeside(task: DrillTask, state: DrillState, axis: Axis, u: Unit): void {
+  const route = task.route ?? [];
+  let k = inherited(u.id, (id) => state.routeAt.get(id)) ?? 0;
+  route.forEach((p, i) => {
+    if (whereAlong(axis.line, p).s < lengthOf(axis.line) - AXIS_END_M) k = Math.max(k, i + 1);
+  });
+  if (k) state.routeAt.set(u.id, k);
+}
+
+/**
+ * A force's next step by its axes of advance (`axes`, {@link axesNow}), at most
+ * `metres` on and no further along than abreast of `upTo`: by its own, and from
+ * its own tip by the next axis above it that goes further (ours). Undefined
+ * abreast of `upTo`, and past the last tip, where it is free (the author,
+ * 2026-12-23: until it "reaches the arrow's tip"); a tip reached is remembered,
+ * and its axis taken off `axes`.
+ */
+function nextByAxis(game: Game, task: DrillTask, state: DrillState, axes: Axis[], u: Unit, metres: number, upTo?: Point): AxisStep | undefined {
+  while (axes[0]) {
+    const { line } = axes[0];
+    const way = axisStep(axes, u.position, (a) => axisShare(game, task, state, a, u), metres, upTo && whereAlong(line, upTo).s);
+    if (way) return way;
+    if (whereAlong(line, u.position).s < lengthOf(line) - AXIS_END_M) return undefined;
+    passCheckpointsBeside(task, state, axes[0], u);
+    state.pastAxis.add(axisKey(axes[0], u.id));
+    axes.shift();
+  }
+  return undefined;
 }
 
 function atDrawnPost(at: Point, post: Point, area: readonly Point[]): boolean {
@@ -2656,6 +2782,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
   }
   // The commander's disengagement criteria (decision 107): those breaking contact move by the drill's bounds.
   const breakingNow = breakContact(game, task, state, forces, enemies);
+  const byAxis = new AxisEnemies(task, drill, state, enemies);
 
   // Battle Drill 2A: a squad that has come into contact divides into two
   // fire teams, the part in contact holding as the support-by-fire team
@@ -2674,7 +2801,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         u.breachElement &&
         (u.layingCharge ||
           state.breachJobs.has(u.id) ||
-          (drill.breach && (u.breachingCharges ?? 0) > 0 && enemies.some((e) => breachableHouse(game, state, side, e) !== undefined)))
+          (drill.breach && (u.breachingCharges ?? 0) > 0 && enemies.some((e) => !byAxis.goesBy(u, e.id) && breachableHouse(game, state, side, e) !== undefined)))
       )
         continue;
       // Battle Drill 2A is the squad *assault*: a squad on support, security
@@ -2683,7 +2810,8 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       if (company && ((k && company.platoonTasks?.get(k)) ?? "assault") !== "assault") continue;
       const men = (u.soldiers ?? []).filter((m) => !m.neutralized);
       if (men.length < drill.fireTeams.minMen) continue;
-      const near = enemies.some((e) => distance(u.position, e.position) <= drill.fireTeams!.splitAt);
+      // Nor for an enemy it goes by on its axis of advance: there is no assault on him to divide for (decision 134, step 4).
+      const near = enemies.some((e) => distance(u.position, e.position) <= drill.fireTeams!.splitAt && !byAxis.goesBy(u, e.id));
       if (!near) continue;
       // The second half goes forward; which half is a leader's choice the
       // drill does not standardise, so it is taken in order and stays
@@ -2710,13 +2838,16 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     for (const u of forces) {
       const k = platoonIn(company, u.id);
       if (!k || !inPlay(u) || scouts.has(u.id) || (company.platoonTasks?.get(k) ?? "assault") !== "assault") continue;
-      const d = Math.min(...enemies.map((e) => distance(u.position, e.position)));
+      // One that goes by every enemy known is not on its way to any, near or far: nobody waits for it.
+      const ahead = enemies.filter((e) => !byAxis.goesBy(u, e.id));
+      if (!ahead.length) continue;
+      const d = Math.min(...ahead.map((e) => distance(u.position, e.position)));
       leads.set(k, Math.min(leads.get(k) ?? Infinity, d));
     }
   }
-  const follows = followers(game, task, drill, state);
+  const follows = followers(game, task, drill, byAxis, state);
   // The breach squads' work, before the rest (`breach`): theirs is not the drill's march.
-  const breaching = drill.breach && task.attacking && !waiting ? breachMoves(game, task, drill.breach, state, forces, enemies, scouts) : new Set<string>();
+  const breaching = drill.breach && task.attacking && !waiting ? breachMoves(game, task, drill.breach, state, forces, enemies, scouts, byAxis) : new Set<string>();
   forces.forEach((u, i) => {
     if (!inPlay(u)) return;
     if (breakingNow.has(u.id)) return; // its order is Break Contact's (decision 107)
@@ -2732,15 +2863,18 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       game.setStandingOrder(u.id, there ? { gait: "normal" } : { gait: "normal", destination: { ...follow.wait } });
       return;
     }
-    const nearest = pickTarget(u, enemies, axisOf(u, task), drill, Infinity);
+    const nearestKnown = pickTarget(u, enemies, axisOf(u, task), drill, Infinity);
+    // An enemy a force on an axis of advance goes by neither draws it nor stops it (decision 134, step 4).
+    const axes = axesNow(task, state, u);
+    const nearest = axes.length ? pickTarget(u, enemies.filter((e) => !byAxis.goesBy(u, e.id, axes[0])), axisOf(u, task), drill, Infinity) : nearestKnown;
 
     // Break contact: fall back before the force breaks, not after — once.
     if (state.fellBack.has(u.id)) {
       if (game.standingOrderFor(u.id)?.withdraw !== true) game.setStandingOrder(u.id, { gait: "normal" });
       return;
     }
-    if (drill.breakContact && nearest && readyShare(u, state) < drill.breakContact.readyShareBelow) {
-      const away = awayFrom(u.position, nearest.position, drill.breakContact.fallBack);
+    if (drill.breakContact && nearestKnown && readyShare(u, state) < drill.breakContact.readyShareBelow) {
+      const away = awayFrom(u.position, nearestKnown.position, drill.breakContact.fallBack);
       if (game.setStandingOrder(u.id, { gait: "run", destination: away, withdraw: true })) state.fellBack.add(u.id);
       return;
     }
@@ -2879,8 +3013,13 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       if (!movedUpPast(company!, u.id) && (task.lineOfDeparture || task.pointsOfDeparture)) at = departurePostFor(game, task, state, u, company!) ?? at;
       // Moved up to the assault position the order draws (decision 134; the author, 2026-12-08: the form's "move up", at the
       // drawn place): by the drawn checkpoints, the way the order gives to it, then each squad to its own covered ground inside.
-      if (company!.upToDrawn && task.assaultPosition && u.kind === "infantry")
-        at = routeNext(state, u, task.route, checkpointsBefore(task)) ?? assaultPostFor(game, task, state, u, task.assaultPosition, enemies.map((e) => e.position));
+      const upTo = company!.upToDrawn && u.kind === "infantry" ? task.assaultPosition : undefined;
+      if (upTo) at = assaultPostFor(game, task, state, u, upTo, enemies.map((e) => e.position));
+      // Up by its axis of advance, as far along it as the place it goes to (decision 134, step 4; ours); past its tip, by the
+      // checkpoints drawn beyond it.
+      const way = at && nextByAxis(game, task, state, axes, u, 100, at);
+      if (way) at = way.to;
+      else if (upTo && !axes.length) at = routeNext(state, u, task.route, checkpointsBefore(task)) ?? at;
       game.setStandingOrder(
         u.id,
         at && distance(u.position, at) > 5 ? { gait: "normal", destination: { ...at } } : { gait: "normal" },
@@ -3000,13 +3139,14 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     const drawnSupport = !state.supportReleased && company && job === "support" && platoon ? task.supportPositions?.[platoon] : undefined;
     if (drawnSupport) {
       const post = supportPostFor(game, task, drill, state, u, drawnSupport, freshEnemies(game, side, enemies));
+      // By its axis of advance as far along it as the position (decision 134, step 4; ours).
       if (atDrawnPost(u.position, post, drawnSupport)) stay();
-      else game.setStandingOrder(u.id, { gait: "normal", destination: { ...post } });
+      else game.setStandingOrder(u.id, { gait: "normal", destination: { ...(nextByAxis(game, task, state, axes, u, 100, post)?.to ?? post) } });
       return;
     }
     if (company && job === "support" && nearest) {
       const gun = u.mediumMg && drill.machineGuns ? Math.max(drill.attackFireRange, drill.machineGuns.range) : drill.attackFireRange;
-      const canSee = freshEnemies(game, side, enemies).some((e) => game.canEngage(u, e));
+      const canSee = freshEnemies(game, side, enemies).some((e) => !byAxis.goesBy(u, e.id, axes[0]) && game.canEngage(u, e));
       if (distance(u.position, nearest.position) <= gun && (canSee || !drill.baseOfFirePosition)) {
         stay(); // in reach, with something to shoot at: a base of fire
         return;
@@ -3016,7 +3156,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         const post = bestVantages(
           {
             terrain: game.terrain,
-            targets: enemies.map((e) => e.position),
+            targets: enemies.filter((e) => !byAxis.goesBy(u, e.id, axes[0])).map((e) => e.position),
             minRange: drill.baseOfFirePosition.minRange,
             maxRange: gun,
           },
@@ -3074,14 +3214,18 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         return;
       }
     }
+    // On its axis — or on a superior's, on the way to it — a force halts on it too, unless it has left it to close on an enemy (decision 134, step 4).
+    const onIt = axes.find((a) => insideAxis(a, u.position));
+    const haltsIn = onIt ? (q: Point) => insideAxis(onIt, q) : undefined;
     if (company && job === "assault") {
       // Waiting for the fires to lift: stop short of the enemy until they do.
       // A final coordination line the order drew is where it stops instead (decision 134), held at the end of the phase.
-      if (company.holdShort && !task.finalCoordinationLine && nearest && distance(u.position, nearest.position) <= HOLD_SHORT_M) {
+      // Short of an enemy it goes by on its axis too: he may be under the fires, and the commander's half of it (`askedCompany.ts`) counts him.
+      if (company.holdShort && !task.finalCoordinationLine && nearestKnown && distance(u.position, nearestKnown.position) <= HOLD_SHORT_M) {
         // In the nearest cover (`coverInPlace`): the element "deploys into covered positions"
         // (ATP 3-21.10 (2026), para 2-172; drill audit, A13).
         // Never nearer the enemy than it stopped: the hold line keeps it out of its own shells' danger close.
-        const hide = drill.coverInPlace ? coverNear(game, u.position, drill.coverInPlace.within, enemies.map((e) => e.position)) : undefined;
+        const hide = drill.coverInPlace ? coverNear(game, u.position, drill.coverInPlace.within, enemies.map((e) => e.position), haltsIn) : undefined;
         if (hide && distance(hide, u.position) > 1) game.setStandingOrder(u.id, { gait: "normal", destination: hide });
         else stay();
         return;
@@ -3125,7 +3269,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     }
     const bounding = !inContact || !drill.overwatch || platoonBounds || (i + game.turn) % 2 === 0;
     if (!bounding) {
-      const hide = drill.coverInPlace ? coverNear(game, u.position, drill.coverInPlace.within) : undefined;
+      const hide = drill.coverInPlace ? coverNear(game, u.position, drill.coverInPlace.within, [], haltsIn) : undefined;
       game.setStandingOrder(u.id, hide && distance(hide, u.position) > 1 ? { gait: "normal", destination: hide } : { gait: "normal" });
       return;
     }
@@ -3147,8 +3291,44 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     // By the order's drawn checkpoints, each in turn (decision 134); else by the company's axis, if it gave one, until the force has passed it.
     // An assaulting force that has still to go by the drawn assault position takes the checkpoints that lead to it first, and the
     // rest from it.
-    const route = task.attacking && company && task.route?.length ? task.route : undefined;
-    let via = route ? undefined : company?.attackVia;
+    const step = inContact ? drill.bound.metres : 100;
+    // By its axis of advance (decision 134, step 4; the author, 2026-12-23), before any checkpoint and in place of the company's axis:
+    // to the drawn assault position's place along it first, where one is still to go by, and then to its tip.
+    if (axes.length) {
+      const ap = job !== "assault" || inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined) ? undefined : task.assaultPosition;
+      let through = ap ? assaultPostFor(game, task, state, u, ap, enemies.map((e) => e.position)) : undefined;
+      if (ap && through && !company?.holdShort && (pointInPolygon(u.position, ap) || atDrawnPost(u.position, through, ap))) {
+        // Not held in it: gone by, and on along the axis this same phase (as by the checkpoints, below).
+        state.passedAssaultPosition.add(u.id);
+        through = undefined;
+      }
+      // Close to an enemy it does not go by, it leaves the axis for him; not on its way to the assault position, whoever is close (as by a checkpoint).
+      const foe = through ? undefined : enemies.filter((e) => byAxis.closesOn(u, e, axes[0])).sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0];
+      if (!foe) {
+        // Undefined once at the last tip, or abreast of the assault position: into it, below.
+        const way = nextByAxis(game, task, state, axes, u, step, through);
+        if (way) {
+          const { to, on } = way;
+          // Covered ground within the axis's width, and always on along it — or, on the way to it, always nearer it.
+          const along = on ? whereAlong(on.line, u.position).s : 0;
+          const may = on ? (q: Point) => clearOnAxis(on, u.position, q) && whereAlong(on.line, q).s > along + AXIS_END_M : (q: Point) => distance(q, to) < distance(u.position, to) - AXIS_END_M;
+          // Judged toward a place well along it, not the step's own end: a step off the straight line is taken on the way somewhere.
+          const covered =
+            company?.coveredRoutes !== false && game.terrain && nearestKnown && distance(u.position, nearestKnown.position) > COVERED.straightWithinM
+              ? coveredStep(game.terrain, u.position, on ? nextByAxis(game, task, state, axes, u, 3 * step, through)!.to : to, step, enemies.map((e) => e.position), may)
+              : undefined;
+          const end = covered ?? toward(u.position, to, step);
+          game.setStandingOrder(u.id, {
+            gait: inContact ? drill.bound.gait : "normal",
+            destination: (inContact && drill.coverInPlace ? coverNear(game, end, drill.coverInPlace.within, [], may) : undefined) ?? end,
+          });
+          return;
+        }
+      }
+    }
+    const route = task.attacking && company && task.route?.length && !axes.length ? task.route : undefined;
+    // The axis stands in for the company's own, for good: from its tip a force is free, not sent back to the company's.
+    let via = route || axesOf(task.axes, u.id).length ? undefined : company?.attackVia;
     if (route) {
       const toPosition = job === "assault" && task.assaultPosition && !inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined);
       via = routeNext(state, u, route, toPosition ? checkpointsBefore(task) : route.length);
@@ -3178,7 +3358,6 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     const goal = byVia ? via! : (toPost ?? task.objective);
     // On the way to the axis point it keeps to the axis, unless the enemy is close; to the assault position, whatever is close.
     const aim = toPost && !byVia ? toPost : nearest && (!byVia || distance(u.position, nearest.position) < 250) ? nearest.position : goal;
-    const step = inContact ? drill.bound.metres : 100;
     // By covered ground where it has some (ours, forty-fifth round): out of
     // sight of the enemy the side knows of, until it is close.
     const covered =
@@ -3278,7 +3457,8 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
   // The platoons whose fire was open before this phase: the rest of one opened now fires with it
   // from the next turn, when its standing order has been widened (`massedOpening`).
   const openedBefore = new Set(state?.opened ?? []);
-  const follows = followers(game, task, drill, state);
+  const byAxis = new AxisEnemies(task, drill, state, knownToSide);
+  const follows = followers(game, task, drill, byAxis, state);
   // The phase lines that hold the main body now: an assault is a move across too, so nobody halted goes in over one (decision 134, step 4).
   const halts = state ? phaseLineHalts(game, task, state) : undefined;
   const holding = halts?.holding ?? [];
@@ -3391,10 +3571,40 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const mine = game.friendlyFire ? inLane.filter((e) => !game.isMasked(u.id, e.id)) : inLane;
     // A foe it is set on, too, unless masked short of the assault: then it takes another it can shoot (the review).
     const foeMasked = !!foe && game.friendlyFire && distance(u.position, foe.position) > drill.assault.range && game.isMasked(u.id, foe.id);
+    // A force fighting inside cannot go out to assault: it fires from its windows (decision 98).
+    // A defender already in a fight is gone in after only by the next squad (decision 100).
+    // A defender holding a house fights from it: leaving it — to reposition, or to go out and
+    // attack — is a commander's decision, never the drill's (decision 106; no doctrine prescribes it).
+    const holdsHouse = !task.attacking && game.closedTerrain && game.interior.buildingAt(game.terrain, u.position) !== undefined;
+    // A force breaking contact fires to get away, and never charges (decision 107).
+    const breakingNow = [...(state?.breaking ?? [])].some(([id, b]) => id === u.id || b.team === u.id);
+    const mayAssault = (e: Unit): boolean =>
+      u.kind !== "command" &&
+      !fight &&
+      !holdsHouse &&
+      !breakingNow &&
+      distance(u.position, e.position) <= drill.assault.range &&
+      !game.interior.inFight(e.id) &&
+      // Not onto an enemy past the limit of advance: it is fired on from short of it (decision 130).
+      !(task.attacking && !!task.limitOfAdvance && pastLimit(task.limitOfAdvance, e.position) > 0) &&
+      // Nor onto an enemy across the boundary: fired on from its own lane, never closed with (decision 132).
+      !acrossFrom(task, lane, e.position) &&
+      // Nor over a phase line it is halted at (decision 134, step 4).
+      !acrossHeldLine(u, e.position) &&
+      // Nor onto one it goes by on its axis of advance (the author, 2026-12-23).
+      !byAxis.goesBy(u, e.id) &&
+      // A house whose breach is being made is gone into by it, once it is set (`breach`).
+      !(task.attacking && waitsForBreach(game, state, side, u, e, !!task.company?.hold));
+    const bestTarget = () => {
+      const best = pickTarget(u, mine, axisOf(u, task), drill, reach, hurting, game, sectorOf(task, u));
+      if (!best || !byAxis.goesBy(u, best.id)) return best;
+      // One it goes by does not keep it from an assault it can make now; short of that it is fired on, in reach (decision 134, step 4).
+      return pickTarget(u, mine.filter(mayAssault), axisOf(u, task), drill, drill.assault.range, hurting, game, sectorOf(task, u)) ?? best;
+    };
     const target =
       foe && distance(u.position, foe.position) <= reach && !foeMasked
         ? foe
-        : pickTarget(u, mine, axisOf(u, task), drill, reach, hurting, game, sectorOf(task, u));
+        : bestTarget();
     if (!target) {
       // A consolidating attacker covers its new sector too (step 14h), not
       // only a defender in its own position.
@@ -3412,22 +3622,7 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
       continue;
     }
     if (u.covering) game.setCovering(u.id, false);
-    // A force fighting inside cannot go out to assault: it fires from its windows (decision 98).
-    // A defender already in a fight is gone in after only by the next squad (decision 100).
-    // A defender holding a house fights from it: leaving it — to reposition, or to go out and
-    // attack — is a commander's decision, never the drill's (decision 106; no doctrine prescribes it).
-    const holdsHouse = !task.attacking && game.closedTerrain && game.interior.buildingAt(game.terrain, u.position) !== undefined;
-    // A force breaking contact fires to get away, and never charges (decision 107).
-    const breakingNow = [...(state?.breaking ?? [])].some(([id, b]) => id === u.id || b.team === u.id);
-    // A house whose breach is being made is gone into by it, once it is set (`breach`).
-    const awaitsBreach = task.attacking && waitsForBreach(game, state, side, u, target, !!task.company?.hold);
-    // Not onto an enemy past the limit of advance: it is fired on from short of it (decision 130).
-    const pastLoa = task.attacking && !!task.limitOfAdvance && pastLimit(task.limitOfAdvance, target.position) > 0;
-    // Nor onto an enemy across the boundary: fired on from its own lane, never closed with (decision 132).
-    const across = acrossFrom(task, lane, target.position);
-    // Nor over a phase line it is halted at (decision 134, step 4).
-    const halted = acrossHeldLine(u, target.position);
-    if (u.kind !== "command" && !fight && !holdsHouse && !breakingNow && !awaitsBreach && !pastLoa && !across && !halted && !game.interior.inFight(target.id) && distance(u.position, target.position) <= drill.assault.range) {
+    if (mayAssault(target)) {
       const r = game.assault(u.id, target.id, drill.assault.grenades);
       report?.assaulted?.(u, target, drill.assault.grenades, r);
     } else if (tank && fired(game.fireExplosive("tankRound", u.id, target.id), (r) => report?.explosive?.(u, target, "tankRound", r))) {
@@ -3588,6 +3783,7 @@ function breachMoves(
   forces: readonly Unit[],
   enemies: readonly Unit[],
   scouts: ReadonlyMap<string, Point | null>,
+  byAxis: AxisEnemies,
 ): Set<string> {
   const ordered = new Set<string>();
   if (!game.closedTerrain) return ordered;
@@ -3620,6 +3816,8 @@ function breachMoves(
       const taken = new Set([...state.breachJobs.values()].map((j) => j.buildingId));
       const near = [...houses.values()]
         .filter((h) => !taken.has(h.id))
+        // On an axis of advance, only the house of an enemy it is closing on (decision 134, step 4).
+        .filter((h) => !task.axes?.length || enemies.some((e) => breachableHouse(game, state, side, e)?.id === h.id && byAxis.closesOn(u, e)))
         .map((h) => ({ h, d: Math.min(...FACINGS.map((f) => game.interior.breachPoint(game, h, f)).filter((p): p is Point => !!p).map((p) => distance(u.position, p))) }))
         .filter((x) => Number.isFinite(x.d))
         .sort((a, b) => a.d - b.d)[0];

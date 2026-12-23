@@ -1,3 +1,4 @@
+import type { BypassSize } from "./axisOfAdvance.js";
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
 import { PD_OFF_LINE_M, type FscmType, type HoldRelease } from "./order.js";
@@ -68,6 +69,7 @@ export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצ
  */
 export const DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
   lineOfDeparture: "קו יציאה אחד לפלוגה: הראשון שמשורטט בתוקף",
+  axisOfAdvance: "ציר אחד לכל יחידה, וכולו בתוך הציר של היחידה הממונה עליה: זה לא בתוקף, והכוחות אינם פועלים לפיו",
   pointOfDeparture: `נקודת יציאה בתוקף רק כשניתנה לה מחלקה, אחת לכל מחלקה, ועל קו היציאה המשורטט — עד ${PD_OFF_LINE_M} מ' ממנו`,
 };
 
@@ -98,6 +100,15 @@ export const HOLD_KIND_HE: Readonly<Record<HoldRelease["when"], string>> = {
 };
 export const HOLD_TURN_HE = "עד תור";
 
+/** An axis of advance's own words (decision 134, step 4): whose it is, and which enemy outside it is gone by. */
+export const AXIS_UNIT_HE = "של";
+export const AXIS_COMPANY_HE = "כל הפלוגה";
+export const BYPASS_LABEL_HE = "אויב מחוץ לציר";
+export const BYPASS_ALL_HE = "עוקפים תמיד";
+export const BYPASS_HE: Readonly<Record<BypassSize, string>> = { team: "עוקפים עד חוליה", squad: "עוקפים עד כיתה" };
+export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">): string =>
+  `${m.unit ?? AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
+
 /** What a drawn measure the battle now acts on means, said where it is selected (decision 134, step 2). */
 export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   objective: "היעד הוא קו המתאר: נכבש כשכוח מסתער בתוכו ואין בו אויב ידוע. הפלוגה, האש והתצפיות מכוונות למרכזו.",
@@ -105,6 +116,8 @@ export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   assaultPosition: "הכוחות המסתערים עוברים בעמדה בדרך ליעד, ונעצרים בה רק כל עוד הסיוע לא ערוך או האש לא הורמה.",
   finalCoordinationLine: "הכוחות המסתערים אינם חוצים את הקו עד שהאש מורמת.",
   supportByFirePosition: "המחלקה המסייעת נכנסת לעמדה ונשארת בתוכה, כל כיתה בנקודה שרואה את האויב הכי טוב. למחלקה במשימת סיוע בלבד.",
+  axisOfAdvance:
+    "הכוחות נעים בתוך רוחב הציר, מתחילתו ועד קצה החץ, ויוצאים ממנו רק כשהם קרובים לאויב שהם מסתערים עליו. אויב שעוקפים — יורים עליו בטווח ואין מסתערים. יחידה בלי ציר משלה נעה בציר של הממונה עליה. הציר בא במקום נקודות הציון שלצדו.",
   phaseLine:
     "כל מחלקה מדווחת פעם אחת, כשהכיתה הראשונה שלה חוצה, ואיש אינו נעצר. נבחרה עצירה — כל הכוח העיקרי נעצר לפני הקו עד שהיא מוסרת. הסיירים אינם נעצרים ואינם מדווחים.",
   limitOfAdvance: "אף כוח אינו עובר את הקו; אחרי כיבוש היעד נדחפת אליו כיתת אבטחה.",

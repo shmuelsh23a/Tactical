@@ -71,6 +71,8 @@ export interface OrderGround {
   planned: readonly Point[];
   /** The side's platoons, as the order names them. */
   platoons: string[];
+  /** Its squads and other forces, each of which may have an axis of advance of its own (decision 134, step 4). Not in a battle saved before 2026-12-23. */
+  forces?: string[];
 }
 
 const centre = (us: readonly Unit[]): Point => ({
@@ -103,6 +105,7 @@ export function orderGround(g: Game, side: Side, ground: { mapWidth: number; map
     assaultPlaces: assaultPlacesFrom(infantry.map((u) => u.position), objective, suspected, at),
     planned,
     platoons: [...new Set(g.units.filter((u) => u.side === side && u.kind !== "command").map((u) => platoonKey(u.id)))],
+    forces: forces.map((u) => u.id),
   };
 }
 
@@ -148,7 +151,7 @@ export class OrderedAttacker {
     this.startLine = startLine;
     // A force out of the fight is still in the game, so a saved order is checked against the same platoons it was given to.
     const platoons = [...new Set(own.map((u) => platoonKey(u.id)))];
-    const decide = orderDecider(order, platoons);
+    const decide = orderDecider(order, platoons, own.map((u) => u.id));
     if (restoreWith) decide.notes.push(...restoreWith.notes.map((n) => ({ ...n })));
     this.notes = decide.notes;
     const companyGround = {

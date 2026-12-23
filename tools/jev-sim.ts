@@ -97,6 +97,11 @@
  * way (decision 134, step 4), and `--hold <allUp|enemyFound|onOrder|a turn>`
  * a halt at it; `onOrder` is given its word the turn after the company halts.
  *   npm run jev-sim -- --opord ref:A --pl 400 --hold allUp --tally --seed 1000 --n 200
+ * `--axis <metres>` draws the company an axis of advance from its foremost
+ * force to the objective, its middle bent that far to the left (0: straight),
+ * `--axis-width` wide (60 unless given), going by every enemy outside it or
+ * only up to `--bypass <team|squad>` (decision 134, step 4):
+ *   npm run jev-sim -- --opord ref:A --axis 0 --axis-width 200 --tally --seed 1000 --n 200
  *
  * `--trace` (with `--opord`) plays each battle once, as `--tally` does, and
  * prints it turn by turn (`src/sim/battleTrace.ts`): the defender's real
@@ -123,7 +128,8 @@ import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
 import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
-import type { ChartMeasure } from "../src/app/chart.js";
+import { DEFAULT_AXIS_WIDTH_M, type ChartMeasure } from "../src/app/chart.js";
+import { BYPASS_SIZES, type BypassSize } from "../src/app/axisOfAdvance.js";
 import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
 import { orderGround } from "../src/app/orderedAttacker.js";
 import { battleTracer } from "../src/sim/battleTrace.js";
@@ -271,10 +277,17 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   const holdArg = value("--hold");
   const holdUntil: unknown = holdArg === undefined ? undefined : /^\d+$/.test(holdArg) ? { when: "turn", turn: Number(holdArg) } : { when: holdArg };
   if (holdUntil !== undefined && (plM === undefined || !isHoldRelease(holdUntil))) throw new Error("--hold: allUp, enemyFound, onOrder or a turn, with --pl");
+  // `--axis <metres>`, `--axis-width <metres>`, `--bypass team|squad`: a company axis of advance from its foremost force to the objective,
+  // its middle bent that far to the left of the line of attack (negative: right; 0: straight).
+  const axisM = value("--axis") !== undefined ? Number(value("--axis")) : undefined;
+  const axisWidth = Number(value("--axis-width") ?? DEFAULT_AXIS_WIDTH_M);
+  const bypass = value("--bypass");
+  if (axisM !== undefined && (!opordArg || !Number.isFinite(axisM) || !(axisWidth > 0))) throw new Error("--axis: a distance in metres, with --opord");
+  if (bypass !== undefined && (axisM === undefined || !(BYPASS_SIZES as readonly string[]).includes(bypass))) throw new Error(`--bypass: ${BYPASS_SIZES.join(" or ")}, with --axis`);
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
@@ -284,10 +297,12 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
       const at = { x: ground.startLine.x + along.x * (ahead + metres), y: ground.startLine.y + along.y * (ahead + metres) };
       return [1, -1].map((end) => ({ x: at.x - along.y * 450 * end, y: at.y + along.x * 450 * end }));
     };
+    const at = (metres: number, left: number) => ({ x: ground.startLine.x + along.x * metres + along.y * left, y: ground.startLine.y + along.y * metres - along.x * left });
     const chart: ChartMeasure[] = [
       ...(choices.chart ?? []).filter((m) => ldM === undefined || m.kind !== "lineOfDeparture"),
       ...(ldM !== undefined ? [{ id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: lineAt(ldM) }] : []),
       ...(plM !== undefined ? [{ id: "pl", kind: "phaseLine" as const, name: "PL", points: lineAt(plM), ...(holdUntil !== undefined ? { holdUntil } : {}) }] : []),
+      ...(axisM !== undefined ? [{ id: "ax", kind: "axisOfAdvance" as const, name: "AXIS", points: axisM ? [at(ahead, 0), at((ahead + d) / 2, axisM), at(d, 0)] : [at(ahead, 0), at(d, 0)], widthM: axisWidth, ...(bypass ? { bypass: bypass as BypassSize } : {}) }] : []),
     ];
     return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
   };
@@ -329,6 +344,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     framing = `order:${ref ? ref.key : opordArg}`;
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
+    if (axisM !== undefined) framing += `, an axis of advance ${axisWidth} m wide bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";
       orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);

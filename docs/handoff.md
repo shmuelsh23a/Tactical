@@ -1,10 +1,45 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-23: the phase line, commit `d9bca3d`, on `main`, pushed; the tree is clean.**
+**Start here. Current as of 2026-12-23: the axis of advance, on the branch `claude/charming-clarke-d9ee3v`, not on `main` until the author says so; `main` has the phase line (`d9bca3d`).**
 
-**Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. The phase line is built (2026-12-23). Next is the axis of advance. Still drawn only: axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
+**Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. The phase line and the axis of advance are built (2026-12-23). Next is the direction of attack (FM 3-90 (2023) para A-51: "more restrictive" than an axis, "units are not free to maneuver off the assigned route"). Still drawn only: direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
 **The session of 2026-12-23: the doctrine from a cloud session.** `tools/doctrine.py` works without the index, on text fetched from the author's Drive (AGENTS.md, *In a cloud session the index is not there*). **The export is done** (the same day): nine pieces, on the author's Drive in the folder `doctrine_export`, inside his Tactical folder. A new cloud session finds them by searching Drive for the title `doctrine_text`, downloads all nine and runs `--import`; it should report `9 of 9 pieces held` (237,370 chunks, 455 manuals: checked). It needs no index and no question to the author. No game code changed in that session.
+
+**The axis of advance, built 2026-12-23** (four rulings by card; README 134, *Step 4, the axis of advance*; do not re-propose any):
+
+- **What it does:** any unit down to a squad may have one, inside its
+  superior's. A force goes to the tail, moves inside the width by covered
+  ground, and leaves it to close on the enemy it assaults, or at the tip.
+  Enemies outside it are gone by, all of them or up to the size set on it.
+- **Built for scale.** The author: "this game will later be scoped up to
+  division level". `unitTree.ts` reads who answers to whom from an id of any
+  depth; do not write a company-only version of it for the next measures.
+- **Where it lives:** `axisOfAdvance.ts` (geometry, bypass); `order.ts`
+  `axesInForce`; `orderTask.ts` `axes`; `drill.ts` `axesNow`, `axisShare`,
+  `AxisEnemies`, `DrillState.pastAxis` / `axisShares` (saved). Tests:
+  `axisOfAdvance.test.ts`.
+- **Measured, do not re-derive** (balance.md, *The axis of advance*;
+  `jev-sim --axis <m> [--axis-width <m>] [--bypass team|squad]`): plan A
+  75.0% with none, 73.5% at 400 m wide, 57.0% at 200 m, 40.0% at 60 m.
+- **Found by its tests:** `coveredStep` never looks for cover toward a place
+  within one step, so a force given its next point that near takes none.
+  Aim it well along the way.
+- **Review caught, now tested:** from its own tip a platoon went back to the
+  form's flank point; a platoon that bypassed every enemy known held the
+  others back as if far behind; moving up, or going to a support position,
+  did not go on by the superior's axis. All three were a rule written in one
+  place and not in its siblings: use `nextByAxis`.
+  And in the fire phase, a squad gave up a bypassed enemy in plain sight for
+  one it might not assault yet: `mayAssault` in `drillCombat` is now the one
+  place that says who may be assaulted.
+- **Driven** (`?scenario=telAzekaAssault&vs=opord&seed=1001`, 1280×900): a
+  company, a squad's and a platoon's axis; the platoon's, outside the
+  company's, marked drawn only; saved, reloaded at turn 19, the recording
+  the same as the unbroken battle's.
+- **Saves:** `ORDER_DRAFT_VERSION` 4; an older planning draft is dropped.
+- **Waiting on the author:** the ⚠️ Ours list there. First of them: the
+  chart's default width, 60 m, which costs the company nearly half its wins.
 
 **The phase line, built 2026-12-23** (three rulings by card; README 134, *Step 4, the phase line*; do not re-propose any):
 

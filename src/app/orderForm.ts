@@ -104,7 +104,8 @@ export function hHourOf(t: Trigger): HHour | undefined {
  * (decision 134, step 2; ⚠️ ours): a measure drawn and in force replaces the
  * form's measure of the same kind — a company's one objective, assault
  * position, final coordination line, limit of advance and boundary; the
- * form's axis, by any drawn checkpoint; and a platoon's support-by-fire
+ * form's axis, by any drawn checkpoint or an axis of advance drawn for the
+ * whole company; and a platoon's support-by-fire
  * position and sector, by one drawn for that platoon. The form's own choice
  * is kept as it was set, and is the order's again when the drawing is deleted.
  */
@@ -133,7 +134,7 @@ export function replacedByChart(chart: readonly ChartMeasure[] | undefined): Rep
     finalCoordinationLine: has("finalCoordinationLine"),
     limitOfAdvance: has("limitOfAdvance"),
     boundary: has("boundary"),
-    checkpoint: has("checkpoint"),
+    checkpoint: has("checkpoint") || drawn.some((m) => m.kind === "axisOfAdvance" && !m.unit),
     support: given("supportByFirePosition"),
     sectors: given("sectorOfFire"),
   };

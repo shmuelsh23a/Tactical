@@ -64,10 +64,10 @@ const PRIORITY = { centre: "t1", west: "t2", east: "t3", none: "none" } as const
 
 /**
  * The order as a decider. Throws {@link OrderRefused} if it does not play;
- * `platoons` are the side's (`platoonKey`), checked when given.
+ * `platoons` are the side's (`platoonKey`) and `forces` its squads and other forces, checked when given.
  */
-export function orderDecider(order: CompanyOrder, platoons?: readonly string[]): Decider & { notes: IntentNote[] } {
-  const problems = validateOrder(order, platoons);
+export function orderDecider(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[]): Decider & { notes: IntentNote[] } {
+  const problems = validateOrder(order, platoons, forces);
   if (problems.length) throw new OrderRefused(problems);
   const ex = order.execution;
   const inForce = measuresInForce(order);

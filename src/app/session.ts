@@ -156,6 +156,8 @@ export function isDrillSnapshot(d: unknown): boolean {
     (d.passedAssaultPosition === undefined || isStringArray(d.passedAssaultPosition)) &&
     (d.departurePosts === undefined || isPairs(d.departurePosts, (v) => v === null || isPoint(v))) &&
     (d.passedDeparture === undefined || isStringArray(d.passedDeparture)) &&
+    (d.pastAxis === undefined || isStringArray(d.pastAxis)) &&
+    (d.axisShares === undefined || isPairs(d.axisShares, (v) => typeof v === "number" && Math.abs(v) <= 1)) &&
     (d.phaseLineEvents === undefined || (Array.isArray(d.phaseLineEvents) && d.phaseLineEvents.every(isPhaseLineEvent))) &&
     (d.shortOfPhaseLine === undefined || isStringArray(d.shortOfPhaseLine)) &&
     (d.supportPosts === undefined || isPairs(d.supportPosts, isPoint)) &&
@@ -264,7 +266,8 @@ function isOpordShape(o: unknown): boolean {
     (p.assaultPosition === undefined || isPoint(p.assaultPosition)) &&
     (p.assaultPlaces === undefined || isPoints(p.assaultPlaces)) &&
     isPoints(p.planned) &&
-    isStringArray(p.platoons);
+    isStringArray(p.platoons) &&
+    (p.forces === undefined || isStringArray(p.forces));
   const counts = (x: unknown) => isPairs(x, isCount);
   const asked = isObject(a) ? a.asked : undefined;
   const attackerOk =
@@ -428,7 +431,7 @@ export const ORDER_DRAFT_KEY = "tactical.orderDraft";
  * The draft's own version: raised whenever the form's choices gain or change a field a screen reads, so a draft
  * written before is dropped rather than proved again by checks that do not know the new field.
  */
-export const ORDER_DRAFT_VERSION = 3;
+export const ORDER_DRAFT_VERSION = 4;
 
 /**
  * Keep the order being written and its battle chart (decision 134): a chart

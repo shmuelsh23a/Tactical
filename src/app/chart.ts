@@ -1,4 +1,5 @@
 import type { Point } from "../engine/index.js";
+import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
 import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
 
@@ -89,6 +90,9 @@ export interface ChartMeasure {
   fscm?: FscmType;
   /** An axis of advance's width, in metres. */
   widthM?: number;
+  /** Whose axis of advance it is, down to a squad; absent: the company's. And the largest enemy outside it that is gone by; absent: every one (decision 134, step 4). */
+  unit?: string;
+  bypass?: BypassSize;
   /**
    * A boundary's two sides (decision 134, step 2; the author, 2026-12-08): the
    * platoons given its left and its right as it was drawn, first point to
@@ -142,7 +146,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "limitOfAdvance":
       return { kind: m.kind, line };
     case "axisOfAdvance":
-      return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })), widthM: m.widthM ?? DEFAULT_AXIS_WIDTH_M };
+      return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })), widthM: m.widthM ?? DEFAULT_AXIS_WIDTH_M, ...(m.unit ? { unit: m.unit } : {}), ...(m.bypass ? { bypass: m.bypass } : {}) };
     case "directionOfAttack":
       return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })) };
     case "checkpoint":
@@ -201,7 +205,7 @@ export function chartOf(measures: readonly ControlMeasure[]): ChartMeasure[] {
       points: copy(g.points),
       ...(platoon ? { platoon } : {}),
       ...(fscm ? { fscm } : {}),
-      ...(m.kind === "axisOfAdvance" ? { widthM: m.widthM } : {}),
+      ...(m.kind === "axisOfAdvance" ? { widthM: m.widthM, ...(m.unit ? { unit: m.unit } : {}), ...(m.bypass ? { bypass: m.bypass } : {}) } : {}),
       ...(m.kind === "boundary" && m.sides ? { left: [...m.sides.left], right: [...m.sides.right] } : {}),
       ...(m.kind === "phaseLine" && m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}),
     });
@@ -224,6 +228,8 @@ export function isChart(x: unknown): x is ChartMeasure[] {
     if (c.kind === "fscm" ? !(typeof c.fscm === "string" && Object.hasOwn(FSCM_SHAPE, c.fscm)) : c.fscm !== undefined) return false;
     if (c.platoon !== undefined && typeof c.platoon !== "string") return false;
     if (c.holdUntil !== undefined && !(c.kind === "phaseLine" && isHoldRelease(c.holdUntil))) return false;
+    if (c.unit !== undefined && !(c.kind === "axisOfAdvance" && typeof c.unit === "string" && c.unit !== "" && c.unit.length <= MAX_NAME_LENGTH)) return false;
+    if (c.bypass !== undefined && !(c.kind === "axisOfAdvance" && (BYPASS_SIZES as readonly unknown[]).includes(c.bypass))) return false;
     if (c.widthM !== undefined && !(Number.isFinite(c.widthM) && (c.widthM as number) > 0)) return false;
     for (const side of [c.left, c.right]) if (side !== undefined && !(Array.isArray(side) && side.length <= MAX_MEASURES && side.every((k) => typeof k === "string" && k.length <= MAX_NAME_LENGTH))) return false;
     const shape = shapeOf(c as unknown as ChartMeasure);

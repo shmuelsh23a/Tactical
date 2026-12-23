@@ -1,7 +1,9 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
+import type { Axis } from "./axisOfAdvance.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type PhaseLine, type SectorHalf } from "./drill.js";
 import { measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
+import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
 /**
  * An order's control measures as the squad drill reads them (rules decisions
@@ -24,7 +26,7 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,
-  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks"
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks" | "axes"
 >;
 
 /**
@@ -40,6 +42,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   const support: Record<string, readonly Point[]> = {};
   const departures: Record<string, Point> = {};
   const phaseLines: PhaseLine[] = [];
+  const axes: Axis[] = [];
   for (const m of measuresInForce(order)) {
     switch (m.kind) {
       case "lineOfDeparture":
@@ -52,6 +55,15 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
       case "phaseLine":
         // Every one drawn, in the order drawn: its place in the list is what the drill's memory knows it by (decision 134, step 4).
         phaseLines.push({ name: m.line.name, limit: phaseLineAlong(m.line.points, startLine, objective), ...(m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}) });
+        break;
+      case "axisOfAdvance":
+        axes.push({
+          unit: m.unit ?? ORDERED_UNIT,
+          line: m.via.flatMap((p) => ("at" in p ? [{ x: p.at.x, y: p.at.y }] : [])),
+          halfWidth: m.widthM / 2,
+          ...(m.bypass ? { bypassUpTo: m.bypass } : {}),
+          within: [],
+        });
         break;
       case "limitOfAdvance":
         if (m.line) out.limitOfAdvance = limitAlong(m.line.points, startLine, objective);
@@ -89,6 +101,8 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   if (route.length) out.route = route;
   if (Object.keys(support).length) out.supportPositions = support;
   if (Object.keys(departures).length) out.pointsOfDeparture = departures;
+  // Each axis bounded by those of the units above its own (FM 3-90 para A-49).
+  if (axes.length) out.axes = axes.map((a) => ({ ...a, within: chainOf(a.unit).slice(1).flatMap((k) => axes.filter((b) => b.unit === k).map(({ line, halfWidth }) => ({ line, halfWidth }))) }));
   if (phaseLines.length) {
     out.phaseLines = phaseLines;
     out.orderedTasks = { ...order.execution.tasks };

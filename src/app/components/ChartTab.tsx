@@ -31,7 +31,8 @@ import {
   type SnapKind,
   type SnapSources,
 } from "../chart.js";
-import { DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
+import { AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
 import { HOLD_RELEASES, MAX_NAME_LENGTH, type FscmType, type HoldRelease } from "../order.js";
@@ -68,6 +69,8 @@ interface ChartTabProps {
   marks: readonly OrderMark[];
   onMark: (id: string) => void;
   platoons: readonly string[];
+  /** The side's squads and other forces, each of which may have an axis of advance of its own (decision 134, step 4); only the platoons are offered without it. */
+  forces?: readonly string[];
   /** Where the company is sent — the tasking's place for the enemy, or the drawn objective's centre: what a fire position's arrows point at. */
   objective: Point;
   /** "Start from the game's suggestions" (decision 134, step 2): the chart with the form's measures drawn on it, to move. Absent: nothing to add. */
@@ -700,6 +703,50 @@ export function ChartTab(props: ChartTabProps) {
               <label>
                 רוחב הציר (מ')
                 <input type="number" min={10} max={400} step={10} value={selected.widthM ?? 60} onChange={(e) => edit((m) => ({ ...m, widthM: Math.max(10, Math.min(400, Number(e.target.value) || 60)) }))} />
+              </label>
+            )}
+            {selected.kind === "axisOfAdvance" && (
+              <label>
+                {AXIS_UNIT_HE}
+                <select
+                  className="chart-axis-unit"
+                  value={selected.unit ?? ""}
+                  onChange={(e) =>
+                    edit((m) => {
+                      const { unit: _was, ...rest } = m;
+                      return e.target.value ? { ...rest, unit: e.target.value } : rest;
+                    })
+                  }
+                >
+                  <option value="">{AXIS_COMPANY_HE}</option>
+                  {[...new Set([...props.platoons, ...(props.forces ?? [])])].sort().map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selected.kind === "axisOfAdvance" && (
+              <label>
+                {BYPASS_LABEL_HE}
+                <select
+                  className="chart-axis-bypass"
+                  value={selected.bypass ?? ""}
+                  onChange={(e) =>
+                    edit((m) => {
+                      const { bypass: _was, ...rest } = m;
+                      return e.target.value ? { ...rest, bypass: e.target.value as BypassSize } : rest;
+                    })
+                  }
+                >
+                  <option value="">{BYPASS_ALL_HE}</option>
+                  {BYPASS_SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {BYPASS_HE[s]}
+                    </option>
+                  ))}
+                </select>
               </label>
             )}
             {selected.kind === "phaseLine" && (

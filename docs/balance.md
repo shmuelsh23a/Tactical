@@ -6628,6 +6628,60 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The axis of advance, built and measured, 2026-12-23 (decision 134, step 4)
+
+The author's rulings (cards, 2026-12-23; README decision 134, *Step 4, the
+axis of advance*): a unit goes to its axis's tail, moves inside its width by
+covered ground, leaves it to close on the enemy it assaults, and goes by the
+enemies outside it up to the size set.
+
+`jev-sim --scenario telAzekaAssault --opord ref:A [--axis <m bent left>
+[--axis-width <m>] [--bypass team|squad]] --tally --seed 1000 --n 200`: the
+company's axis, from its front to the objective, its middle bent so far to
+the left (negative: right). *Down*: men down a battle, attacker / defender.
+A cell's ±7.
+
+| Axis | Width | Gone by | Won | End turn | Down | Out of time |
+|---|---|---|---|---|---|---|
+| none | — | — | 75.0% | 36 | 11.6 / 10.6 | 0 |
+| straight | 400 m | everyone outside | 73.5% | 36 | 9.4 / 10.8 | 2 |
+| straight | 400 m | up to a team | 74.0% | 36 | 9.3 / 10.9 | 2 |
+| straight | 200 m | everyone outside | 57.0% | 36 | 10.3 / 9.5 | 0 |
+| straight | 200 m | up to a squad | 59.5% | 36 | 10.4 / 9.6 | 0 |
+| straight | 200 m | up to a team | 58.5% | 37 | 10.6 / 9.6 | 0 |
+| straight | 60 m | everyone outside | **40.0%** | 37 | 12.2 / 8.2 | 0 |
+| 250 m left | 200 m | everyone outside | 71.0% | 39 | 9.6 / 10.6 | 1 |
+| 250 m left | 60 m | everyone outside | 52.5% | 41 | 9.7 / 9.3 | 5 |
+| 250 m right | 200 m | everyone outside | 53.5% | 45 | 10.1 / 9.0 | 1 |
+| *seeds 2000–2199:* none | — | — | 70.0% | 37 | 11.5 / 10.3 | 1 |
+| straight | 400 m | everyone outside | 71.0% | 36 | 10.0 / 10.5 | 1 |
+| straight | 200 m | everyone outside | 53.5% | 37 | 10.4 / 9.4 | 1 |
+| straight | 60 m | everyone outside | **43.0%** | 39 | 11.2 / 8.1 | 1 |
+
+- **Width decides it.** At 400 m an axis costs nothing measurable. At 60 m,
+  the chart's own default, the whole company (some 540 m wide where it
+  starts) goes up one lane and loses two wins in five to nearly half. The
+  same on both blocks of seeds.
+- **Part of it is seen: at 60 m the men are in each other's line of fire.**
+  Of the assaulting forces' turns within 350 m of an enemy (25 battles, an
+  ad hoc script not in the repo), a clear shot at one: none drawn 60%, 60 m
+  49%, 200 m 65%, 400 m 67%; every shot masked by friends: 8%, 16%, 7%, 3%.
+  It does not explain the 200 m row, which is not traced.
+- **The bypass size makes no measured difference**: at one width the cells
+  are within 3 points of each other. It does change who may be bypassed. Of
+  the 700 defending forces of seeds 1000–1099, by where they start, a
+  straight 200 m axis goes by 333 with no size set, 178 up to a squad and
+  100 up to a team; at 400 m, 117, 95 and 93.
+- **Forces stay on it.** Measured before the review's fixes, over 25 battles at each of four axes, by an ad hoc
+  script (not in the repo): 19,318 force-turns on the axis, 107 off it with
+  an enemy within 260 m, 170 off it fallen back or broken, 36 otherwise. Of
+  the last kind, the one traced was a squad's base of fire that had routed,
+  rallied and stood where it was, as that drill does with no axis.
+- **Nothing drawn is as before**: `jev-sim --opord parity --seed 1000
+  --n 20`, 8 of 8 the same.
+- Only plan A was measured, and only the company's axis: no platoon's or
+  squad's.
+
 ## The phase line, built and measured, 2026-12-23 (decision 134, step 4)
 
 The author's rulings (cards, 2026-12-23; README decision 134, *Step 4, the

@@ -5215,6 +5215,90 @@ on the stated reasoning, still awaiting the author's word.
         commander's word. The headless runner gives the word the turn
         after the halt.
 
+    **Step 4, the axis of advance** (✅ the author's rulings, 2026-12-23,
+    four cards; built the same day). Doctrine: an axis of advance
+    "designates the general area through which the bulk of a unit's combat
+    power must move", and the force clears it "based on specified bypass
+    criteria" (FM 3-90 (2023) para A-48). It "can be used by any maneuver
+    echelon. Subordinate maneuver units can develop their own axis of
+    advance within the confines of their higher headquarters axis of
+    advance", "as long as each company's axis of advance remains within
+    the bounds of the battalion's" (para A-49). Bypass criteria "specify
+    the conditions and size under which enemy units and contact may be
+    avoided" (para 12-27).
+    - **The author's rulings:**
+      - **Any unit down to a squad may have one**, "according to the axis
+        of advance of its superior. Remember, this game will later be
+        scoped up to division level". A unit with none of its own moves by
+        the nearest above it.
+      - **A force leaves it when closing to assault.** Until then it moves
+        inside it, choosing covered ground within its width; it is free
+        once it is close to the enemy it assaults, or at the arrow's tip.
+        Fire on the way does not push it out.
+      - **The bypass size is set on the axis:** everyone outside it, or
+        only an enemy up to a team, or up to a squad. One bypassed is
+        fired on in reach and not closed with; a larger one is attacked
+        off the axis.
+      - **It is joined at its start:** every force goes to the arrow's
+        tail first. One already past the tail joins at the nearest point.
+    - **Built** (`axisOfAdvance.ts` the geometry and the bypass rule;
+      `unitTree.ts` who answers to whom, read from the id at any depth;
+      `order.ts` `axesInForce`; `drill.ts` `axesNow`, `AxisEnemies`): the
+      chart's axis carries `unit` (none: the whole company), `widthM` and
+      `bypass`, each a choice on the selected arrow. Where each force is
+      on it is saved with the battle. `jev-sim --axis <m bent left>
+      [--axis-width <m>] [--bypass team|squad]` draws the company's.
+    - **Measured** (docs/balance.md, *The axis of advance*): plan A 75.0%
+      with none, 73.5% with one 400 m wide straight up the line of attack,
+      57.0% at 200 m and **40.0% at 60 m, the chart's own default width**;
+      the same order on a second block of seeds.
+    - **⚠️ Ours:**
+      - **A subordinate's axis must have its line inside every superior's.**
+        One that does not is drawn only, and the unit moves by its
+        superior's. An arrow drawn wider than its superior's is cut to it.
+        A second axis for the same unit is drawn only.
+      - **Close** is 150 m from an enemy on the axis or the objective, and
+        250 m from one too large to bypass.
+      - **Size:** enemies within 50 m of one another are one force. Two
+        teams are a squad; a command group counts as a team. An enemy on
+        the objective is never bypassed.
+      - **A bypassed enemy** also does not divide a squad for the assault,
+        draw its breach squad or keep it whole, or bring its follow-in
+        squad. He does not count for platoons arriving together or bounding
+        by turns, and a supporting platoon neither stops for him nor
+        chooses its firing position against him. A platoon that bypasses
+        every enemy known is not waited for. He **does** still hold an
+        assault that waits for the fires to lift 200 m short of him, as
+        with no axis: he may be under them. He is not reported on, handed
+        over or kept under observation, as doctrine would have it (FM 3-90
+        paras 4-21, B-9 to B-11): not ruled on, not built.
+      - **Side by side:** the forces on one axis spread across its width in
+        the order they stood in.
+      - **Who is on it:** the assaulting and the supporting platoons, once
+        the company goes, and a company moving up. Not the scouts, the
+        command groups, the reserve or a platoon on security.
+      - **The other measures:** the checkpoints beside an axis are passed
+        with it, and those beyond its tip are still gone by. A drawn
+        assault or support position is reached by the axis as far as
+        abreast of it. A company's axis replaces the order form's own, and
+        any axis replaces the form's flank point for the unit moving by it,
+        past its tip too. A drawn point of departure is gone to before the
+        tail. The boundary, phase lines, final coordination line and limit
+        of advance hold as before.
+      - **A boundary can cut a platoon off from the company's axis**: one
+        drawn wholly in the other platoon's lane is not reached, and the
+        platoon waits at its boundary, its redraw request pending, however
+        long. Nothing on the chart warns of it.
+      - **An order's battle saved before this with an axis drawn** on it,
+        which nothing obeyed then, obeys it when resumed: the whole
+        company's, as wide as it was drawn. The order and save versions are
+        unchanged.
+      - **From its own tip a squad or platoon goes on by its superior's
+        axis**, where that goes further.
+      - **A squad that divides in contact leaves its base of fire where it
+        stands**, and a base of fire may take its position off the axis, as
+        with none drawn.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.
