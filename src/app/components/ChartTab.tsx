@@ -30,6 +30,7 @@ import {
   type ChartShape,
   type SnapKind,
   type SnapSources,
+  axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
 import { AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
@@ -128,6 +129,34 @@ type Drag =
   | { type: "insert"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
   | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
   | { type: "draw"; from: { x: number; y: number }; raw: Point[]; freehand: boolean };
+
+/** The widths an axis of advance may be set to, in metres (ours). */
+const AXIS_WIDTH = { least: 10, most: 400 };
+
+/**
+ * An axis of advance's width. The box shows what is being typed until it is
+ * left, and each key sets a width within the bounds: half-typed, it is never
+ * one the order cannot use. Emptied, the width is the axis's own again.
+ */
+function AxisWidth({ widthM, onWidth }: { widthM: number; onWidth: (widthM: number | undefined) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      className="chart-axis-width"
+      min={AXIS_WIDTH.least}
+      max={AXIS_WIDTH.most}
+      step={10}
+      value={typed ?? widthM}
+      onChange={(e) => {
+        const metres = Number(e.target.value);
+        setTyped(e.target.value);
+        onWidth(metres > 0 ? Math.max(AXIS_WIDTH.least, Math.min(AXIS_WIDTH.most, metres)) : undefined);
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
 
 export function ChartTab(props: ChartTabProps) {
   const { width, height, terrain, chart, onChart, selectedId, onSelect, history, onHistory } = props;
@@ -702,7 +731,16 @@ export function ChartTab(props: ChartTabProps) {
             {selected.kind === "axisOfAdvance" && (
               <label>
                 רוחב הציר (מ')
-                <input type="number" min={10} max={400} step={10} value={selected.widthM ?? 60} onChange={(e) => edit((m) => ({ ...m, widthM: Math.max(10, Math.min(400, Number(e.target.value) || 60)) }))} />
+                <AxisWidth
+                  key={selected.id}
+                  widthM={axisWidthM(selected)}
+                  onWidth={(widthM) =>
+                    edit((m) => {
+                      const { widthM: _was, ...rest } = m;
+                      return widthM === undefined ? rest : { ...rest, widthM };
+                    })
+                  }
+                />
               </label>
             )}
             {selected.kind === "axisOfAdvance" && (

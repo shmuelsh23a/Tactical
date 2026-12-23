@@ -4742,8 +4742,9 @@ on the stated reasoning, still awaiting the author's word.
       - The fire support coordination measures' Hebrew names
         (`chartText.ts`), like `MEASURE_HE`'s.
       - Snapping reaches 12 screen pixels; the grid snaps to its 100 m
-        lines and the points half-way; an axis of advance is 60 m wide
-        unless set; a freehand stroke is followed to 3 pixels; a drawing
+        lines and the points half-way; a platoon's or squad's axis of
+        advance is 60 m wide unless set (the company's, 400 m, is the
+        author's: *Step 4, the axis of advance*); a freehand stroke is followed to 3 pixels; a drawing
         has at most 400 points. A drawn line's two default switches are
         roads and terrain features on, grid and contours off.
       - On the battle map and in the debrief the chart's symbols are sized
@@ -5241,6 +5242,9 @@ on the stated reasoning, still awaiting the author's word.
         off the axis.
       - **It is joined at its start:** every force goes to the arrow's
         tail first. One already past the tail joins at the nearest point.
+      - **A company axis is 400 m wide unless set** (the author, the same
+        day, on the measurements below; it was 60 m). A platoon's or a
+        squad's stays 60 m, ⚠️ ours, until it is measured.
     - **Built** (`axisOfAdvance.ts` the geometry and the bypass rule;
       `unitTree.ts` who answers to whom, read from the id at any depth;
       `order.ts` `axesInForce`; `drill.ts` `axesNow`, `AxisEnemies`): the
@@ -5250,7 +5254,7 @@ on the stated reasoning, still awaiting the author's word.
       [--axis-width <m>] [--bypass team|squad]` draws the company's.
     - **Measured** (docs/balance.md, *The axis of advance*): plan A 75.0%
       with none, 73.5% with one 400 m wide straight up the line of attack,
-      57.0% at 200 m and **40.0% at 60 m, the chart's own default width**;
+      57.0% at 200 m and **40.0% at 60 m**;
       the same order on a second block of seeds.
     - **⚠️ Ours:**
       - **A subordinate's axis must have its line inside every superior's.**
@@ -5291,8 +5295,9 @@ on the stated reasoning, still awaiting the author's word.
         long. Nothing on the chart warns of it.
       - **An order's battle saved before this with an axis drawn** on it,
         which nothing obeyed then, obeys it when resumed: the whole
-        company's, as wide as it was drawn. The order and save versions are
-        unchanged.
+        company's, as wide as its order was given with, which was 60 m
+        where no width was set. The order and save versions are unchanged.
+        An order still being written takes today's width instead.
       - **From its own tip a squad or platoon goes on by its superior's
         axis**, where that goes further.
       - **A squad that divides in contact leaves its base of fire where it

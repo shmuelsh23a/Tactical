@@ -689,6 +689,15 @@ describe("the axis in the order", () => {
     expect(formInForce({ ...choices, chart: [m] }).axis).toBe("west");
   });
 
+  it("is 400 m wide for the company and 60 m for a unit in it, unless set", () => {
+    const width = (m: Partial<ChartMeasure>) => (chartMeasure({ id: "m1", kind: "axisOfAdvance", name: "JAN", points: DOGLEG, ...m }) as { widthM: number }).widthM;
+    expect(width({})).toBe(400);
+    expect(width({ unit: "BLUE-1" })).toBe(60);
+    expect(width({ unit: "BLUE-1-1" })).toBe(60);
+    expect(width({ widthM: 120 })).toBe(120);
+    expect(width({ widthM: 120, unit: "BLUE-1" })).toBe(120);
+  });
+
   it("is told in the order's words: whose, how wide, and who is gone by", () => {
     const chart: ChartMeasure[] = [{ id: "m1", kind: "axisOfAdvance", name: "JAN", points: DOGLEG, widthM: 80, bypass: "squad" }];
     const lines = orderParagraphsHe(orderOf({ ...defaultChoices(REFERENCE_ORDERS), chart }, listing.id, "BLUE")).flatMap((p) => p.lines).filter((l) => l.includes("JAN"));

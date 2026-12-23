@@ -104,7 +104,7 @@ describe("the battle chart in the order (decision 134)", () => {
     // As a recording or a save holds it.
     const read = JSON.parse(JSON.stringify(o)) as typeof o;
     const back = choicesOf(read)?.chart ?? [];
-    expect(back.map(({ id: _id, ...m }) => m)).toEqual(chart.map(({ id: _id, widthM: _w, ...m }) => (m.kind === "axisOfAdvance" ? { ...m, widthM: 60 } : m)));
+    expect(back.map(({ id: _id, ...m }) => m)).toEqual(chart.map(({ id: _id, widthM: _w, ...m }) => (m.kind === "axisOfAdvance" ? { ...m, widthM: 400 } : m)));
     // …and the form's own choices come back untouched by the chart beside them.
     const { chart: _chart, ...form } = choicesOf(read)!;
     expect(form).toEqual(choicesOf(order(SUPPORTING)));
@@ -270,6 +270,9 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(render({ ...line, points: [POINTS.line[0]!, POINTS.line[0]!] })).toContain("chart-measure");
     expect(render({ ...line, points: [POINTS.line[0]!] })).toBe("<svg></svg>");
     expect(render({ ...everyMeasure().find((m) => m.kind === "objective")!, points: POINTS.line.slice(0, 2) })).toBe("<svg></svg>");
+    // An axis of advance shows its width nearly to its tip, however wide: its sides, 200 m off a straight line up the map, run to 90 m from it.
+    const wide = render({ ...line, points: [{ x: 500, y: 900 }, { x: 500, y: 400 }], widthM: 400 });
+    expect(wide).toContain("M300.0 900.0L300.0 490.0L265 490L500 400L735 490L700.0 490.0L700.0 900.0");
     // A measure in the order with too few points is not one of the chart's.
     expect(chartOf([{ kind: "directionOfAttack", via: [pin] } as ControlMeasure])).toEqual([]);
   });
@@ -320,7 +323,7 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(by.boundary).toMatchObject({ kind: "boundary", lanes: {}, line: { points: POINTS.line } });
     expect(by.objective).toEqual({ kind: "objective", name: "יעד 1", at: { area: POINTS.area } });
     expect(by.checkpoint).toEqual({ kind: "checkpoint", name: "נקודת ציון 1", at: { at: POINTS.point[0] } });
-    expect(by.axisOfAdvance).toMatchObject({ kind: "axisOfAdvance", widthM: 60, via: POINTS.line.map((at) => ({ at })) });
+    expect(by.axisOfAdvance).toMatchObject({ kind: "axisOfAdvance", widthM: 400, via: POINTS.line.map((at) => ({ at })) });
     expect(by.supportByFirePosition).toMatchObject({ platoon: "BLUE-2", at: { area: POINTS.area } });
     expect(by.noFireArea).toMatchObject({ kind: "fscm", type: "noFireArea", area: POINTS.area });
     expect(by.coordinatedFireLine).toMatchObject({ kind: "fscm", type: "coordinatedFireLine", line: { points: POINTS.line } });

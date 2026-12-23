@@ -311,6 +311,26 @@ describe("an OPORD battle, saved and resumed", () => {
     }
   }, 300_000);
 
+  it("keeps an axis of advance as wide as its order was given with, where the player never set the width", () => {
+    // Given while the game's own width was 60 m: the form says none, the order 60.
+    const axis = { id: "m1", kind: "axisOfAdvance" as const, name: "ציר 1", points: [{ x: 600, y: 900 }, { x: 540, y: 520 }] };
+    const other = { id: "m2", kind: "axisOfAdvance" as const, name: "ציר 2", unit: "BLUE-1", points: [{ x: 600, y: 880 }, { x: 560, y: 600 }] };
+    const unset: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), chart: [axis, other] };
+    const given: OrderChoices = { ...unset, chart: [{ ...axis, widthM: 60 }, { ...other, widthM: 90 }] };
+    const END = 36;
+    const straight = start(SEED, given);
+    steps(straight, 0, END);
+    const before = start(SEED, given);
+    steps(before, 0, 12);
+    // Resumed, the map draws what the company keeps to, and the battle is the same one.
+    const back = resume(save(before, unset), given);
+    steps(back, 12, END);
+    expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+    // A width the player did set, and the order does not have, is still a form that is not this order's.
+    const set: OrderChoices = { ...unset, chart: [{ ...axis, widthM: 200 }, other] };
+    expect(() => resumeBattle(parseSession(save(before, set)), listing)).toThrow(SessionError);
+  }, 120_000);
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);

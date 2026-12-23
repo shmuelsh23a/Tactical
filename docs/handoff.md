@@ -38,8 +38,12 @@
   company's, marked drawn only; saved, reloaded at turn 19, the recording
   the same as the unbroken battle's.
 - **Saves:** `ORDER_DRAFT_VERSION` 4; an older planning draft is dropped.
-- **Waiting on the author:** the ⚠️ Ours list there. First of them: the
-  chart's default width, 60 m, which costs the company nearly half its wins.
+- **Width unless set** (`axisWidthM`): 400 m for the company, the author's
+  ruling the same day; 60 m for a platoon or squad, ours and not measured.
+  With it: the width box takes a number typed digit by digit (200 used to come
+  out 400), and a wide arrow's head no longer covers most of its length. A
+  saved battle keeps the width its order was given with (`withOrderedWidths`).
+- **Waiting on the author:** the ⚠️ Ours list there.
 
 **The phase line, built 2026-12-23** (three rulings by card; README 134, *Step 4, the phase line*; do not re-propose any):
 

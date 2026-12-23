@@ -64,8 +64,11 @@ export const FSCM_TYPES = Object.keys(FSCM_SHAPE) as FscmType[];
 const PLATOON_KINDS: readonly ChartKind[] = ["pointOfDeparture", "supportByFirePosition", "attackByFirePosition", "battlePosition", "sectorOfFire"];
 export const needsPlatoon = (kind: ChartKind): boolean => PLATOON_KINDS.includes(kind);
 
-/** An axis of advance's width where none is set, in metres (ours). */
-export const DEFAULT_AXIS_WIDTH_M = 60;
+/** An axis of advance's width unless set: the whole company's (the author, 2026-12-23), and a platoon's or a squad's (⚠️ ours, not measured). */
+export const COMPANY_AXIS_WIDTH_M = 400;
+export const UNIT_AXIS_WIDTH_M = 60;
+/** How wide an axis of advance is: as set, else by whose it is. */
+export const axisWidthM = (m: { widthM?: number; unit?: string }): number => m.widthM ?? (m.unit ? UNIT_AXIS_WIDTH_M : COMPANY_AXIS_WIDTH_M);
 
 /**
  * The most measures a chart holds. Below the order's own limit (`MAX_MEASURES`) by more than the form can write
@@ -146,7 +149,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "limitOfAdvance":
       return { kind: m.kind, line };
     case "axisOfAdvance":
-      return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })), widthM: m.widthM ?? DEFAULT_AXIS_WIDTH_M, ...(m.unit ? { unit: m.unit } : {}), ...(m.bypass ? { bypass: m.bypass } : {}) };
+      return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })), widthM: axisWidthM(m), ...(m.unit ? { unit: m.unit } : {}), ...(m.bypass ? { bypass: m.bypass } : {}) };
     case "directionOfAttack":
       return { kind: m.kind, name: m.name, via: pts.map((p) => ({ at: p })) };
     case "checkpoint":

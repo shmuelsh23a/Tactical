@@ -99,7 +99,7 @@
  *   npm run jev-sim -- --opord ref:A --pl 400 --hold allUp --tally --seed 1000 --n 200
  * `--axis <metres>` draws the company an axis of advance from its foremost
  * force to the objective, its middle bent that far to the left (0: straight),
- * `--axis-width` wide (60 unless given), going by every enemy outside it or
+ * `--axis-width` wide (400 unless given), going by every enemy outside it or
  * only up to `--bypass <team|squad>` (decision 134, step 4):
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-width 200 --tally --seed 1000 --n 200
  *
@@ -128,7 +128,7 @@ import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
 import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
-import { DEFAULT_AXIS_WIDTH_M, type ChartMeasure } from "../src/app/chart.js";
+import { COMPANY_AXIS_WIDTH_M, type ChartMeasure } from "../src/app/chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../src/app/axisOfAdvance.js";
 import { choicesOf, drawSuggestions, orderOf } from "../src/app/orderForm.js";
 import { orderGround } from "../src/app/orderedAttacker.js";
@@ -280,7 +280,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   // `--axis <metres>`, `--axis-width <metres>`, `--bypass team|squad`: a company axis of advance from its foremost force to the objective,
   // its middle bent that far to the left of the line of attack (negative: right; 0: straight).
   const axisM = value("--axis") !== undefined ? Number(value("--axis")) : undefined;
-  const axisWidth = Number(value("--axis-width") ?? DEFAULT_AXIS_WIDTH_M);
+  const axisWidth = Number(value("--axis-width") ?? COMPANY_AXIS_WIDTH_M);
   const bypass = value("--bypass");
   if (axisM !== undefined && (!opordArg || !Number.isFinite(axisM) || !(axisWidth > 0))) throw new Error("--axis: a distance in metres, with --opord");
   if (bypass !== undefined && (axisM === undefined || !(BYPASS_SIZES as readonly string[]).includes(bypass))) throw new Error(`--bypass: ${BYPASS_SIZES.join(" or ")}, with --axis`);

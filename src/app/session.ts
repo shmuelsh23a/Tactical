@@ -232,6 +232,23 @@ function formMakesOrder(s: OpordSession, scenarioId: string): boolean {
   return canonicalJson(orderOf(s.choices, scenarioId, s.attacker.side).execution) === canonicalJson(s.attacker.order.execution);
 }
 
+/**
+ * The form with each axis of advance as wide as the order being played has it.
+ * One whose width the player never set is saved without one, and the width
+ * the game gives it has changed since (60 m to 400 m for the company's,
+ * 2026-12-23): the battle keeps the width it was given with, on the map too.
+ */
+function withOrderedWidths(s: OpordSession): OpordSession {
+  const widths = s.attacker.order.execution.measures.flatMap((m) => (m.kind === "axisOfAdvance" ? [m.widthM] : []));
+  let nth = 0;
+  const chart = s.choices.chart?.map((m) => {
+    if (m.kind !== "axisOfAdvance") return m;
+    const widthM = widths[nth++];
+    return m.widthM === undefined && widthM !== undefined ? { ...m, widthM } : m;
+  });
+  return chart ? { ...s, choices: { ...s.choices, chart } } : s;
+}
+
 /** The order form's choices, every field the map reads as it stands; the rest is proved by building the order from them. */
 function isChoicesShape(c: unknown): boolean {
   return (
@@ -380,7 +397,8 @@ export interface ResumedBattle {
  * exists. Done once, when the save is picked up — never in the render, where
  * a throw would blank the page on every reload.
  */
-export function resumeBattle(session: Session, ground: { mapWidth: number; mapHeight: number; brief?: string }): ResumedBattle {
+export function resumeBattle(saved: Session, ground: { mapWidth: number; mapHeight: number; brief?: string }): ResumedBattle {
+  let session = saved;
   let game: Game;
   let ai: ComputerDefender | ComputerAttacker | null;
   let ordered: OrderedAttacker | undefined;
@@ -393,9 +411,10 @@ export function resumeBattle(session: Session, ground: { mapWidth: number; mapHe
         : null;
     // An order that no longer plays under today's rules is a battle that no longer exists, like a recording that will not replay.
     if (session.opord) {
+      session = { ...saved, opord: withOrderedWidths(session.opord) };
       // A form that would draw lines the company is not keeping.
-      if (!formMakesOrder(session.opord, session.scenarioId)) throw new SessionError("doesNotReplay");
-      ordered = OrderedAttacker.restore(game, session.opord.attacker, ground, ground.brief);
+      if (!formMakesOrder(session.opord!, session.scenarioId)) throw new SessionError("doesNotReplay");
+      ordered = OrderedAttacker.restore(game, session.opord!.attacker, ground, ground.brief);
     }
   } catch {
     throw new SessionError("doesNotReplay");

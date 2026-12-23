@@ -6659,7 +6659,7 @@ A cell's ±7.
 | straight | 60 m | everyone outside | **43.0%** | 39 | 11.2 / 8.1 | 1 |
 
 - **Width decides it.** At 400 m an axis costs nothing measurable. At 60 m,
-  the chart's own default, the whole company (some 540 m wide where it
+  the chart's default when this was measured, the whole company (some 540 m wide where it
   starts) goes up one lane and loses two wins in five to nearly half. The
   same on both blocks of seeds.
 - **Part of it is seen: at 60 m the men are in each other's line of fire.**
@@ -6672,6 +6672,8 @@ A cell's ±7.
   the 700 defending forces of seeds 1000–1099, by where they start, a
   straight 200 m axis goes by 333 with no size set, 178 up to a squad and
   100 up to a team; at 400 m, 117, 95 and 93.
+- **So the chart's default is 400 m for a company axis** (the author, the same
+  day), and `--axis-width` with it: the 60 m rows now need `--axis-width 60`.
 - **Forces stay on it.** Measured before the review's fixes, over 25 battles at each of four axes, by an ad hoc
   script (not in the repo): 19,318 force-turns on the axis, 107 off it with
   an enemy within 260 m, 170 off it fallen back or broken, 36 otherwise. Of

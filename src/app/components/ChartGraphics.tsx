@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { Point } from "../../engine/index.js";
-import { DEFAULT_AXIS_WIDTH_M, centroid, dist, minPoints, shapeOf, type ChartMeasure } from "../chart.js";
+import { axisWidthM, centroid, dist, minPoints, shapeOf, type ChartMeasure } from "../chart.js";
 import { SIDE_HE } from "../chartText.js";
 import { against } from "../polyline.js";
 
@@ -261,15 +261,17 @@ export function MeasureGraphic({
   const ends = [label({ x: first.x + startDir.x * out, y: first.y + startDir.y * out }, m.name, "a"), label({ x: last.x + endDir.x * out, y: last.y + endDir.y * out }, m.name, "b")];
 
   if (m.kind === "axisOfAdvance") {
-    // An open arrow as wide as the axis: its two sides, then the head from the last bend's shoulders to the tip.
-    const half = (m.widthM ?? DEFAULT_AXIS_WIDTH_M) / 2;
-    const head = Math.min(half * 1.8, dist(pts[pts.length - 2]!, last) * 0.8);
+    // An open arrow as wide as the axis: its two sides, then the head from the last bend's shoulders to the tip. The head stops
+    // growing at 90 m long and 35 m out each side, so a wide axis shows its width nearly to the tip, where the forces have it.
+    const half = axisWidthM(m) / 2;
+    const head = Math.min(half * 1.8, 90, dist(pts[pts.length - 2]!, last) * 0.8);
     const neck = { x: last.x - endDir.x * head, y: last.y - endDir.y * head };
     const body = [...pts.slice(0, -1), neck];
     const left = offsetLine(body, half);
     const right = offsetLine(body, -half);
     const n = { x: endDir.y, y: -endDir.x };
-    const barb = (s: number): Point => ({ x: neck.x + n.x * half * 1.7 * s, y: neck.y + n.y * half * 1.7 * s });
+    const shoulder = half + Math.min(half * 0.7, 35);
+    const barb = (s: number): Point => ({ x: neck.x + n.x * shoulder * s, y: neck.y + n.y * shoulder * s });
     const d = `${path(left, false)}L${barb(1).x} ${barb(1).y}L${last.x} ${last.y}L${barb(-1).x} ${barb(-1).y}L${[...right].reverse().map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}`;
     return (
       <g className={cls} strokeWidth={stroke}>
