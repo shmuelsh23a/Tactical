@@ -39,7 +39,11 @@
   the same as the unbroken battle's.
 - **Saves:** `ORDER_DRAFT_VERSION` 4; an older planning draft is dropped.
 - **Width unless set** (`axisWidthM`): 400 m for the company, the author's
-  ruling the same day; 60 m for a platoon or squad, ours and not measured.
+  ruling the same day; 60 m for a platoon or squad, ours. Measured since
+  (docs/balance.md; `jev-sim --axis-of platoon|squad|<unit> [--axis-spread
+  <0 to 1>]`): 60 m is enough for a squad; platoons win 6 to 19
+  points more at 200 m (each difference ±4 to ±6; plans A and C).
+  **For the author: a platoon's default, 200 m proposed.**
   With it: the width box takes a number typed digit by digit (200 used to come
   out 400), and a wide arrow's head no longer covers most of its length. A
   saved battle keeps the width its order was given with (`withOrderedWidths`).

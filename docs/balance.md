@@ -6681,8 +6681,58 @@ A cell's ±7.
   rallied and stood where it was, as that drill does with no axis.
 - **Nothing drawn is as before**: `jev-sim --opord parity --seed 1000
   --n 20`, 8 of 8 the same.
-- Only plan A was measured, and only the company's axis: no platoon's or
-  squad's.
+- Only plan A was measured here, and only the company's axis; the platoons'
+  and the squads' are below.
+
+### A platoon's and a squad's axis, measured 2026-12-23
+
+`--axis 0 --axis-of <platoon|squad|a unit> [--axis-width <m>] [--axis-spread
+<0 to 1>] --tally --n 200`: each such unit's own straight axis from its own
+front, none for the company. *Meet*: they all end at the objective (spread
+0). *Side by side*: they end as far apart as they start (spread 1), so the
+outer platoons' end some 210 m to the side of the objective and the outermost
+squads' some 280 m, and from there each force is free. A squad here is any
+force of a platoon but its headquarters, the machine gun teams included.
+Seeds 1000–1199 and 2000–2199, 400 battles a cell (±4); the cells marked *
+have 3000–3199 and 4000–4199 too, 800 battles (±3).
+
+| Whose axis | Width | Plan A: meet | Plan A: side by side | Plan C: meet | Plan C: side by side |
+|---|---|---|---|---|---|
+| none | — | 72.1%* | — | 71.3% | — |
+| each platoon's | 60 m | 72.1%* | 69.3% | 62.5% | 62.0% |
+| each platoon's | 120 m | 77.5%* | 74.8% | | |
+| each platoon's | 200 m | 78.5%* | 84.3% | 79.8% | 80.5% |
+| each platoon's | 300 m | 76.8% | 83.0% | | |
+| each squad's | 60 m | 75.0% | 85.3% | 76.3% | 79.0% |
+| each squad's | 120 m | 76.8% | 82.8% | | |
+| BLUE-2's alone | 60 m | 73.8% | — | | |
+| BLUE-2's alone | 200 m | 70.8% | — | | |
+| the company's | 400 m | 72.3% | — | 81.3% | — |
+
+The margin of a difference between two cells is wider than a cell's: ±6, and
+±4 between two marked *. The marked cells were given their second 400
+battles because on the first 400 the gain of 200 m over 60 m where plan A's
+arrows meet, 5.5, was inside its ±6.
+
+- **A platoon's axis does better at 200 m than at 60 m**: by 6.4 (±4.2) and
+  15.0 points on plan A, meeting and side by side, and by 17.3 and 18.5 on
+  plan C. A platoon starts about 140 m wide. 300 m, on plan A, is no better
+  than 200 m.
+- **At 60 m platoons' axes gain nothing over none on plan A, and lose some 9
+  points on plan C.** At 200 m they gain 6 to 12 on both.
+- **120 m does as well as 200 m where the arrows meet** (1.0 ±4.1 between
+  them); side by side 200 m is better by 9.5. Plan A only.
+- **A squad's 60 m is wide enough**: 120 m is within the noise of it, on
+  plan A.
+- **Arrows side by side beat arrows that meet on plan A only**: by 6 to 10
+  points for platoons at 200 and 300 m and for squads. Not for platoons at 60
+  or 120 m, and on plan C no difference is seen.
+- **The company's 400 m axis gains 10 points over none on plan C**, where on
+  plan A it makes no difference.
+- **One platoon's axis alone makes no measured difference** at either width
+  (plan A).
+- Not traced: why width matters to a platoon, or side by side to plan A. Not
+  measured: a unit's axis inside its company's, bent axes, other plans.
 
 ## The phase line, built and measured, 2026-12-23 (decision 134, step 4)
 

@@ -5244,7 +5244,11 @@ on the stated reasoning, still awaiting the author's word.
         tail first. One already past the tail joins at the nearest point.
       - **A company axis is 400 m wide unless set** (the author, the same
         day, on the measurements below; it was 60 m). A platoon's or a
-        squad's stays 60 m, ⚠️ ours, until it is measured.
+        squad's stays 60 m, ⚠️ ours. Measured since: enough for a squad;
+        platoons win 6 to 19 points more at 200 m than at 60 m (plans A
+        and C, each difference ±4 to ±6), and no more at 300 m
+        (docs/balance.md). A platoon's default is the
+        author's to rule on.
     - **Built** (`axisOfAdvance.ts` the geometry and the bypass rule;
       `unitTree.ts` who answers to whom, read from the id at any depth;
       `order.ts` `axesInForce`; `drill.ts` `axesNow`, `AxisEnemies`): the
