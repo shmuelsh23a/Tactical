@@ -4,6 +4,8 @@
 
 **Next, in one line: decision 134 step 4 goes on, one measure at a time, each with the author's ruling by card and doctrine quoted on it. Still drawn only: phase line, axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
 
+**The session of 2026-12-23: the doctrine from a cloud session.** `tools/doctrine.py` works without the index, on text fetched from the author's Drive (AGENTS.md, *In a cloud session the index is not there*). **Waiting on the author:** running `--export-text` once on his PC and putting the pieces on his Drive; until then a cloud session holds only the manuals it imports one by one. No game code changed.
+
 **The session of 2026-12-09: decision 134 steps 3 and 4 (first two), and the map's signs by doctrine.** Commits `c5bf0b9`, `6745408`, `b4206bd`, `eb6d9db`, `3c96bcc`, `958d004`, `b8c16dc`, `ab65555`, `94344a3`. The header as it ran before is in [handoff-archive.md](handoff-archive.md), *2026-12-09 — the header through decision 134, step 2 (the session of 2026-12-08)*.
 
 - **Step 3, a boundary request redrawn by the player** (four rulings by

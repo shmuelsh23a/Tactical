@@ -171,6 +171,24 @@ the `manifest.json` and `documents.csv` beside it are tracked, so the repo
 records which corpus a finding came from — its sha256, its parse and its
 embedding model — even though the index is fetched rather than versioned.
 
+**In a cloud session the index is not there**, and Google Drive's connector
+fetches no file over 10 MB. The tool then searches the text held locally,
+by text search only:
+
+- **The whole corpus:** `py tools/doctrine.py --export-text <folder>`, run
+  once where the index is, writes its text without the vectors as a few
+  pieces under 10 MB (`doctrine_text_NNN_of_NNN.jsonl.xz`). Kept on the
+  author's Drive, a session downloads them all through the Drive connector
+  and runs `python3 tools/doctrine.py --import <files>`.
+- **One manual:** its parsed windows, on the author's Drive in the corpus
+  pipeline's `parsed/doctrine_current_rowNNNN/` (the row is `doc_id` in
+  `documents.csv`), imported the same way.
+- With less than the whole corpus the tool names what it searched. A
+  manual's import also lists paragraph numbers its text skips. **No hit then is not a finding about doctrine.**
+- The author declined opening the military sites to cloud sessions and
+  pointed to the Drive instead (2026-12-23): do not ask again.
+- `python3 -m unittest tools/test_doctrine.py` tests this; `check` does not.
+
 ## The rules document is the authority
 
 `Tactical - Mechanics.docx` (Hebrew, repo root) is the source of truth for every

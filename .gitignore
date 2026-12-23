@@ -21,6 +21,11 @@ jev-runs/
 # versioned. Rebuild or re-publish the release to get it back.
 docs/Doctrine/**/chunks.parquet
 
+# The corpus's text or single manuals', held where the index is not
+# (tools/doctrine.py --import): derived, so fetched again, not versioned.
+docs/Doctrine/**/text/
+docs/Doctrine/**/parsed/
+
 # Secrets. Keys live only here, never in a settings file, a command line or
 # a committed default. .env.example records the NAMES a tool looks for and
 # is the only one of these that is tracked.
