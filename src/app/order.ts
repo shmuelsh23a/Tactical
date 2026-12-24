@@ -369,6 +369,7 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
     m.kind === "checkpoint" && (isSuggested(m.at, "flank") || isSuggested(m.at, "scoutPost") || isForm(m.at, "at")) ? undefined : "only a flank or a scout's post the engine offers, or a point drawn",
   assaultPosition: (m) => (m.kind === "assaultPosition" && (isSuggested(m.at, "lastCover") || isForm(m.at, "area")) ? undefined : "only the last cover the engine finds, or an outline drawn"),
   finalCoordinationLine: () => undefined,
+  probableLineOfDeployment: () => undefined,
   // Any number a company, each carried out (decision 134, step 4).
   phaseLine: () => undefined,
   axisOfAdvance: (m) => (m.kind === "axisOfAdvance" && m.via.length > 0 && m.via.every((p) => isForm(p, "at")) ? undefined : "only an axis drawn"),
@@ -421,7 +422,7 @@ function distanceToLine(line: readonly Point[], p: Point): number {
 }
 
 /** The measures the battle carries out one of to a company, for now; a support-by-fire position and a sector of fire, one to a platoon. */
-const ONE_A_COMPANY: readonly MeasureKind[] = ["lineOfDeparture", "assaultPosition", "finalCoordinationLine", "limitOfAdvance", "boundary"];
+const ONE_A_COMPANY: readonly MeasureKind[] = ["lineOfDeparture", "assaultPosition", "finalCoordinationLine", "probableLineOfDeployment", "limitOfAdvance", "boundary"];
 
 /** An axis of advance or a direction of attack: what a unit moves by, one or the other (ATP 3-21.10 para 2-134). */
 type WayOfAdvance = Extract<ControlMeasure, { kind: "axisOfAdvance" | "directionOfAttack" }>;

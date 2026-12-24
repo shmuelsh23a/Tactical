@@ -5389,6 +5389,41 @@ on the stated reasoning, still awaiting the author's word.
         no longer makes the order it was given, and is refused as one that
         does not replay.
 
+    **Step 4, the probable line of deployment** (built 2026-12-24).
+    Doctrine: "All forces supporting the assault force should be set in
+    their support by fire positions before the assault force crosses the
+    probable line of deployment", and "the attacking unit maintains the pace
+    of its advance as it approaches" it (ATP 3-21.10 (2026) para 2-170; the
+    same in FM 3-90 (2023) para 5-70). It "can be collocated with the assault
+    position" (2-171).
+    - **What it does:** while the company waits for its support to be set
+      (decision 114's wait), an assaulting squad short of the line stops at
+      it, not 200 m from the enemy. Once the support is set it goes on
+      without stopping there. A squad already past it waits as before, 200 m
+      short. One a company: the first drawn in force.
+    - **Built** as a line along the attack (`limitAlong`, as the FCL is):
+      `orderTask.ts` `probableLineOfDeployment`, `orderDeploymentLine`;
+      `company.ts` `setDeploymentLine`, `CompanyOrders.supportNotSet`;
+      `drill.ts` holds the squad at it as at the FCL. `jev-sim --pld <m short
+      of the objective>`.
+    - **It is not where the fires lift.** A squad at it is waiting for the
+      support, not for the fires: the commander is not asked there to lift
+      them, as he is at a drawn FCL or assault position. First built
+      otherwise, the fires were lifted with the assault 300 m out, and plan
+      D lost 9 points with the line 400 m short.
+    - **Measured** (docs/balance.md, *The probable line of deployment*): no
+      measured difference. Plans B and D, the line 250, 300 or 400 m short of
+      the objective: from −2.0 to +2.3 points against none (each ±6.9).
+    - **⚠️ Ours:**
+      - **Deploying into the assault formation** at the line (2-166, 2-170)
+        is not modelled: squads move in the drill's own formation throughout.
+        Nor is a report of crossing it.
+      - **Without a support platoon** the line holds nobody: there is no
+        support to wait for. Dismounting at it does not apply on foot.
+      - **Its waiting turns count as the wait's** (decision 114's limit of
+        turns): the company goes in when the support is set or the limit is
+        reached, as with no line drawn.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.

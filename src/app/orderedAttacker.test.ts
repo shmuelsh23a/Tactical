@@ -21,7 +21,7 @@ function play(
   orderIndex = 0,
   maxTurns = 60,
   order: CompanyOrder = REFERENCE_ORDERS[orderIndex]!.order,
-  eachTurn?: (g: Game) => void,
+  eachTurn?: (g: Game, ordered: OrderedAttacker) => void,
 ): { g: Game; ordered: OrderedAttacker; turns: number } {
   const built = telAzekaAssaultListing.build(seed);
   const g = built.game;
@@ -39,7 +39,7 @@ function play(
       else side.combat(g);
     }
     ordered.heard(g.advanceToPhase("initiative").resolved);
-    eachTurn?.(g);
+    eachTurn?.(g, ordered);
   }
   return { g, ordered, turns };
 }
@@ -85,6 +85,24 @@ describe("OPORD mode in the browser's loop (decision 128)", () => {
     expect(worst).toBeLessThanOrEqual(0);
     // And it came up to the line: the test is not passed by an attack that never got there.
     expect(worst).toBeGreaterThan(-120);
+  }, 60_000);
+
+  it("holds the assault at the order's probable line of deployment while its support is not set (decision 134, step 4)", () => {
+    const seed = 1000;
+    const built = telAzekaAssaultListing.build(seed);
+    const ground = orderGround(built.game, "BLUE", built, built.reserves ?? []);
+    const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y);
+    const along = { x: (ground.objective.x - ground.startLine.x) / d, y: (ground.objective.y - ground.startLine.y) / d };
+    const at = (m: number, left: number) => ({ x: ground.startLine.x + along.x * m + along.y * left, y: ground.startLine.y + along.y * m - along.x * left });
+    const points = [at(d - 300, 450), at(d - 300, -450)];
+    const B = REFERENCE_ORDERS.find((r) => r.key === "B")!.order;
+    const order: CompanyOrder = { ...B, execution: { ...B.execution, measures: [...B.execution.measures, { kind: "probableLineOfDeployment", line: { name: "PLD", points } }] } };
+    // Set from the order when the battle begins, as the browser plays it: not only in the harness.
+    let waited = 0;
+    play(seed, 0, 60, order, (g, ordered) => {
+      if (ordered.asked.company.currentOrders(g).supportNotSet) waited++;
+    });
+    expect(waited).toBeGreaterThan(0);
   }, 60_000);
 
   it("refuses an order that does not play before touching the game", () => {

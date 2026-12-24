@@ -44,15 +44,15 @@ describe("a company order (decisions 126 and 128)", () => {
   });
 
   it("takes a drawn measure the engine does not carry out yet as drawn only: kept, reported, and not acted on (decision 134, temporary)", () => {
-    const pld: ControlMeasure = { kind: "probableLineOfDeployment", line: { name: "PLD 1", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
+    const trigger: ControlMeasure = { kind: "triggerLine", line: { name: "TL 1", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
     // Since decision 134's step 2 the battle carries out a drawn limit of advance, assault position and final coordination line.
     const loa: ControlMeasure = { kind: "limitOfAdvance", line: { name: "LOA", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
     const ap: ControlMeasure = { kind: "assaultPosition", name: "AP", at: { area: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }] } };
     const fcl: ControlMeasure = { kind: "finalCoordinationLine", line: { name: "FCL", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }, holdUntilLifted: true };
-    const drawn = withMeasures(A, [...A.execution.measures, pld, loa, ap, fcl]);
+    const drawn = withMeasures(A, [...A.execution.measures, trigger, loa, ap, fcl]);
     expect(validateOrder(drawn, PLATOONS)).toEqual([]);
-    // The probable line of deployment is not carried out yet: kept, reported, not acted on. The other three are in force.
-    expect(drawnOnlyMeasures(drawn)).toEqual([pld]);
+    // The trigger line is not carried out yet: kept, reported, not acted on. The other three are in force.
+    expect(drawnOnlyMeasures(drawn)).toEqual([trigger]);
     expect(measuresInForce(drawn)).toEqual([...A.execution.measures, loa, ap, fcl]);
     expect(drawnOnlyMeasures(A)).toEqual([]);
     // A drawn limit is a line, not a distance past the objective: the drill is given the line.
@@ -90,7 +90,7 @@ describe("a company order (decisions 126 and 128)", () => {
     expect(validateOrder(both, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
     // An order of the version before the battle read a drawing still plays while it has none; with one it is refused, not re-read.
     expect(validateOrder({ ...A, version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS)).toEqual([]);
-    expect(validateOrder({ ...withMeasures(A, [...A.execution.measures, pld]), version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS).map((p) => p.code)).toEqual(["version"]);
+    expect(validateOrder({ ...withMeasures(A, [...A.execution.measures, trigger]), version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS).map((p) => p.code)).toEqual(["version"]);
     // Two carried out still clash.
     const twice = withMeasures(A, [...A.execution.measures, { kind: "limitOfAdvance", beyondM: 200 }, { kind: "limitOfAdvance", beyondM: 300 }]);
     expect(validateOrder(twice, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);

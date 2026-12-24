@@ -611,6 +611,15 @@ export interface DrillTask {
    */
   finalCoordinationLine?: LimitOfAdvance;
   /**
+   * The order's drawn probable line of deployment (decision 134, step 4):
+   * "a phase line that designates the location where the commander intends
+   * to deploy the unit into assault formation before beginning the assault"
+   * (ATP 3-21.10 (2026), para 2-166). While the assault waits for its support
+   * to be set (`CompanyOrders.supportNotSet`) no assaulting squad short of it
+   * crosses it; once set, nobody stops at it.
+   */
+  probableLineOfDeployment?: LimitOfAdvance;
+  /**
    * The order's drawn line of departure (decision 134, step 4; the author,
    * 2026-12-09), its "past" side the objective's (`departureAlong`): before
    * H-hour the main body waits behind it — in the nearest dead ground behind
@@ -3398,14 +3407,17 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
   // The limit of advance (FM 3-90 A-53): no element goes past it — not a chase, not a bound, not a scout (decision 130).
   if (task.attacking && task.limitOfAdvance) holdShortOfLimit(game, forces, task.limitOfAdvance);
   // The drawn final coordination line (FM 3-90 A-52; decision 134): while the assault is held, no assaulting squad short of it crosses it.
+  // The drawn probable line of deployment (ATP 3-21.10 para 2-170): while the support is not set, the same.
   const fcl = task.attacking && company?.holdShort ? task.finalCoordinationLine : undefined;
-  if (fcl) {
+  const pld = task.attacking && company?.supportNotSet ? task.probableLineOfDeployment : undefined;
+  for (const line of [fcl, pld]) {
+    if (!line) continue;
     const assaulting = forces.filter((u) => {
-      if (u.kind === "command" || company!.scouts.has(u.id) || pastLimit(fcl, u.position) > 0) return false;
+      if (u.kind === "command" || company!.scouts.has(u.id) || pastLimit(line, u.position) > 0) return false;
       const k = platoonIn(company, u.id);
       return ((k && company!.platoonTasks?.get(k)) ?? "assault") === "assault";
     });
-    holdShortOfLimit(game, assaulting, fcl);
+    holdShortOfLimit(game, assaulting, line);
   }
   // The boundary (FM 3-90 A-16): each laned force moves only in its lane, and asks to have the line redrawn (decision 132).
   if (task.attacking && task.boundary) holdInLane(game, forces, task, state);

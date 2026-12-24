@@ -154,9 +154,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance and direction of attack — and
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance, direction of attack and probable line of deployment — and
     // on every other still.
-    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    const acted = ["lineOfDeparture", "phaseLine", "boundary", "probableLineOfDeployment", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.
@@ -165,7 +165,8 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(validateOrder(order(withChart(more)), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
     const text = orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
     expect(text).toContain("מפת קרב");
-    expect(text).toContain("קו פריסה משוער 1 — קו פריסה משוער · משורטט בלבד");
+    expect(text).toContain("קו פתיחה באש 1 — קו פתיחה באש · משורטט בלבד");
+    expect(text).not.toMatch(/קו פריסה משוער 1 — .*משורטט בלבד/);
     expect(text).not.toMatch(/קו בקרה 1 — .*משורטט בלבד/);
     expect(text).toContain("(מחלקה BLUE-2)");
     // A measure acted on carries no mark, and a boundary says who is on each of its sides.

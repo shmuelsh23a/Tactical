@@ -1,8 +1,10 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-24: the direction of attack (decision 134, step 4) is the last measure built. Check `git log` for the commit.**
+**Start here. Current as of 2026-12-24: the probable line of deployment (decision 134, step 4) is the last measure built. Check `git log` for the commit.**
 
-**Next, in one line: decision 134 step 4 goes on, one measure at a time. The author, 2026-12-24: "you can go ahead and implement all items on our plan. Test, commit and merge at your discretion. Whenever something isn't clear, use doctrine. If it is still not clear, ask me." So no card for each measure and no go-ahead for each merge; the review, the tests and the verification stay as they are. Still drawn only: probable line of deployment, attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
+**Next, in one line: decision 134 step 4 goes on, one measure at a time. The author, 2026-12-24: "you can go ahead and implement all items on our plan. Test, commit and merge at your discretion. Whenever something isn't clear, use doctrine. If it is still not clear, ask me." So no card for each measure and no go-ahead for each merge; the review, the tests and the verification stay as they are. Still drawn only: attack-by-fire position, target reference point, trigger line, engagement area, battle position, and the FSCMs. Then the UX/UI pass. When the last is carried out, remove the ⏳ temporary rule below.**
+
+**The probable line of deployment, built 2026-12-24** (README 134, *Step 4, the probable line of deployment*): while the company waits for its support to be set, an assaulting squad short of the line waits at it (`orderDeploymentLine`, `supportNotSet`). It is not where the fires lift: counting it there cost plan D 9 points before it was fixed. Measured: no difference (balance.md). Tests: `deploymentLine.test.ts` in `src/app` and `src/sim`.
 
 **The direction of attack, built 2026-12-24** (README 134, *Step 4, the direction of attack*): an axis with `direct` set. Nobody is bypassed, the route is left only for an enemy within 150 m, one a unit of the two. Tests at the end of `axisOfAdvance.test.ts`; `jev-sim --axis <m> --direction`. A company on one straight route wins 47.3% against 72.5% with nothing drawn (plan A): that is what doctrine calls "more restrictive", not a fault to fix.
 

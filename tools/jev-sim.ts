@@ -110,6 +110,9 @@
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-of platoon --axis-spread 1 --tally --seed 1000 --n 200
  * `--direction` draws the same lines as directions of attack, not axes: a route
  * its unit's own width, and nobody gone by (FM 3-90 para A-51).
+ * `--pld <metres>` draws a probable line of deployment that far short of the
+ * objective, square to the line of attack (ATP 3-21.10 para 2-166):
+ *   npm run jev-sim -- --opord ref:B --pld 300 --tally --seed 1000 --n 200
  *
  * `--trace` (with `--opord`) plays each battle once, as `--tally` does, and
  * prints it turn by turn (`src/sim/battleTrace.ts`): the defender's real
@@ -301,10 +304,13 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   if (direction && (axisM === undefined || bypass !== undefined || value("--axis-width") !== undefined)) throw new Error("--direction: with --axis, and no --axis-width or --bypass");
   if (axisM !== undefined && (!opordArg || !Number.isFinite(axisM) || !(axisWidth > 0))) throw new Error("--axis: a distance in metres, with --opord");
   if (bypass !== undefined && (axisM === undefined || !(BYPASS_SIZES as readonly string[]).includes(bypass))) throw new Error(`--bypass: ${BYPASS_SIZES.join(" or ")}, with --axis`);
+  // `--pld <metres>`: a probable line of deployment, that far short of the objective.
+  const pldM = value("--pld") !== undefined ? Number(value("--pld")) : undefined;
+  if (pldM !== undefined && (!opordArg || !Number.isFinite(pldM))) throw new Error("--pld: a distance in metres short of the objective, with --opord");
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined && axisM === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl, --axis: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis, --pld: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
@@ -341,6 +347,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
       ...(ldM !== undefined ? [{ id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: lineAt(ldM) }] : []),
       ...(plM !== undefined ? [{ id: "pl", kind: "phaseLine" as const, name: "PL", points: lineAt(plM), ...(holdUntil !== undefined ? { holdUntil } : {}) }] : []),
       ...axes(),
+      ...(pldM !== undefined ? [{ id: "pld", kind: "probableLineOfDeployment" as const, name: "PLD", points: [at(d - pldM, 450), at(d - pldM, -450)] }] : []),
     ];
     return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
   };
@@ -382,6 +389,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     framing = `order:${ref ? ref.key : opordArg}`;
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
+    if (pldM !== undefined) framing += `, a probable line of deployment ${pldM} m short of the objective`;
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";

@@ -56,6 +56,16 @@ export interface CompanyOrders {
    */
   holdShort?: boolean;
   /**
+   * The assault waits at the order's drawn probable line of deployment for
+   * its support to be set (decision 134, step 4; ATP 3-21.10 (2026), para
+   * 2-170): "All forces supporting the assault force should be set in their
+   * support by fire positions before the assault force crosses the probable
+   * line of deployment". Given with `holdShort`: an assaulting squad short of
+   * the line waits at it, and one already past it as before,
+   * {@link HOLD_SHORT_M} from the enemy.
+   */
+  supportNotSet?: boolean;
+  /**
    * The company has moved up to the assault position its order draws
    * (decision 134; the author, 2026-12-08: the form's "move up", at the drawn
    * place): each squad waits at the place the drill finds it inside the
@@ -396,6 +406,8 @@ export class ScriptedCompany {
   /** Where the order holds the assault, in place of {@link HOLD_SHORT_M} from the enemy: its drawn assault position or final coordination line (decision 134). */
   private holdLine: ((p: Point) => boolean) | undefined;
   private drawnAssault = false;
+  /** At the order's drawn probable line of deployment: the assault waits for its support there (`supportNotSet`). */
+  private deploymentLine: ((p: Point) => boolean) | undefined;
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
   firesLifted = false;
   /** The turn the rest were let go; undefined while they hold. */
@@ -807,7 +819,7 @@ export class ScriptedCompany {
     }
     // Waiting counts only while an assaulting squad is at the line, held.
     const atTheLine = [...this.platoons(game)].some(
-      ([key, squads]) => this.platoonTask(key) === "assault" && squads.some((u) => this.heldAtLine(u.position) || foes.some((f) => distance(u.position, f.position) <= HOLD_SHORT_M)),
+      ([key, squads]) => this.platoonTask(key) === "assault" && squads.some((u) => this.heldAtLine(u.position) || !!this.deploymentLine?.(u.position) || foes.some((f) => distance(u.position, f.position) <= HOLD_SHORT_M)),
     );
     if (this.supportWaitTurns >= SUPPORT_SET_MAX_TURNS) {
       this.supportSetDone = true;
@@ -854,6 +866,7 @@ export class ScriptedCompany {
       ...(this.tasks.size ? { platoonTasks: this.tasks } : {}),
       ...(this.bounding ? { boundByPlatoon: true } : {}),
       ...(this.holdingShort || this.gateHolding || this.supportHolding ? { holdShort: true } : {}),
+      ...(this.supportHolding && this.deploymentLine ? { supportNotSet: true } : {}),
       ...(this.movedUp && this.drawnAssault ? { upToDrawn: true } : {}),
       ...(this.movedUp ? { movedUp: true } : {}),
       ...(this.movedUpSquads.size ? { movedUpSquads: this.movedUpSquads } : {}),
@@ -944,6 +957,16 @@ export class ScriptedCompany {
    */
   setDrawnAssaultPosition(drawn: boolean): void {
     this.drawnAssault = drawn;
+  }
+
+  /**
+   * Whether the order draws a probable line of deployment (decision 134,
+   * step 4): the assault short of it then waits there for its support (a
+   * squad past it, {@link HOLD_SHORT_M} from the enemy, as before). Not part
+   * of a save: set from the order, as the hold line is.
+   */
+  setDeploymentLine(at: ((p: Point) => boolean) | undefined): void {
+    this.deploymentLine = at;
   }
 
   /** Whether moving up is to an assault position the order draws. */

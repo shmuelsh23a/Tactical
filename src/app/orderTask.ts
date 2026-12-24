@@ -1,6 +1,6 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
-import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type PhaseLine, type SectorHalf } from "./drill.js";
+import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type LimitOfAdvance, type PhaseLine, type SectorHalf } from "./drill.js";
 import { halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 import { ORDERED_UNIT, chainOf } from "./unitTree.js";
@@ -26,7 +26,7 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,
-  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks" | "axes"
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "probableLineOfDeployment" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks" | "axes"
 >;
 
 /**
@@ -93,6 +93,9 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
       case "finalCoordinationLine":
         if (m.line) out.finalCoordinationLine = limitAlong(m.line.points, startLine, objective);
         break;
+      case "probableLineOfDeployment":
+        out.probableLineOfDeployment = limitAlong(m.line.points, startLine, objective);
+        break;
       default:
         break;
     }
@@ -128,8 +131,21 @@ export function orderHoldLine(task: MeasuresTask): ((p: Point) => boolean) | und
   if (!position && !line) return undefined;
   return (p) => {
     if (position && pointInPolygon(p, position)) return true;
-    if (!line) return false;
-    const past = pastLimit(line, p);
-    return past <= 0 && past >= -HELD_AT_LINE_M;
+    return !!line && atLine(line, p);
   };
 }
+
+/**
+ * Where the order's assault waits for its support short of where it waits for the fires (`ScriptedCompany.setDeploymentLine`):
+ * up against its drawn probable line of deployment. Undefined when it draws none.
+ */
+export function orderDeploymentLine(task: MeasuresTask): ((p: Point) => boolean) | undefined {
+  const line = task.probableLineOfDeployment;
+  return line ? (p) => atLine(line, p) : undefined;
+}
+
+/** Short of a drawn line and no more than {@link HELD_AT_LINE_M} from it: held at it. */
+const atLine = (line: LimitOfAdvance, p: Point): boolean => {
+  const past = pastLimit(line, p);
+  return past <= 0 && past >= -HELD_AT_LINE_M;
+};

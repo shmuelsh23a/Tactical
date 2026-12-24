@@ -6628,6 +6628,35 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The probable line of deployment, built and measured, 2026-12-24 (decision 134, step 4)
+
+ATP 3-21.10 (2026) para 2-170: the support set before the assault crosses it
+(README decision 134, *Step 4, the probable line of deployment*). `jev-sim
+--scenario telAzekaAssault --opord ref:<plan> --pld <m short of the objective>
+--tally --n 200`, seeds 1000–1199 and 2000–2199: 400 battles a cell, a cell's
+±5, a difference's ±7. Plans B and D: the two with a support platoon whose
+assault waits for it.
+
+| Drawn | Plan B | Plan D |
+|---|---|---|
+| nothing | 48.8% | 47.0% |
+| a line 250 m short | 50.2% | 47.5% |
+| 300 m short | 50.2% | 49.2% |
+| 400 m short | 50.5% | 45.0% |
+
+- **No measured difference**: from −2.0 to +2.3 points against none. The
+  two seed blocks disagree on plan D at 400 m (52.0% and 38.0%), each inside
+  its block's ±7 of the pooled 45.0%.
+- 300 m short, seeds 1000–1199 only: plan A 75.0%, plan C 68.0% (each ±6).
+  Their assault does not wait for a support set, so the line holds nobody;
+  what moves is noise.
+- **The first build cost 9 points** (plan D, 400 m: 37.8% against 47.0%):
+  the line was also where the order holds the assault for the fires, so the
+  commander was asked to lift them with the assault 300 m out, and did.
+  Traced on plan D, seeds 1000–1039, 300 m short: 16 wins of 40 against 22
+  with none; with the line out of the fires' hold, 21. The hold 200 m short
+  for a squad past the line, kept or not, changed no battle there.
+
 ## The direction of attack, built and measured, 2026-12-24 (decision 134, step 4)
 
 FM 3-90 (2023) para A-51: a route not deviated from, nobody bypassed (README

@@ -28,7 +28,7 @@ import {
 } from "./drill.js";
 import type { CompanyOrder } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
-import { orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
 
 /**
@@ -177,6 +177,7 @@ export class OrderedAttacker {
     // Where the order holds the assault: not part of a save, so set again on a restore.
     this.asked.company.setHoldLine(orderHoldLine(measures));
     this.asked.company.setDrawnAssaultPosition(!!measures.assaultPosition);
+    this.asked.company.setDeploymentLine(orderDeploymentLine(measures));
     if (restoreWith) {
       this.state = DrillState.restore(restoreWith.drill);
       // The line the player last redrew (decision 134, step 3), and where granted requests have moved it since (decision 132).
