@@ -6628,6 +6628,44 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The trigger line, built and measured, 2026-12-24 (decision 134, step 4)
+
+FM 3-90 (2023) para A-85, ATP 3-21.10 (2026) para D-76: crossed by the
+assault, it shifts the fires it names to depth (README decision 134, *Step
+4, the trigger line*). `jev-sim --scenario telAzekaAssault --opord
+ref:<plan> --tl <m short of the objective>[:<weapon>][,…] --tally --n
+200`, seeds 1000–1199 and 2000–2199: 400 battles a cell, a difference's
+±6.9. Out of time is of 400; men down a battle, attacker–defender.
+
+| Plan, trigger lines | Won | Out of time | Men down |
+|---|---|---|---|
+| A, none | 72.5% | 1 | 11.6–10.5 |
+| A, every weapon, 100 m short | 66.0% | 2 | 12.2–10.5 |
+| A, every weapon, 250 m short | 55.0% | 1 | 12.9–10.2 |
+| A, the 81s 400 m short and the 60s 200 m short (D-76's echelon) | 56.3% | 1 | 13.2–10.1 |
+| B, none | 48.8% | 2 | 13.1–9.6 |
+| B, every weapon, 250 m short | 45.3% | 2 | 13.4–9.8 |
+| D, none | 47.0% | 3 | 12.2–8.9 |
+| D, every weapon, 250 m short | 39.8% | 1 | 12.9–9.1 |
+| D, the 81s 400 m short | 44.8% | 1 | 12.8–9.3 |
+
+- **It costs, and more the further out it lifts**: −6.5 at 100 m and
+  −17.5 at 250 m on plan A; −7.3 on plan D at 250 m. The attacker loses
+  more men and the defender fewer; out of time does not move.
+- **Why** (40 battles of plan A, seeds 1000–1039, a trace of
+  `runScenarioBattle`'s missions): BLUE fires 18.6 missions a battle with
+  no line and 14.3 with one 250 m short. The fire taken away is on the
+  objective while the assault closes; once shifted, a tube fires only on
+  marks more than 300 m from the company's squads.
+- **Plans B and D hold short until the fires lift**, so the line also
+  lets the held assault go when it crosses. B loses inside the noise
+  (−3.5), D 7.3; why the two differ was not traced.
+- Read as: in this battle the company does best with its fires on until
+  it lifts them. A trigger line is a price paid for the assault's own
+  safety from them (the friendly-fire risk the danger-close rule prices),
+  and the drawing chooses it. Whether that price is right is a question of
+  how much near fire hurts one's own, not of the line.
+
 ## The target reference point, built and measured, 2026-12-24 (decision 134, step 4)
 
 FM 3-90 (2023) para A-84: registered for every tube before the battle,

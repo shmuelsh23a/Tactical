@@ -119,6 +119,11 @@
  * there, each registered for every tube beside the plan's own (decision 134,
  * step 4):
  *   npm run jev-sim -- --opord ref:A --trp 150:0,0:250 --tally --seed 1000 --n 200
+ * `--tl <m short of the objective>[:<weapon>][,…]` draws trigger lines there,
+ * square to the line of attack, each lifting that weapon's fires (lightMortar,
+ * mortar or artillery) or, with none, every one, as the assault crosses it
+ * (decision 134, step 4):
+ *   npm run jev-sim -- --opord ref:B --tl 250 --tally --seed 1000 --n 200
  * `--pld <metres>` draws a probable line of deployment that far short of the
  * objective, square to the line of attack (ATP 3-21.10 para 2-166):
  *   npm run jev-sim -- --opord ref:B --pld 300 --tally --seed 1000 --n 200
@@ -146,7 +151,7 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { TRPS_A_COMPANY, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { TRIGGER_WEAPONS, TRPS_A_COMPANY, type TriggerWeapon, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
 import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
@@ -328,10 +333,18 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   if (trpArg !== undefined && (!opordArg || !trpParts.length || trpParts.length > TRPS_A_COMPANY || trpParts.some((p) => p.length !== 2 || p.some((x) => x.trim() === "" || !Number.isFinite(Number(x))))))
     throw new Error(`--trp: <m past the objective>:<m left>[,…], at most ${TRPS_A_COMPANY}, with --opord`);
   const trpAt = trpParts.map((p) => p.map(Number));
+  // `--tl <m short>[:<weapon>][,…]`: trigger lines, measured short of the objective along the attack.
+  const tlArg = value("--tl");
+  const tlParts = (tlArg ?? "").split(",").filter(Boolean).map((p) => p.split(":"));
+  if (
+    tlArg !== undefined &&
+    (!opordArg || !tlParts.length || tlParts.some(([m, w, ...more]) => more.length || m === undefined || m.trim() === "" || !Number.isFinite(Number(m)) || (w !== undefined && !(TRIGGER_WEAPONS as readonly string[]).includes(w))))
+  )
+    throw new Error(`--tl: <m short of the objective>[:<${TRIGGER_WEAPONS.join("|")}>][,…], with --opord`);
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined && tlArg === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf, --trp: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf, --trp, --tl: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
@@ -375,6 +388,13 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
       ...axes(),
       ...(pldM !== undefined ? [{ id: "pld", kind: "probableLineOfDeployment" as const, name: "PLD", points: [at(d - pldM, 450), at(d - pldM, -450)] }] : []),
       ...abf(),
+      ...tlParts.map(([m, w], i) => ({
+        id: `tl${i}`,
+        kind: "triggerLine" as const,
+        name: `TL ${i + 1}`,
+        points: [at(d - Number(m), 450), at(d - Number(m), -450)],
+        ...(w ? { weapon: w as TriggerWeapon } : {}),
+      })),
       ...trpAt.map(([past, left], i) => ({ id: `trp${i}`, kind: "targetReferencePoint" as const, name: `TRP ${i + 1}`, points: [at(d + past!, left!)] })),
     ];
     const tasks = abfPlatoon ? { ...choices.tasks, [abfPlatoon]: "attackByFire" as const } : choices.tasks;
@@ -419,6 +439,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
     if (pldM !== undefined) framing += `, a probable line of deployment ${pldM} m short of the objective`;
+    if (tlArg !== undefined) framing += `, trigger lines ${tlParts.map(([m, w]) => `${m} m short${w ? ` (${w})` : ""}`).join(", ")}`;
     if (trpArg !== undefined) framing += `, target reference points at ${trpAt.map(([p, l]) => `${p} m past and ${l} m left of the objective`).join("; ")}`;
     if (abfPlatoon) framing += `, ${abfPlatoon} attacking by fire from ${abfShort} m short of the objective, ${abfLeft} m left`;
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;

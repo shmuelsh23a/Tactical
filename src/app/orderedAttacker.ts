@@ -1,6 +1,6 @@
 import { type Game, type IndirectFireResult, type Point, type Side, type Unit } from "../engine/index.js";
 import { AskedAttacker, observationPoints, type AskedSnapshot } from "./askedCompany.js";
-import { assaultPlacesFrom, assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround } from "./company.js";
+import { assaultPlacesFrom, assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround, type TriggerLineEvent } from "./company.js";
 import { attackerPlan, placeCaches, tubesOf } from "./computerSide.js";
 import {
   DrillState,
@@ -28,7 +28,7 @@ import {
 } from "./drill.js";
 import type { CompanyOrder } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask } from "./orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask, orderTriggerLines } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
 
 /**
@@ -168,7 +168,8 @@ export class OrderedAttacker {
     if (restoreWith) {
       // A save from before the order's target reference points were registered (they were drawn only):
       // its battle has none of them, so it is a battle under other rules, refused (`doesNotReplay`).
-      for (const w of tubesOf(g, side))
+      // Every tube the side registered the plan on before the battle: the tubes it had then, not those still free.
+      for (const w of new Set(g.registeredTargets.filter((r) => r.side === side).map((r) => r.weapon)))
         for (const t of orderTargetReferencePoints(order))
           if (!g.registeredTargets.some((r) => r.side === side && r.weapon === w && r.at.x === t.x && r.at.y === t.y))
             throw new Error(`target reference point (${t.x}, ${t.y}) is not registered for ${w}: a save from before it was`);
@@ -188,6 +189,7 @@ export class OrderedAttacker {
     this.asked.company.setDrawnAssaultPosition(!!measures.assaultPosition);
     this.asked.company.setDeploymentLine(orderDeploymentLine(measures));
     this.asked.company.setAttackByFire(Object.keys(measures.attackByFirePositions ?? {}));
+    this.asked.company.setTriggerLines(orderTriggerLines(order, startLine, objective));
     if (restoreWith) {
       this.state = DrillState.restore(restoreWith.drill);
       // The line the player last redrew (decision 134, step 3), and where granted requests have moved it since (decision 132).
@@ -254,6 +256,11 @@ export class OrderedAttacker {
   }
 
   /** Everything that has happened at the order's phase lines, in order (decision 134, step 4). */
+  /** The order's trigger lines crossed so far, in order (decision 134, step 4): its own side's to be told. */
+  get triggerLineEvents(): readonly TriggerLineEvent[] {
+    return this.asked.company.triggerEvents;
+  }
+
   get phaseLineEvents(): readonly PhaseLineEvent[] {
     return this.state.phaseLineEvents;
   }

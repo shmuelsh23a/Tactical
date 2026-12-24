@@ -5,7 +5,7 @@ import type { Activation, LogEntry } from "./hotseat.js";
 import { battleChart, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
 import { isPhaseLineEvent } from "./drill.js";
-import { MAX_DRAWN_POINTS } from "./order.js";
+import { MAX_DRAWN_POINTS, TRIGGER_WEAPONS } from "./order.js";
 import { hasLength } from "./polyline.js";
 import { OrderedAttacker, type OrderGround, type OrderedSnapshot } from "./orderedAttacker.js";
 
@@ -190,6 +190,8 @@ function isCompanySnapshot(c: unknown): boolean {
     typeof c.bounding === "boolean" &&
     typeof c.holdingShort === "boolean" &&
     typeof c.firesLifted === "boolean" &&
+    (c.triggerEvents === undefined || (Array.isArray(c.triggerEvents) && c.triggerEvents.every(isTriggerEvent))) &&
+    (c.liftedWeapons === undefined || (isStringArray(c.liftedWeapons) && c.liftedWeapons.every((w) => (TRIGGER_WEAPONS as readonly string[]).includes(w)))) &&
     typeof c.movedUp === "boolean" &&
     (c.movedUpSquads === undefined || isStringArray(c.movedUpSquads)) &&
     (c.via === undefined || isPoint(c.via)) &&
@@ -197,6 +199,18 @@ function isCompanySnapshot(c: unknown): boolean {
   );
 }
 const isPoints = (x: unknown): boolean => Array.isArray(x) && x.every(isPoint);
+/** A trigger line crossed, as a save holds it (`TriggerLineEvent`). */
+function isTriggerEvent(x: unknown): boolean {
+  if (!isObject(x)) return false;
+  const e = x as Record<string, unknown>;
+  return (
+    isCount(e.line) &&
+    typeof e.name === "string" &&
+    isCount(e.turn) &&
+    typeof e.platoon === "string" &&
+    (e.weapon === undefined || (TRIGGER_WEAPONS as readonly unknown[]).includes(e.weapon))
+  );
+}
 const isRecord = (x: unknown, value: (v: unknown) => boolean): boolean => isObject(x) && Object.values(x).every(value);
 const isHalf = (v: unknown): boolean => v === "west" || v === "east";
 

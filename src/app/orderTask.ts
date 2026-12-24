@@ -1,5 +1,6 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
+import type { CompanyTriggerLine } from "./company.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type LimitOfAdvance, type PhaseLine, type SectorHalf } from "./drill.js";
 import { halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
@@ -32,6 +33,20 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
  */
 export function orderTargetReferencePoints(order: CompanyOrder): Point[] {
   return measuresInForce(order).flatMap((m) => (m.kind === "targetReferencePoint" && "at" in m.at ? [{ x: m.at.at.x, y: m.at.at.y }] : []));
+}
+
+/**
+ * The order's trigger lines as the company reads them (decision 134, step 4;
+ * ATP 3-21.10 (2026) para D-76): each crossed by a squad past it, in the
+ * attack's direction as a phase line is (`phaseLineAlong`), with the platoon
+ * and the weapon it names.
+ */
+export function orderTriggerLines(order: CompanyOrder, startLine: Point, objective: Point): CompanyTriggerLine[] {
+  return measuresInForce(order).flatMap((m) => {
+    if (m.kind !== "triggerLine" || !m.line) return [];
+    const limit = phaseLineAlong(m.line.points, startLine, objective);
+    return [{ name: m.line.name, crossed: (p: Point) => pastLimit(limit, p) > 0, ...(m.platoon ? { platoon: m.platoon } : {}), ...(m.weapon ? { weapon: m.weapon } : {}) }];
+  });
 }
 
 /** The parts of the drill's task the order's measures make. */

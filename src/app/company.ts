@@ -410,6 +410,12 @@ export class ScriptedCompany {
   private attackByFire: ReadonlySet<string> = new Set();
   /** At the order's drawn probable line of deployment: the assault waits for its support there (`supportNotSet`). */
   private deploymentLine: ((p: Point) => boolean) | undefined;
+  /** The order's trigger lines (decision 134, step 4), set from the order as the hold line is. */
+  private triggerLines: readonly CompanyTriggerLine[] = [];
+  /** Each trigger line crossed, in order, by whom: what a save keeps. */
+  readonly triggerEvents: TriggerLineEvent[] = [];
+  /** The weapons whose fires a crossed trigger line lifted, each by itself. */
+  private readonly liftedWeapons = new Set<string>();
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
   firesLifted = false;
   /** The turn the rest were let go; undefined while they hold. */
@@ -536,6 +542,7 @@ export class ScriptedCompany {
       bounding: this.bounding,
       holdingShort: this.holdingShort,
       firesLifted: this.firesLifted,
+      ...(this.triggerEvents.length ? { triggerEvents: this.triggerEvents.map((e) => ({ ...e })), liftedWeapons: [...this.liftedWeapons] } : {}),
       movedUp: this.movedUp,
       ...(this.movedUpSquads.size ? { movedUpSquads: [...this.movedUpSquads] } : {}),
       ...(this.via ? { via: { ...this.via } } : {}),
@@ -572,6 +579,10 @@ export class ScriptedCompany {
     this.bounding = snap.bounding;
     this.holdingShort = snap.holdingShort;
     this.firesLifted = snap.firesLifted;
+    this.triggerEvents.length = 0;
+    for (const e of snap.triggerEvents ?? []) this.triggerEvents.push({ ...e });
+    this.liftedWeapons.clear();
+    for (const w of snap.liftedWeapons ?? []) this.liftedWeapons.add(w);
     this.movedUp = snap.movedUp;
     this.movedUpSquads.clear();
     for (const id of snap.movedUpSquads ?? []) this.movedUpSquads.add(id);
@@ -985,6 +996,44 @@ export class ScriptedCompany {
     this.deploymentLine = at;
   }
 
+  /** The order's trigger lines (decision 134, step 4). Not part of a save: set from the order; which were crossed is. */
+  setTriggerLines(lines: readonly CompanyTriggerLine[]): void {
+    this.triggerLines = lines;
+  }
+
+  /** Whether `weapon`'s fires are lifted: all of them, or its own by a trigger line. */
+  weaponLifted(weapon: string): boolean {
+    return this.firesLifted || this.liftedWeapons.has(weapon);
+  }
+
+  /**
+   * The trigger lines crossed since last asked (decision 134, step 4; the
+   * author, 2026-12-24, ATP 3-21.10 (2026) para D-76: "As the maneuver unit
+   * closes the distance en route to the objective, the fires cease or
+   * shift"): a line is crossed once a fighting squad of an assaulting platoon
+   * — of its own platoon, where it names one — is past it. Its weapon's fires
+   * lift, or every weapon's where it names none; and once every tube the side
+   * has is lifted, the fires are, and an assault held short for them goes in.
+   */
+  crossTriggerLines(game: Game, tubes: readonly string[]): TriggerLineEvent[] {
+    const out: TriggerLineEvent[] = [];
+    this.triggerLines.forEach((line, i) => {
+      if (this.triggerEvents.some((e) => e.line === i)) return;
+      for (const [key, us] of this.platoons(game)) {
+        if (line.platoon ? key !== line.platoon : this.platoonTask(key) !== "assault") continue;
+        if (!us.some((u) => !u.neutralized && !u.routing && !u.surrendered && line.crossed(u.position))) continue;
+        const e: TriggerLineEvent = { line: i, name: line.name, turn: game.turn, platoon: key, ...(line.weapon ? { weapon: line.weapon } : {}) };
+        this.triggerEvents.push(e);
+        out.push(e);
+        if (line.weapon) this.liftedWeapons.add(line.weapon);
+        else this.liftFires();
+        break;
+      }
+    });
+    if (out.length && !this.firesLifted && tubes.length && tubes.every((w) => this.liftedWeapons.has(w))) this.liftFires();
+    return out;
+  }
+
   /** Whether moving up is to an assault position the order draws. */
   get movesUpToDrawn(): boolean {
     return this.drawnAssault;
@@ -1093,6 +1142,25 @@ export function enemyInSightNear(game: Game, side: Side, objective: Point, withi
   );
 }
 
+/** A trigger line as the company reads it (`orderTriggerLines`): where it is crossed, whose crossing counts, which weapon it lifts. */
+export interface CompanyTriggerLine {
+  name: string;
+  crossed: (p: Point) => boolean;
+  /** Only this platoon's crossing counts; absent: any assaulting platoon's. */
+  platoon?: string;
+  /** The weapon it lifts; absent: every one. */
+  weapon?: string;
+}
+
+/** A trigger line crossed (decision 134, step 4): `line` its place among the order's, the platoon that crossed it, and the turn. */
+export interface TriggerLineEvent {
+  line: number;
+  name: string;
+  turn: number;
+  platoon: string;
+  weapon?: string;
+}
+
 /** {@link ScriptedCompany} as plain data, for a saved battle. */
 export interface CompanySnapshot {
   /** Each scout and where it watches from (null: toward the objective). */
@@ -1127,6 +1195,9 @@ export interface CompanySnapshot {
   bounding: boolean;
   holdingShort: boolean;
   firesLifted: boolean;
+  /** The trigger lines crossed, and the weapons they lifted; absent before step 4 of decision 134, or with none crossed. */
+  triggerEvents?: TriggerLineEvent[];
+  liftedWeapons?: string[];
   movedUp: boolean;
   /** The squads given a place when the company moved up with no assault position drawn; absent before step 4 of decision 134. */
   movedUpSquads?: string[];

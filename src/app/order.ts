@@ -127,6 +127,14 @@ export type FscmType =
   | "freeFireArea"
   | "killBox";
 
+/**
+ * The weapons a trigger line may name (FM 3-90 (2023) para A-85: "separate
+ * trigger lines for each weapon or type of weapon system"): the 60 mm, the
+ * 81 mm and the battalion's guns, by the engine's keys.
+ */
+export const TRIGGER_WEAPONS = ["lightMortar", "mortar", "artillery"] as const;
+export type TriggerWeapon = (typeof TRIGGER_WEAPONS)[number];
+
 /** The kinds of target a force engages first (FM 3-90 para A-82). */
 export type TargetKind = "machineGun" | "infantry" | "command" | "vehicle" | "observer";
 
@@ -213,7 +221,8 @@ export type ControlMeasure =
    */
   | { kind: "sectorOfFire"; name?: string; platoon: string; primary?: SectorHalf; area?: Point[] }
   | { kind: "targetReferencePoint"; name: string; at: Place }
-  | { kind: "triggerLine"; platoon?: string; line: Line }
+  /** Whose crossing lifts the fires, and which weapon's; absent: any assaulting squad's, every weapon's (decision 134, step 4). */
+  | { kind: "triggerLine"; platoon?: string; weapon?: TriggerWeapon; line: Line }
   | { kind: "engagementCriteria"; platoon?: string; openFire: Trigger }
   | { kind: "engagementPriority"; platoon?: string; order: TargetKind[] }
   // Fire support coordination.
@@ -388,6 +397,8 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
   assaultPosition: (m) => (m.kind === "assaultPosition" && (isSuggested(m.at, "lastCover") || isForm(m.at, "area")) ? undefined : "only the last cover the engine finds, or an outline drawn"),
   finalCoordinationLine: () => undefined,
   probableLineOfDeployment: () => undefined,
+  // Any number a company, each carried out (decision 134, step 4): where the fires lift as the assault crosses.
+  triggerLine: () => undefined,
   // Any number a company, each carried out (decision 134, step 4).
   phaseLine: () => undefined,
   axisOfAdvance: (m) => (m.kind === "axisOfAdvance" && m.via.length > 0 && m.via.every((p) => isForm(p, "at")) ? undefined : "only an axis drawn"),
@@ -742,7 +753,12 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       // A drawn line is where the fires are lifted for the assault (FM 3-90 A-52): one that does not hold is not a final coordination line.
       else if (m.kind === "finalCoordinationLine" && m.line !== undefined && m.holdUntilLifted !== true) shape("finalCoordinationLine.holdUntilLifted", "a drawn line always holds: true");
       // Carried out as a drawn line: with none, nothing to hold the assault at (the review of b613713).
-      else if ((m.kind === "phaseLine" || m.kind === "probableLineOfDeployment") && !m.line) out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));
+      else if ((m.kind === "phaseLine" || m.kind === "probableLineOfDeployment" || m.kind === "triggerLine") && !m.line)
+        out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));
+      else if (m.kind === "triggerLine" && m.weapon !== undefined && !(TRIGGER_WEAPONS as readonly unknown[]).includes(m.weapon))
+        shape("triggerLine.weapon", `one of ${TRIGGER_WEAPONS.join(", ")}; none for every weapon`);
+      else if (m.kind === "triggerLine" && m.platoon !== undefined && !(typeof m.platoon === "string" && m.platoon !== "" && m.platoon.length <= MAX_NAME_LENGTH))
+        shape("triggerLine.platoon", "a platoon by its name; none for any assaulting squad");
       else if (m.kind === "phaseLine" && m.holdUntil !== undefined && !isHoldRelease(m.holdUntil))
         shape("phaseLine.holdUntil", `one of ${HOLD_RELEASES.join(", ")}, and for a turn a whole number from 1`);
       else if (isWayOfAdvance(m) && !Array.isArray(m.via)) out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));
@@ -789,8 +805,8 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[],
   if (!measures.some((m) => m.kind === "lineOfDeparture")) out.push(problem("noLineOfDeparture", "no line of departure (ATP 3-21.10 para 2-134: the minimum)"));
   if (measures.filter((m) => m.kind === "lineOfDeparture").length > 1) out.push(problem("oneLineOfDeparture", "lineOfDeparture: one a company"));
   for (const m of measures)
-    if (m.kind === "pointOfDeparture" && m.platoon && platoons && !platoons.includes(m.platoon))
-      out.push(problem("noSuchPlatoon", `pointOfDeparture: the side has no platoon ${m.platoon}`, { name: m.platoon }));
+    if ((m.kind === "pointOfDeparture" || m.kind === "triggerLine") && m.platoon && platoons && !platoons.includes(m.platoon))
+      out.push(problem("noSuchPlatoon", `${m.kind}: the side has no platoon ${m.platoon}`, { name: m.platoon }));
   // An axis of advance or a direction of attack is any unit's (decision 134, step 4): a platoon, or a squad of one.
   for (const m of measures) {
     if (!isWayOfAdvance(m) || m.unit === undefined || !platoons || platoons.includes(m.unit)) continue;

@@ -39,7 +39,7 @@ const MORTAR = "mortar";
  */
 const DANGER_CLOSE_M = 150;
 /** Fires lifted for the assault shift beyond this of the company's squads (ours). */
-const LIFTED_CLEAR_M = 300;
+export const LIFTED_CLEAR_M = 300;
 
 /**
  * The attacking company commander asked its decisions as typed questions
@@ -175,8 +175,9 @@ export class AskedAttacker {
     return out;
   }
 
-  /** The targeting phase: the fire question. */
+  /** The targeting phase: the order's trigger lines crossed in the last move lift their fires (decision 134, step 4), then the fire question. */
   targeting(): void {
+    this.company.crossTriggerLines(this.g, tubesOf(this.g, this.side));
     askAttackerFire(this.g, this.side, this.company, this.fire, this.question, this.planned, this.priority);
   }
 
@@ -758,7 +759,12 @@ export function askAttackerFire(
   // and that is where its squads must be clear of it, and what they are told.
   const aimed = priority ? priorityAim(g, side, priority) : undefined;
   const clear = !aimed || !reserve.tube || squadsClearOf(g, side, company, aimed, reserve.tube);
-  const canPriority = !!priority && !!reserve.tube && reserve.held > 0 && free.includes(reserve.tube) && !company.firesLifted && clear;
+  // A tube a crossed trigger line lifted fires only in depth, as every tube does once the fires lift (decision 134, step 4).
+  const ownSquads = g.units.filter((u) => u.side === side && u.kind === "infantry" && !u.neutralized && !company.isScout(u));
+  const inDepth = (p: Point) => ownSquads.every((s) => distance(s.position, p) > LIFTED_CLEAR_M);
+  const mayFire = (w: string, p: Point) => !company.weaponLifted(w) || inDepth(p);
+  const canPriority =
+    !!priority && !!reserve.tube && reserve.held > 0 && free.includes(reserve.tube) && !company.firesLifted && clear && !!aimed && mayFire(reserve.tube, aimed);
   if (!spare.length && !canPriority) return;
   // The mortar a mark is fired with — the heaviest with a mission to spare —
   // and the guns, which fire only on a mark beyond their lift (decision 95).
@@ -777,7 +783,7 @@ export function askAttackerFire(
   // nothing within LIFTED_CLEAR_M of the company's squads.
   const nearestOwn = (p: Point) => Math.min(...squads.map((s) => distance(s.position, p)));
   // Which tube a mark is fired with: the heaviest that may fire there.
-  const tubeFor = (p: Point) => [...spare].reverse().find((w) => w !== "artillery" || squadsClearOf(g, side, company, p, w));
+  const tubeFor = (p: Point) => [...spare].reverse().find((w) => (w !== "artillery" || squadsClearOf(g, side, company, p, w)) && mayFire(w, p));
   const marks = spare.length
     ? view.units.filter(
         (u) => u.side !== side && !u.neutralized && (!company.firesLifted || nearestOwn(u.position) > LIFTED_CLEAR_M) && tubeFor(u.position),
@@ -785,6 +791,7 @@ export function askAttackerFire(
     : [];
   if (!marks.length && !canPriority) return;
   const firing = firingOnUs(g, side);
+  const liftedByLine = tubes.filter((w) => company.weaponLifted(w)).map((w) => TUBE_NAME[w] ?? w);
   const onPlan = (p: Point) => planned.findIndex((t) => distance(t, p) <= ADJUSTMENT_RADIUS_M);
   const name = (i: number) => PLANNED_NAMES[i] ?? `planned point ${i + 1}`;
   const priorityName = priority ? plannedName(planned, priority) : "";
@@ -806,6 +813,10 @@ export function askAttackerFire(
           `${g.fireSupport[side]?.find((a) => a.weapon === "artillery")?.roundsForEffect ?? 6} shells, landing two turns after the call; a shell kills within ${TUBE_KILL_RADIUS.artillery}. `
         : "") +
       `A mark within ${DANGER_CLOSE_M} m of your own squads is DANGER CLOSE: the bombs can hit and pin your own men too. ` +
+      // Said only once a trigger line has lifted a weapon's fires, so every other battle is asked as before.
+      (liftedByLine.length && !company.firesLifted
+        ? `Your assault has crossed your trigger line${liftedByLine.length === 1 ? "" : "s"} for the ${liftedByLine.join(" and the ")}: ${liftedByLine.length === 1 ? "it fires" : "they fire"} only on a mark more than ${LIFTED_CLEAR_M} m from your squads. `
+        : "") +
       "A position stays pinned only while the fire lasts and a turn or two after, so the assault has to arrive before you lift. Fire on which?",
     options: [
       ...marks.map((u) => {
@@ -871,6 +882,9 @@ function squadsClearOf(g: Game, side: Side, company: ScriptedCompany, p: Point, 
   const squads = g.units.filter((u) => u.side === side && u.kind === "infantry" && !u.neutralized && !company.isScout(u));
   return ownClearOf(g, side, squads, p, weapon);
 }
+
+/** A tube by its name, as a commander is told it. */
+const TUBE_NAME: Readonly<Record<string, string>> = { lightMortar: "60 mm mortars", mortar: "81 mm mortars", heavyMortar: "120 mm mortars", artillery: "battalion's guns" };
 
 /** A bomb's lethal radius by tube, as a commander is told it: √(area/π) of ARES's lethal areas (decision 93). */
 const TUBE_KILL_RADIUS: Readonly<Record<string, string>> = { lightMortar: "about 7 m", mortar: "about 9 m", heavyMortar: "about 14 m", artillery: "about 15 m" };

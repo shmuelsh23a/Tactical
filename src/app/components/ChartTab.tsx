@@ -34,10 +34,10 @@ import {
   axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
-import { AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
-import { HOLD_RELEASES, MAX_NAME_LENGTH, type FscmType, type HoldRelease } from "../order.js";
+import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
@@ -724,6 +724,29 @@ export function ChartTab(props: ChartTabProps) {
                   {props.platoons.map((p) => (
                     <option key={p} value={p}>
                       {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selected.kind === "triggerLine" && (
+              <label>
+                {TRIGGER_WEAPON_LABEL_HE}
+                <select
+                  className="chart-trigger-weapon"
+                  value={selected.weapon ?? ""}
+                  onChange={(e) =>
+                    edit((m) => {
+                      const { weapon: _was, ...rest } = m;
+                      const w = TRIGGER_WEAPONS.find((x) => x === e.target.value);
+                      return w ? { ...rest, weapon: w } : rest;
+                    })
+                  }
+                >
+                  <option value="">{TRIGGER_ALL_HE}</option>
+                  {TRIGGER_WEAPONS.map((w) => (
+                    <option key={w} value={w}>
+                      {TRIGGER_WEAPON_HE[w]}
                     </option>
                   ))}
                 </select>

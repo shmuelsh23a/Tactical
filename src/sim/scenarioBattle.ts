@@ -57,7 +57,7 @@ import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
 import type { CompanyOrder } from "../app/order.js";
 import type { TraceContext } from "./battleTrace.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask } from "../app/orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask, orderTriggerLines } from "../app/orderTask.js";
 export { askAttackerFire, notInSight } from "../app/askedCompany.js";
 import type { InteriorPlan } from "../engine/index.js";
 
@@ -430,6 +430,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   company.setDrawnAssaultPosition(!!measures.assaultPosition);
   company.setDeploymentLine(orderDeploymentLine(measures));
   company.setAttackByFire(Object.keys(measures.attackByFirePositions ?? {}));
+  company.setTriggerLines(opts.order ? orderTriggerLines(opts.order, startLine, objective) : []);
 
   const tasks: Record<Side, DrillTask> = {
     [attacker]: {

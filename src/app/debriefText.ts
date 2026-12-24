@@ -1,5 +1,6 @@
 import { BOUNDARY_ASK_AGAIN_TURNS, type BoundaryAnswer, type BoundaryRequest, type PhaseLineEvent } from "./drill.js";
 import type { IntentNote } from "./orderCommander.js";
+import type { TriggerLineEvent } from "./company.js";
 import { GO_ASKED_EVERY, LOA_RANGE_M, type HoldRelease, type MeasureKind, type OrderProblem, type OrderProblemCode } from "./order.js";
 import {
   ASSAULT_RANGE_M,
@@ -1353,6 +1354,12 @@ export function phaseLineEventHe(e: PhaseLineEvent): string {
     nobodyLeft: "לא נותרה מחלקה מסתערת",
   };
   return `העצירה לפני ${line} הוסרה: ${why[e.why]}`;
+}
+
+/** A trigger line crossed (decision 134, step 4): who crossed it, and whose fires lift to depth. */
+export function triggerLineEventHe(e: TriggerLineEvent, clearM: number): string {
+  const fires = e.weapon ? `אש ה${weaponHe[e.weapon] ?? e.weapon}` : "כל הירי העקיף";
+  return `מחלקה ${e.platoon} חצתה את ${e.name}: ${fires} ${e.weapon ? "מוסטת" : "מוסט"} לעומק — רק על מטרה רחוקה יותר מ־${clearM} מ' מהכוחות`;
 }
 
 /** A phase line that waits for the commander's word, between turns: the company at it, or still on the way. */

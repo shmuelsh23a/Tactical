@@ -85,7 +85,7 @@ import {
   reinforcementHe,
   weaponName,
 } from "./debriefText.js";
-import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE } from "./debriefText.js";
+import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE, triggerLineEventHe } from "./debriefText.js";
 import type { FriendlyHit, Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
 import {
@@ -115,6 +115,7 @@ import { LogPanel } from "./components/LogPanel.js";
 import { Handoff } from "./components/Handoff.js";
 import { untargetableInside } from "./insideTargets.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
+import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { validateOrder } from "./order.js";
 import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
@@ -1910,6 +1911,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         if (e.what === "halted" && e.until.when === "onOrder") setAutoplay(false);
       },
     };
+    // The order's trigger lines its targeting finds crossed (decision 134, step 4): its own side's to know.
+    const crossedBefore = side === ordered.current ? ordered.current.triggerLineEvents.length : 0;
     try {
       if (phase === "targeting") side.targeting(game);
       else if (phase === "movement") side.movement(game, report);
@@ -1920,6 +1923,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       console.error(err);
       pushLog(`המחשב: ${(err as Error).message}`, "info", onlyFor(side.side));
     }
+    if (side === ordered.current)
+      for (const e of ordered.current.triggerLineEvents.slice(crossedBefore)) pushLog(triggerLineEventHe(e, LIFTED_CLEAR_M), "info", onlyFor(side.side));
     for (const id of struck) logNeutralized(game.getUnit(id), side.side);
     // What the order's company did by the intent in this activation, told before the battle can end on it.
     if (side === ordered.current) logIntentNotes();

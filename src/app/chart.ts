@@ -1,6 +1,6 @@
 import type { Point } from "../engine/index.js";
 import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind, type TriggerWeapon } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
 import { ORDERED_UNIT, chainOf, superiorOf } from "./unitTree.js";
 
@@ -108,6 +108,8 @@ export interface ChartMeasure {
   right?: string[];
   /** A phase line's halt: what releases it (decision 134, step 4); absent: nobody stops at it. */
   holdUntil?: HoldRelease;
+  /** The weapon whose fires a trigger line lifts (decision 134, step 4); absent: every weapon's. */
+  weapon?: TriggerWeapon;
 }
 
 export function shapeOf(m: Pick<ChartMeasure, "kind" | "fscm">): ChartShape {
@@ -144,7 +146,7 @@ export function chartMeasure(m: ChartMeasure): ControlMeasure {
     case "probableLineOfDeployment":
       return { kind: m.kind, line };
     case "triggerLine":
-      return { kind: m.kind, line, ...(m.platoon ? { platoon: m.platoon } : {}) };
+      return { kind: m.kind, line, ...(m.platoon ? { platoon: m.platoon } : {}), ...(m.weapon ? { weapon: m.weapon } : {}) };
     case "boundary":
       return { kind: m.kind, lanes: {}, line, sides: { left: [...(m.left ?? [])], right: [...(m.right ?? [])] } };
     case "finalCoordinationLine":
@@ -215,6 +217,7 @@ export function chartOf(measures: readonly ControlMeasure[]): ChartMeasure[] {
       ...(m.kind === "directionOfAttack" && m.unit ? { unit: m.unit } : {}),
       ...(m.kind === "boundary" && m.sides ? { left: [...m.sides.left], right: [...m.sides.right] } : {}),
       ...(m.kind === "phaseLine" && m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}),
+      ...(m.kind === "triggerLine" && m.weapon ? { weapon: m.weapon } : {}),
     });
   }
   return out;
@@ -235,6 +238,7 @@ export function isChart(x: unknown): x is ChartMeasure[] {
     if (c.kind === "fscm" ? !(typeof c.fscm === "string" && Object.hasOwn(FSCM_SHAPE, c.fscm)) : c.fscm !== undefined) return false;
     if (c.platoon !== undefined && typeof c.platoon !== "string") return false;
     if (c.holdUntil !== undefined && !(c.kind === "phaseLine" && isHoldRelease(c.holdUntil))) return false;
+    if (c.weapon !== undefined && !(c.kind === "triggerLine" && (TRIGGER_WEAPONS as readonly unknown[]).includes(c.weapon))) return false;
     if (c.unit !== undefined && !((c.kind === "axisOfAdvance" || c.kind === "directionOfAttack") && typeof c.unit === "string" && c.unit !== "" && c.unit.length <= MAX_NAME_LENGTH)) return false;
     if (c.bypass !== undefined && !(c.kind === "axisOfAdvance" && (BYPASS_SIZES as readonly unknown[]).includes(c.bypass))) return false;
     if (c.widthM !== undefined && !(Number.isFinite(c.widthM) && (c.widthM as number) > 0)) return false;

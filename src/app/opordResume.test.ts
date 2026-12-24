@@ -379,6 +379,58 @@ describe("an OPORD battle, saved and resumed", () => {
     }, 120_000);
   });
 
+  describe("with a trigger line drawn (decision 134, step 4)", () => {
+    const tl = { id: "m1", kind: "triggerLine" as const, name: "קו פתיחה באש 1", points: [{ x: 0, y: 700 }, { x: 1200, y: 700 }], weapon: "mortar" as const };
+    const withTl: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), chart: [tl] };
+
+    it("goes on from a save after it was crossed the same, the crossing kept", () => {
+      const END = 6 * 40;
+      const straight = start(SEED, withTl);
+      steps(straight, 0, END);
+      const at = straight.ordered.triggerLineEvents[0]?.turn;
+      expect(at).toBeDefined();
+      const before = start(SEED, withTl);
+      steps(before, 0, 6 * (at! + 1));
+      expect(before.ordered.triggerLineEvents).toHaveLength(1);
+      const back = resume(save(before, withTl), withTl);
+      expect(back.ordered.triggerLineEvents).toEqual(before.ordered.triggerLineEvents);
+      steps(back, 6 * (at! + 1), END);
+      expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+      expect(back.ordered.triggerLineEvents).toEqual(straight.ordered.triggerLineEvents);
+    }, 120_000);
+
+    it("resumes a save from before it was carried out, and reads it from the next targeting phase", () => {
+      const straight = start(SEED, withTl);
+      steps(straight, 0, 6 * 40);
+      const at = straight.ordered.triggerLineEvents[0]!.turn;
+      const b = start(SEED, withTl);
+      steps(b, 0, 6 * (at + 1));
+      // As a save from when it was drawn only: nothing crossed, nothing lifted.
+      const old = JSON.parse(save(b, withTl)) as Session;
+      const company = (old.opord!.attacker as unknown as { asked: { company: Record<string, unknown> } }).asked.company;
+      expect(company.triggerEvents).toBeDefined();
+      delete company.triggerEvents;
+      delete company.liftedWeapons;
+      const back = resume(JSON.stringify(old), withTl);
+      expect(back.ordered.triggerLineEvents).toEqual([]);
+      // Saved with the turn's targeting behind it: the next is the next turn's.
+      const next = b.g.phase === "targeting" ? b.g.turn : b.g.turn + 1;
+      steps(back, 6 * (at + 1), 6 * (at + 2));
+      // Crossed again at once there: the assault is already past it.
+      expect(back.ordered.triggerLineEvents.map((e) => e.turn)).toEqual([next]);
+    }, 120_000);
+
+    it("refuses a save whose crossing names a weapon a trigger line cannot", () => {
+      const b = start(SEED, withTl);
+      steps(b, 0, 6 * 40);
+      const good = JSON.parse(save(b, withTl)) as Session;
+      const company = (good.opord!.attacker as unknown as { asked: { company: Record<string, unknown> } }).asked.company;
+      expect(company.liftedWeapons).toEqual(["mortar"]);
+      company.liftedWeapons = ["rifle"];
+      expect(() => parseSession(JSON.stringify(good))).toThrow(SessionError);
+    }, 120_000);
+  });
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);

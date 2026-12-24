@@ -8,7 +8,7 @@ import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type Phase
 import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
 import { chartOf, drawnOnlyIds, underDirection, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
-import { AXIS_COMPANY_HE, DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
+import { AXIS_COMPANY_HE, DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   MAX_DRAWN_POINTS,
   drawnOnlyMeasures,
@@ -194,7 +194,9 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
     const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m, underDirection(chart, m, order.mission.objective))})` : m.kind === "directionOfAttack" ? ` (${m.unit ?? AXIS_COMPANY_HE})` : "";
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
+    // A trigger line says whose fires it lifts (decision 134, step 4).
+    const lifts = m.kind === "triggerLine" ? ` (מסיט לעומק: ${m.weapon ? TRIGGER_WEAPON_HE[m.weapon] : TRIGGER_ALL_HE})` : "";
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
   });
   if (others > 0)
     lines.push(`ועוד ${others} שנכתבו מחוץ למפה · ${DRAWN_ONLY_SHORT_HE}`);
