@@ -6649,22 +6649,32 @@ ref:<plan> --tl <m short of the objective>[:<weapon>][,…] --tally --n
 | D, every weapon, 250 m short | 39.8% | 1 | 12.9–9.1 |
 | D, the 81s 400 m short | 44.8% | 1 | 12.8–9.3 |
 
-- **It costs, and more the further out it lifts**: −6.5 at 100 m and
-  −17.5 at 250 m on plan A; −7.3 on plan D at 250 m. The attacker loses
-  more men and the defender fewer; out of time does not move.
-- **Why** (40 battles of plan A, seeds 1000–1039, a trace of
-  `runScenarioBattle`'s missions): BLUE fires 18.6 missions a battle with
-  no line and 14.3 with one 250 m short. The fire taken away is on the
-  objective while the assault closes; once shifted, a tube fires only on
-  marks more than 300 m from the company's squads.
-- **Plans B and D hold short until the fires lift**, so the line also
-  lets the held assault go when it crosses. B loses inside the noise
-  (−3.5), D 7.3; why the two differ was not traced.
-- Read as: in this battle the company does best with its fires on until
-  it lifts them. A trigger line is a price paid for the assault's own
-  safety from them (the friendly-fire risk the danger-close rule prices),
-  and the drawing chooses it. Whether that price is right is a question of
-  how much near fire hurts one's own, not of the line.
+A third window, seeds 3000–3199 (200 a cell), for the rows near the
+noise: A none 70.5%, 100 m short 64.5%, 250 m short 47.0%; D none 45.0%,
+250 m short 42.0%. Over the 600 battles: **A −6.3 at 100 m** (71.8% →
+65.5%) and **−19.5 at 250 m** (→ 52.3%); **D −5.8 at 250 m** (46.3% →
+40.5%); a difference's ±5.6 at 600.
+
+- **The far lines cost, plainly**: on plan A at 250 m, and D-76's
+  echelon, which takes the 81s away 400 m out. The near line (A at 100 m)
+  and plan D at 250 m are at the edge of the noise over 600; plan B at
+  250 m and the 81s alone at 400 m on D are inside it.
+- **Men down**: the attacker loses more with every line, by up to 2.0 a
+  battle on the third window (A at 250 m); the defender's losses move
+  inside a few tenths either way.
+- **What it takes away, and what it spares** (`npx vite-node
+  tools/tl-trace.ts -- A <m short> 1000 200`: plan A, every weapon, seeds
+  1000–1199, the same battles as the tally's first block): BLUE fires
+  20.6 missions a battle with no line, 18.3 with one 100 m short and 14.5
+  with one 250 m short. Its indirect fire hits 1.42 of RED's men a battle,
+  1.35 and 0.94. **It hits 0.01 of its own a battle, with a line or
+  without**: the call's own rules (danger close, the guns' lift,
+  decisions 63 and 95) already keep the fires off the company's squads.
+- Read as: in this battle the line takes the fire off the objective while
+  the assault closes, and buys no safety the call does not already give.
+  It is a tool for a drawing that wants the fires gone, not a gain; where
+  the engine prices near fire to one's own (decision 133's strays are
+  small arms), it could be worth more.
 
 ## The target reference point, built and measured, 2026-12-24 (decision 134, step 4)
 

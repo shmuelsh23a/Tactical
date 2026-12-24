@@ -69,7 +69,18 @@ describe("the trigger line: in the order", () => {
 describe("the trigger line: the company's", () => {
   // BLUE-1 assaults, BLUE-2 supports; each has a squad at `at`.
   function company(lines: CompanyTriggerLine[], at: Record<string, Point>) {
-    const g = new Game({ seed: 3, trackIntel: true, enforceC2: false });
+    const g = new Game({
+      seed: 3,
+      trackIntel: true,
+      enforceC2: false,
+      fireSupport: {
+        BLUE: [
+          { weapon: "lightMortar", missions: 20, roundsForEffect: 8, tubes: 2 },
+          { weapon: "mortar", missions: 20, roundsForEffect: 8, tubes: 4 },
+        ],
+      },
+    });
+    g.addUnit(makeCommandGroup("BLUE-COY", "BLUE", "company", { x: 0, y: 0 }));
     for (const [id, p] of Object.entries(at)) g.addUnit(makeInfantry(id, "BLUE", "squad", p, 9));
     const c = new ScriptedCompany(g, "BLUE", objective, [objective], {}, { terrain: flat, width: 1000, height: 1000 });
     c.setPlatoonTask("BLUE-2", "support");
@@ -95,6 +106,18 @@ describe("the trigger line: the company's", () => {
     expect(company([line(300)], at).c.crossTriggerLines(company([line(300)], at).g, [])).toEqual([]);
     const named = company([line(300, { platoon: "BLUE-2" })], at);
     expect(named.c.crossTriggerLines(named.g, []).map((e) => e.platoon)).toEqual(["BLUE-2"]);
+    // Not by a squad out of the fight: gone, running, or given up.
+    for (const out of [{ neutralized: true }, { routing: true }, { surrendered: true }]) {
+      const { g, c } = company([line(300)], { "BLUE-1-1": { x: 0, y: 320 } });
+      Object.assign(g.getUnit("BLUE-1-1"), out);
+      expect(c.crossTriggerLines(g, [])).toEqual([]);
+    }
+  });
+
+  it("is not read where it names a weapon the side was not given: it would lift nothing", () => {
+    const { g, c } = company([line(300, { weapon: "artillery" }), line(300, { weapon: "mortar" })], { "BLUE-1-1": { x: 0, y: 320 } });
+    expect(c.crossTriggerLines(g, ["lightMortar", "mortar"]).map((e) => e.weapon)).toEqual(["mortar"]);
+    expect(c.weaponLifted("artillery")).toBe(false);
   });
 
   it("lifts every fire where it names no weapon, and once each tube is lifted by its own: the assault held short goes in", () => {
@@ -122,7 +145,7 @@ describe("the trigger line: the company's", () => {
 
 describe("the trigger line: the fire question", () => {
   // A squad 240 m from the enemy it is assaulting, under fire from him.
-  function fired(lines: CompanyTriggerLine[], priority?: Point) {
+  function fired(lines: CompanyTriggerLine[], priority?: Point, lifted = false, blueY = 380) {
     const g = new Game({
       seed: 3,
       trackIntel: true,
@@ -135,7 +158,7 @@ describe("the trigger line: the fire question", () => {
       },
     });
     g.addUnit(makeCommandGroup("BLUE-COY", "BLUE", "company", { x: 0, y: 100 }));
-    const blue = g.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", { x: 0, y: 380 }, 9));
+    const blue = g.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", { x: 0, y: blueY }, 9));
     const red = g.addUnit(makeInfantry("R", "RED", "squad", { x: 30, y: 620 }, 9));
     const c = new ScriptedCompany(g, "BLUE", objective, [objective], {}, { terrain: flat, width: 1000, height: 1000 });
     c.setTriggerLines(lines);
@@ -146,6 +169,7 @@ describe("the trigger line: the fire question", () => {
     if (priority) c.orders(g, { go: true });
     g.advanceToPhase("targeting");
     c.crossTriggerLines(g, ["lightMortar", "mortar"]);
+    if (lifted) c.liftFires();
     const calls = vi.spyOn(g, "callForFire");
     const asked: Question[] = [];
     askAttackerFire(g, "BLUE", c, { missions: 0, smoke: 0 }, (q) => {
@@ -169,6 +193,13 @@ describe("the trigger line: the fire question", () => {
     const offered = (f: ReturnType<typeof fired>) => f.asked.some((q) => q.options.some((o) => o.id === "priority"));
     expect(offered(fired([], objective))).toBe(true);
     expect(offered(fired([tl("mortar")], objective))).toBe(false);
+  });
+
+  it("says nothing of trigger lines when the commander lifted the fires, with none drawn", () => {
+    // The squad 370 m from the enemy: a mark in depth, so there is a question to ask.
+    const asked = fired([], undefined, true, 250).asked;
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((q) => !q.ask.includes("trigger line"))).toBe(true);
   });
 
   it("does not offer the near mark once every tube is lifted", () => {

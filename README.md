@@ -5565,9 +5565,10 @@ on the stated reasoning, still awaiting the author's word.
       past the line, in the attack's direction as a phase line is crossed,
       the fires it names **shift to depth**: that weapon fires only on a
       mark more than 300 m from the company's squads (`LIFTED_CLEAR_M`, the
-      distance the fires already shift to once lifted), and not on the
-      priority target while the squads are within it. A line naming no
-      weapon lifts them all (`liftFires`), as the commander's lift does;
+      distance the fires already shift to once lifted), nor on the
+      priority target while the squads are within that of where it lands.
+      A line naming no weapon lifts them all (`liftFires`), as the
+      commander's lift does, the priority target with them;
       and once every tube the side has is lifted, line by line, so are the
       fires, and an assault held short for them goes in.
     - **Its choices on the card:** the weapon (the 60 mm, the 81 mm, the
@@ -5584,25 +5585,37 @@ on the stated reasoning, still awaiting the author's word.
       what was crossed and lifted is kept in a save), the fire question in
       `askedCompany.ts`, the card in `ChartTab.tsx`. `jev-sim --tl <m short
       of the objective>[:<weapon>][,…]`.
-    - **Measured** (docs/balance.md, *The trigger line*): every line
-      costs plan A, more the further out it lifts (72.5% → 66.0% at 100 m
-      short, 55.0% at 250 m; D-76's echelon, the 81s at 400 m and the 60s
-      at 200 m, 56.3%; ±6.9), and plan D at 250 m (47.0% → 39.8%); plan B
-      and the 81s alone at 400 m on D are inside the noise. BLUE's missions
-      fall from 18.6 a battle to 14.3 with the line at 250 m: what it takes
-      away is the fire on the objective while the assault closes. In this
-      battle the company does best with its fires kept on until the
-      commander lifts them; a line is a price paid for its own men's
-      safety, which the drawing chooses.
+    - **Measured** (docs/balance.md, *The trigger line*): the far lines
+      cost plainly: plan A 71.8% → 52.3% with a line 250 m short (600
+      battles a cell, ±5.6), 72.5% → 56.3% with D-76's echelon (the 81s at
+      400 m, the 60s at 200 m; 400, ±6.9). A line 100 m short (−6.3) and
+      plan D at 250 m (−5.8) are at the edge of the noise; plan B, and the
+      81s alone at 400 m on D, inside it. What it takes away is the fire
+      on the objective while the assault closes (BLUE's missions 20.6 →
+      14.5 a battle at 250 m, RED's men it hits 1.42 → 0.94). What it
+      spares is nothing here: BLUE's own fire hits 0.01 of its men a
+      battle with a line or without, since the call's own rules already
+      keep it off the company's squads (`tools/tl-trace.ts`).
     - **⚠️ Ours:**
       - **"Shift" is to 300 m clear of the squads, for every weapon**: D-76
         ties each line to its weapon's risk-estimate distance, and the
         engine has one distance for fires shifted (decision 95's lift for
         the guns aside). Where to draw each weapon's line is the player's.
-      - **Who crosses**: a fighting squad (not a scout, not one gone) of an
-        assaulting platoon, or of the platoon the line names. A-85's
+      - **Who crosses**: any unit of an assaulting platoon, or of the
+        platoon the line names: its squads, machine-gun teams and fire
+        teams; not a scout, nor one gone, running or given up. A-85's
         "certain number or certain types" is not asked for: the first
-        squad trips it.
+        unit trips it.
+      - **A mission already called** goes on landing its rounds after the
+        line is crossed, as after the commander's lift: the line stops the
+        next call, not the one in the air.
+      - **The priority target**: a line naming one weapon keeps that tube
+        off it only while the squads are within 300 m of where it lands; a
+        line naming none lifts the fires, and the priority target is not
+        fired again, in depth or not, as after the commander's lift.
+      - **A line naming a weapon the side was not given** is not read
+        (`crossTriggerLines`): it would lift nothing. The card offers the
+        three whatever the side has.
       - **The engine's own scripted fire** (`callAttackerFire`, the
         computer with no order) does not read it: an order's battle is
         always commanded by the asked commander, which does.

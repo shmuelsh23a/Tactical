@@ -420,6 +420,29 @@ describe("an OPORD battle, saved and resumed", () => {
       expect(back.ordered.triggerLineEvents.map((e) => e.turn)).toEqual([next]);
     }, 120_000);
 
+    it("resumes such a save with a line naming no weapon, the only kind one could hold, and lifts every fire at the next targeting phase", () => {
+      // Before the weapon was offered on the card, a line named none.
+      const every: OrderChoices = { ...withTl, chart: [{ id: "m1", kind: "triggerLine", name: "קו פתיחה באש 1", points: tl.points }] };
+      const straight = start(SEED, every);
+      steps(straight, 0, 6 * 40);
+      const at = straight.ordered.triggerLineEvents[0]!.turn;
+      const b = start(SEED, every);
+      steps(b, 0, 6 * (at + 1));
+      const old = JSON.parse(save(b, every)) as Session;
+      const company = (old.opord!.attacker as unknown as { asked: { company: Record<string, unknown> } }).asked.company;
+      expect(company.firesLifted).toBe(true);
+      // As then: nothing crossed, and the fires the line lifted not lifted.
+      delete company.triggerEvents;
+      delete company.liftedWeapons;
+      company.firesLifted = false;
+      const back = resume(JSON.stringify(old), every);
+      const next = b.g.phase === "targeting" ? b.g.turn : b.g.turn + 1;
+      steps(back, 6 * (at + 1), 6 * (at + 2));
+      expect(back.ordered.triggerLineEvents.map((e) => e.turn)).toEqual([next]);
+      const now = (JSON.parse(save(back, every)) as Session).opord!.attacker as unknown as { asked: { company: Record<string, unknown> } };
+      expect([now.asked.company.firesLifted, now.asked.company.holdingShort]).toEqual([true, false]);
+    }, 120_000);
+
     it("refuses a save whose crossing names a weapon a trigger line cannot", () => {
       const b = start(SEED, withTl);
       steps(b, 0, 6 * 40);

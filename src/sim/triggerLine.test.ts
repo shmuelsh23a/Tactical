@@ -28,8 +28,10 @@ describe("the trigger line, in a battle", () => {
         if (q.ask.includes("crossed your trigger line for the 81 mm mortars")) told.push(q.turn);
         return decide(q);
       }, decide),
-      onTurn: (g) => {
-        if (g.units.some((u) => u.side === "BLUE" && u.kind === "infantry" && !u.neutralized && u.position.y < 700)) crossed = Math.min(crossed, g.turn);
+      // Past it: a squad of an assaulting platoon (plan A gives every one the assault), not a scout.
+      onTurn: (g, _turn, { company }) => {
+        const scouts = company?.scouts ?? new Map();
+        if (g.units.some((u) => u.side === "BLUE" && u.kind === "infantry" && !u.neutralized && !scouts.has(u.id) && u.position.y < 700)) crossed = Math.min(crossed, g.turn);
       },
     });
     expect(told.length).toBeGreaterThan(0);

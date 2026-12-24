@@ -1014,11 +1014,15 @@ export class ScriptedCompany {
    * — of its own platoon, where it names one — is past it. Its weapon's fires
    * lift, or every weapon's where it names none; and once every tube the side
    * has is lifted, the fires are, and an assault held short for them goes in.
+   * A line naming a weapon the side was never given is not read: it would
+   * lift nothing, and say it had.
    */
   crossTriggerLines(game: Game, tubes: readonly string[]): TriggerLineEvent[] {
     const out: TriggerLineEvent[] = [];
+    // The side's weapons as `tubesOf` reads them: its allotment, or the 81 mm alone where it has none.
+    const given = game.fireSupport[this.side]?.map((a) => a.weapon) ?? ["mortar"];
     this.triggerLines.forEach((line, i) => {
-      if (this.triggerEvents.some((e) => e.line === i)) return;
+      if (this.triggerEvents.some((e) => e.line === i) || (line.weapon && !given.includes(line.weapon))) return;
       for (const [key, us] of this.platoons(game)) {
         if (line.platoon ? key !== line.platoon : this.platoonTask(key) !== "assault") continue;
         if (!us.some((u) => !u.neutralized && !u.routing && !u.surrendered && line.crossed(u.position))) continue;
