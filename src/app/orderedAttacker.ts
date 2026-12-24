@@ -1,6 +1,6 @@
 import { type Game, type IndirectFireResult, type Point, type Side, type Unit } from "../engine/index.js";
 import { AskedAttacker, observationPoints, type AskedSnapshot } from "./askedCompany.js";
-import { assaultPlacesFrom, assaultPointFrom, flankPointsFrom, platoonKey, type CompanyGround, type TriggerLineEvent } from "./company.js";
+import { assaultPlacesFrom, assaultPointFrom, flankPointsFrom, platoonKey, triggerWeaponsOf, type CompanyGround, type TriggerLineEvent } from "./company.js";
 import { attackerPlan, placeCaches, tubesOf } from "./computerSide.js";
 import {
   DrillState,
@@ -26,7 +26,7 @@ import {
   type PhaseLineEvent,
   type SquadDrill,
 } from "./drill.js";
-import type { CompanyOrder } from "./order.js";
+import type { CompanyOrder, TriggerWeapon } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
 import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask, orderTriggerLines } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
@@ -73,7 +73,10 @@ export interface OrderGround {
   platoons: string[];
   /** Its squads and other forces, each of which may have an axis of advance of its own (decision 134, step 4). Not in a battle saved before 2026-12-23. */
   forces?: string[];
+  /** The weapons a trigger line of its may lift (`triggerWeaponsOf`). Not in a battle saved before 2026-12-24's trigger line. */
+  weapons?: TriggerWeapon[];
 }
+
 
 const centre = (us: readonly Unit[]): Point => ({
   x: us.reduce((t, u) => t + u.position.x, 0) / us.length,
@@ -106,6 +109,7 @@ export function orderGround(g: Game, side: Side, ground: { mapWidth: number; map
     planned,
     platoons: [...new Set(g.units.filter((u) => u.side === side && u.kind !== "command").map((u) => platoonKey(u.id)))],
     forces: forces.map((u) => u.id),
+    weapons: triggerWeaponsOf(g, side),
   };
 }
 
@@ -151,7 +155,7 @@ export class OrderedAttacker {
     this.startLine = startLine;
     // A force out of the fight is still in the game, so a saved order is checked against the same platoons it was given to.
     const platoons = [...new Set(own.map((u) => platoonKey(u.id)))];
-    const decide = orderDecider(order, platoons, own.map((u) => u.id));
+    const decide = orderDecider(order, platoons, own.map((u) => u.id), triggerWeaponsOf(g, side));
     if (restoreWith) decide.notes.push(...restoreWith.notes.map((n) => ({ ...n })));
     this.notes = decide.notes;
     const companyGround = {

@@ -5613,9 +5613,12 @@ on the stated reasoning, still awaiting the author's word.
         off it only while the squads are within 300 m of where it lands; a
         line naming none lifts the fires, and the priority target is not
         fired again, in depth or not, as after the commander's lift.
-      - **A line naming a weapon the side was not given** is not read
-        (`crossTriggerLines`): it would lift nothing. The card offers the
-        three whatever the side has.
+      - **A line naming a weapon the side was not given** would lift
+        nothing: the order is refused (`noSuchWeapon`, as a platoon it
+        lacks is), and the card offers only the side's own
+        (`triggerWeaponsOf`: its allotment, or the 81 mm alone with none).
+        An order checked without the side's weapons (the harness) is
+        played with such a line not read (`crossTriggerLines`).
       - **The engine's own scripted fire** (`callAttackerFire`, the
         computer with no order) does not read it: an order's battle is
         always commanded by the asked commander, which does.
@@ -5623,6 +5626,10 @@ on the stated reasoning, still awaiting the author's word.
         enemy crosses it), waits for the defence's order (decision 128),
         with the engagement area it fires into. Its Hebrew name, "קו פתיחה
         באש", is that use's; the card says what it does in the attack.
+      - **A save from the first hours of the line** (8f01b02) whose line
+        names a weapon the side lacks is refused (`doesNotReplay`): its
+        order no longer plays. One whose places predate the side's weapons
+        is not checked for them.
       - **An older save** with a trigger line drawn resumes: then it was
         drawn only, so nothing was crossed, and the line is read from the
         next targeting phase on, crossed at once if the assault is already

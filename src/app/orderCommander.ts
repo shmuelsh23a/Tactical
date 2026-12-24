@@ -1,4 +1,4 @@
-import { measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type OrderProblem, type Trigger } from "./order.js";
+import { measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type OrderProblem, type Trigger, type TriggerWeapon } from "./order.js";
 import type { Decider, Question } from "./companyQuestions.js";
 import { fireAnswer, platoonsInView, ruleDecide } from "./ruleCommander.js";
 
@@ -66,8 +66,8 @@ const PRIORITY = { centre: "t1", west: "t2", east: "t3", none: "none" } as const
  * The order as a decider. Throws {@link OrderRefused} if it does not play;
  * `platoons` are the side's (`platoonKey`) and `forces` its squads and other forces, checked when given.
  */
-export function orderDecider(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[]): Decider & { notes: IntentNote[] } {
-  const problems = validateOrder(order, platoons, forces);
+export function orderDecider(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[], weapons?: readonly TriggerWeapon[]): Decider & { notes: IntentNote[] } {
+  const problems = validateOrder(order, platoons, forces, weapons);
   if (problems.length) throw new OrderRefused(problems);
   const ex = order.execution;
   const inForce = measuresInForce(order);

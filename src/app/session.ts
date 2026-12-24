@@ -298,7 +298,8 @@ function isOpordShape(o: unknown): boolean {
     (p.assaultPlaces === undefined || isPoints(p.assaultPlaces)) &&
     isPoints(p.planned) &&
     isStringArray(p.platoons) &&
-    (p.forces === undefined || isStringArray(p.forces));
+    (p.forces === undefined || isStringArray(p.forces)) &&
+    (p.weapons === undefined || (isStringArray(p.weapons) && p.weapons.every((w) => (TRIGGER_WEAPONS as readonly string[]).includes(w))));
   const counts = (x: unknown) => isPairs(x, isCount);
   const asked = isObject(a) ? a.asked : undefined;
   const attackerOk =

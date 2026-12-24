@@ -365,6 +365,7 @@ export type OrderProblemCode =
   // Fires, tasks.
   | "priorityNeverCalled"
   | "noSuchPlatoon"
+  | "noSuchWeapon"
   | "oneLineOfDeparture"
   | "securityNotOffered"
   | "supportNotTasked"
@@ -789,7 +790,7 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
  * What is wrong with an order; empty when it plays. `platoons`, where given,
  * are the platoons the side has (`platoonKey`), and `forces` its squads and other forces.
  */
-export function validateOrder(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[]): OrderProblem[] {
+export function validateOrder(order: CompanyOrder, platoons?: readonly string[], forces?: readonly string[], weapons?: readonly TriggerWeapon[]): OrderProblem[] {
   // A file that is not an order in shape is not read further: the checks below trust the type.
   const shape = shapeProblems(order);
   if (shape.length) return shape;
@@ -807,6 +808,10 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[],
   for (const m of measures)
     if ((m.kind === "pointOfDeparture" || m.kind === "triggerLine") && m.platoon && platoons && !platoons.includes(m.platoon))
       out.push(problem("noSuchPlatoon", `${m.kind}: the side has no platoon ${m.platoon}`, { name: m.platoon }));
+  // A trigger line lifting a weapon the side was not given lifts nothing (decision 134, step 4): refused, as a platoon it lacks is.
+  for (const m of measures)
+    if (m.kind === "triggerLine" && m.weapon && weapons && !weapons.includes(m.weapon))
+      out.push(problem("noSuchWeapon", `triggerLine: the side has no ${m.weapon}`, { name: m.weapon }));
   // An axis of advance or a direction of attack is any unit's (decision 134, step 4): a platoon, or a squad of one.
   for (const m of measures) {
     if (!isWayOfAdvance(m) || m.unit === undefined || !platoons || platoons.includes(m.unit)) continue;

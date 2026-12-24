@@ -3,7 +3,8 @@ import { Game, makeCommandGroup, makeInfantry, type Point, type Terrain } from "
 import { askAttackerFire, LIFTED_CLEAR_M } from "./askedCompany.js";
 import { chartMeasure, chartOf, isChart, type ChartMeasure } from "./chart.js";
 import { DRAWN_MEANING_HE } from "./chartText.js";
-import { ScriptedCompany, type CompanyTriggerLine } from "./company.js";
+import { ScriptedCompany, triggerWeaponsOf, type CompanyTriggerLine } from "./company.js";
+import { orderProblemHe } from "./debriefText.js";
 import type { Question } from "./companyQuestions.js";
 import { drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { orderTriggerLines } from "./orderTask.js";
@@ -49,6 +50,19 @@ describe("the trigger line: in the order", () => {
     expect(codes({ kind: "triggerLine" } as ControlMeasure)).toEqual(["measureNoPlace"]);
     expect(codes(trigger(300, { weapon: "rifle" } as unknown as Partial<Extract<ControlMeasure, { kind: "triggerLine" }>>))).toEqual(["shape"]);
     expect(codes(trigger(300, { platoon: "BLUE-9" }))).toEqual(["noSuchPlatoon"]);
+    // A weapon the side was not given, where the check is given the side's: it would lift nothing.
+    const guns = withM(trigger(300, { weapon: "artillery" }));
+    expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"], undefined, ["lightMortar", "mortar"]).map((p) => p.code)).toEqual(["noSuchWeapon"]);
+    expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"], undefined, ["lightMortar", "mortar", "artillery"])).toEqual([]);
+    expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+    expect(validateOrder(guns, undefined, undefined, ["mortar"]).map(orderProblemHe)).toEqual(["קו פתיחה באש: אין לצד ארטילריה"]);
+  });
+
+  it("names the weapons a side's line may lift: its allotment, the 81 mm alone with none", () => {
+    const side = (fireSupport?: ConstructorParameters<typeof Game>[0]["fireSupport"]) => triggerWeaponsOf(new Game({ seed: 1, ...(fireSupport ? { fireSupport } : {}) }), "BLUE");
+    expect(side()).toEqual(["mortar"]);
+    expect(side({ BLUE: [{ weapon: "artillery", missions: 4, roundsForEffect: 6, tubes: 6 }, { weapon: "lightMortar", missions: 4, roundsForEffect: 8, tubes: 2 }] })).toEqual(["lightMortar", "artillery"]);
+    expect(side({ BLUE: [{ weapon: "heavyMortar", missions: 4, roundsForEffect: 8, tubes: 2 }] })).toEqual([]);
   });
 
   it("keeps its weapon from the chart to the order and back, and a file's chart is checked for it", () => {

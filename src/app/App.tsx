@@ -368,7 +368,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const t = setTimeout(placesNow, DRAFT_PAUSE_MS);
     return () => clearTimeout(t);
   }, [drawnKey]);
-  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces).map(orderProblemHe) : [];
+  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
   const [autoplay, setAutoplay] = useState(false);
   /**
    * The boundary being redrawn (decision 134, step 3): the chart screen with
@@ -2064,6 +2064,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onMark={(id) => setOrderChoices((c) => applyMark(c, id, placing, orderPlaces.platoons.length))}
               platoons={orderPlaces.platoons}
               {...(orderPlaces.forces ? { forces: orderPlaces.forces } : {})}
+              {...(orderPlaces.weapons ? { weapons: orderPlaces.weapons } : {})}
               objective={orderPlaces.objective}
               suggested={drawSuggestions(orderPlaces, orderChoices, { width: scn.mapWidth, height: scn.mapHeight })}
             />

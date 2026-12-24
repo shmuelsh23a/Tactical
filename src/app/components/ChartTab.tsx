@@ -37,7 +37,7 @@ import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
 import { TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
-import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease } from "../order.js";
+import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type TriggerWeapon } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
@@ -73,6 +73,8 @@ interface ChartTabProps {
   platoons: readonly string[];
   /** The side's squads and other forces, each of which may have an axis of advance of its own (decision 134, step 4); only the platoons are offered without it. */
   forces?: readonly string[];
+  /** The weapons the side's trigger lines may name (`triggerWeaponsOf`); absent: all three, the order check deciding. */
+  weapons?: readonly TriggerWeapon[];
   /** Where the company is sent — the tasking's place for the enemy, or the drawn objective's centre: what a fire position's arrows point at. */
   objective: Point;
   /** "Start from the game's suggestions" (decision 134, step 2): the chart with the form's measures drawn on it, to move. Absent: nothing to add. */
@@ -744,7 +746,8 @@ export function ChartTab(props: ChartTabProps) {
                   }
                 >
                   <option value="">{TRIGGER_ALL_HE}</option>
-                  {TRIGGER_WEAPONS.map((w) => (
+                  {/* The side's own, and one chosen before that it lacks, so the order's refusal names what is shown. */}
+                  {TRIGGER_WEAPONS.filter((w) => (props.weapons ?? TRIGGER_WEAPONS).includes(w) || w === selected.weapon).map((w) => (
                     <option key={w} value={w}>
                       {TRIGGER_WEAPON_HE[w]}
                     </option>

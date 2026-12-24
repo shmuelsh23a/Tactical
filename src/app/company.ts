@@ -1,6 +1,7 @@
 import { MEDIUM_MG_BANDS, SMALL_ARMS_BANDS, distance, enemySuppressionLevel, suppressionLevel, type Game, type Point, type Side, type Terrain, type Unit } from "../engine/index.js";
 import { bestVantages, nearestDeadGround } from "./deadGround.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
+import { TRIGGER_WEAPONS, type TriggerWeapon } from "./order.js";
 
 /**
  * The company commander's orders to its squads for the turn (rules decision
@@ -1019,8 +1020,8 @@ export class ScriptedCompany {
    */
   crossTriggerLines(game: Game, tubes: readonly string[]): TriggerLineEvent[] {
     const out: TriggerLineEvent[] = [];
-    // The side's weapons as `tubesOf` reads them: its allotment, or the 81 mm alone where it has none.
-    const given = game.fireSupport[this.side]?.map((a) => a.weapon) ?? ["mortar"];
+    // The order check refuses such a line where it is given the side's weapons (`validateOrder`); this is for one checked without them.
+    const given: readonly string[] = triggerWeaponsOf(game, this.side);
     this.triggerLines.forEach((line, i) => {
       if (this.triggerEvents.some((e) => e.line === i) || (line.weapon && !given.includes(line.weapon))) return;
       for (const [key, us] of this.platoons(game)) {
@@ -1144,6 +1145,12 @@ export function enemyInSightNear(game: Game, side: Side, objective: Point, withi
       distance(e.position, objective) <= within &&
       (game.contactFor(side, e.id)?.lastSeenTurn ?? -Infinity) >= game.turn - 1,
   );
+}
+
+/** The weapons a side's trigger line may name (decision 134, step 4): its allotment, or the 81 mm alone where it has none, as `tubesOf` reads it. */
+export function triggerWeaponsOf(g: Game, side: Side): TriggerWeapon[] {
+  const given = g.fireSupport[side]?.map((a) => a.weapon) ?? ["mortar"];
+  return TRIGGER_WEAPONS.filter((w) => given.includes(w));
 }
 
 /** A trigger line as the company reads it (`orderTriggerLines`): where it is crossed, whose crossing counts, which weapon it lifts. */

@@ -9,6 +9,7 @@ import { orderObjective } from "./orderTask.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
 import { stateDigest, type Game } from "../engine/index.js";
 import { plannedName } from "./askedCompany.js";
+import { OrderRefused } from "./orderCommander.js";
 
 /**
  * An OPORD battle saved and resumed (decision 129's follow-up, 2026-11-30):
@@ -434,13 +435,27 @@ describe("an OPORD battle, saved and resumed", () => {
       // As then: nothing crossed, and the fires the line lifted not lifted.
       delete company.triggerEvents;
       delete company.liftedWeapons;
+      // Held short for the fires, as a plan holding short is: the line must let the assault go.
       company.firesLifted = false;
+      company.holdingShort = true;
       const back = resume(JSON.stringify(old), every);
       const next = b.g.phase === "targeting" ? b.g.turn : b.g.turn + 1;
       steps(back, 6 * (at + 1), 6 * (at + 2));
       expect(back.ordered.triggerLineEvents.map((e) => e.turn)).toEqual([next]);
       const now = (JSON.parse(save(back, every)) as Session).opord!.attacker as unknown as { asked: { company: Record<string, unknown> } };
       expect([now.asked.company.firesLifted, now.asked.company.holdingShort]).toEqual([true, false]);
+    }, 120_000);
+
+    it("refuses an order whose line lifts a weapon the side was not given, and a save whose places name one no line can", () => {
+      // telAzekaAssault gives BLUE the 60 mm and the 81 mm, no guns.
+      const guns: OrderChoices = { ...withTl, chart: [{ ...tl, weapon: "artillery" }] };
+      expect(() => start(SEED, guns)).toThrow(OrderRefused);
+      const b = start(SEED, withTl);
+      expect(b.places.weapons).toEqual(["lightMortar", "mortar"]);
+      steps(b, 0, 12);
+      const bad = JSON.parse(save(b, withTl)) as Session;
+      (bad.opord!.places as { weapons?: string[] }).weapons = ["rifle"];
+      expect(() => parseSession(JSON.stringify(bad))).toThrow(SessionError);
     }, 120_000);
 
     it("refuses a save whose crossing names a weapon a trigger line cannot", () => {

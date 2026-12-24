@@ -1414,6 +1414,7 @@ export function orderProblemHe(p: OrderProblem): string {
     postsTooMany: () => `${p.n} נקודות תצפית ל-${p.m} סיירים`,
     priorityNeverCalled: () => "מדיניות האש שנבחרה אינה יורה על מטרת עדיפות, כך שמטרה כזו רק מחזיקה משימות בצד — בחר \"ללא\", או אש לפי תורה או לפי הזדמנות",
     noSuchPlatoon: () => `אין לצד מחלקה ${p.name}`,
+    noSuchWeapon: () => `קו פתיחה באש: אין לצד ${weaponName(p.name ?? "")}`,
     securityNotOffered: () => `מחלקה ${p.name}: אבטחת אגפים ועורף עדיין לא מוצעת ביציאה`,
     supportNotTasked: () => `מחלקה ${p.name} בעמדת חיפוי באש, אך לא קיבלה משימת חיפוי`,
     attackByFireNotTasked: () => `מחלקה ${p.name} בעמדת תקיפה באש, אך לא קיבלה משימת תקיפה באש`,
