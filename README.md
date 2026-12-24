@@ -5446,8 +5446,10 @@ on the stated reasoning, still awaiting the author's word.
       באש", a task of its own beside assault, support and reserve) goes into
       its drawn position, each squad to the spot inside that sees the enemy
       best, by its axis of advance if it has one, and fires from it **to the
-      end of the battle**. It never assaults, whoever comes near, and never
-      moves up onto the objective. **It is not the assault's support**: the
+      end of the battle**. It never assaults, whoever comes near, never
+      moves up onto the objective, and its breach squad lays no charge: a
+      house in reach is another platoon's to breach, and nobody waits for
+      this one's. **It is not the assault's support**: the
       company does not wait for it to be set, and does not commit it when
       the assault is spent.
     - **Each wants the other:** the position is for a platoon given the
@@ -5459,14 +5461,22 @@ on the stated reasoning, still awaiting the author's word.
     - **Built** in `order.ts` (`OrderTask` "attackByFire", the two
       refusals), `orderTask.ts` `attackByFirePositions`, `company.ts`
       `setAttackByFire`, `askedCompany.ts` (the option), `drill.ts` (the
-      position, no assault). `jev-sim --abf <platoon>[:<m short>[:<m
-      left>]]`.
+      position, no assault, no breach: `breachMoves` and `waitsForBreach`).
+      `jev-sim --abf <platoon>[:<m short>[:<m left>]]`.
+    - **Its squads fire to 300 m**, the drill's `attackFireRange`, and its
+      machine guns to 800 m: the chart's card says so, from the drill's
+      own figures, so a position drawn further out is known to be for the
+      machine guns.
     - **Measured** (docs/balance.md, *The attack-by-fire position*): plans
       B and D, their support platoon given the task instead, its position
       120 by 80 m. 300 m short on the line of attack: −5.6 and −3.3 points
       (±6.9). 300 m short and 250 m to the left, or 400 m short: from −11
-      to −15. The assault goes in without the fire it waited for, as
-      doctrine has it: the measure is not for the assault's support.
+      to −15. On the line, the assault goes in without the fire it waited
+      for, as doctrine has it: the measure is not for the assault's
+      support. Further out it is also the rifles' reach: both positions
+      stand about 390 m from the objective, and the squads open at 300 m.
+      More battles run out of time (plan D near: 26 of 400, against 3): a
+      spent assault has no one to commit.
     - **⚠️ Ours:**
       - **After the objective is taken** it stays where it is: doctrine says
         nothing of it. A base of fire moves up (step 14b); this does not.
@@ -5476,7 +5486,19 @@ on the stated reasoning, still awaiting the author's word.
       - **The effect the commander must state** ("such as neutralize, fix,
         or disrupt", B-3) is not modelled: it fires as a base of fire does.
       - **In the battle** the commander may still move it to another task
-        when it is hit, as any platoon; not back to this one.
+        when it is hit, as any platoon; not back to this one. If it is the
+        last platoon that can fight, it is not asked (`go.platoon` is asked
+        only with more than one), and it assaults by default, as a support
+        platoon does.
+    - **An older save or recording** with this position drawn is now
+      refused, as with the measures before it: until now the position was
+      drawn only, whatever the platoon's task, and now an order with it but
+      without the task is refused (`attackByFireNotTasked`), so the save
+      ends as one that does not replay.
+    - **Known, not fixed here:** a support or reserve platoon's breach
+      squad still goes to a house in reach and lays its charge, and there
+      goes on to assault. That predates this measure, and changing it
+      changes every battle with houses: a decision of its own.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

@@ -1597,6 +1597,7 @@ function followers(game: Game, task: DrillTask, drill: SquadDrill, byAxis: AxisE
       !state?.fellBack.has(u.id) &&
       !(drill.breakContact && state && readyShare(u, state) < drill.breakContact.readyShareBelow) &&
       (company?.platoonTasks?.get(platoon) ?? "assault") !== "support" &&
+      company?.platoonTasks?.get(platoon) !== "attackByFire" &&
       platoonOf(u.id) === platoon &&
       // Nor one that goes by the house's defender on its axis of advance (decision 134, step 4).
       !byAxis.goesBy(u, defenderId);
@@ -1876,6 +1877,17 @@ function farFlankOnly(game: Game, u: Unit, task: DrillTask, enemies: Unit[], cle
  * drawn before the team existed, and without this the team fell to the
  * default task, "assault", whatever its squad was doing (drill audit, A3).
  */
+/**
+ * Whether `id` is of a platoon on the attack-by-fire task (decision 134, step
+ * 4): it fires from its position "without closing with the enemy" (FM 3-90
+ * (2023) para B-3), so nothing of the drill sends it on, its breach squad
+ * included.
+ */
+function attacksByFire(company: CompanyOrders | undefined, id: string): boolean {
+  const k = platoonIn(company, id);
+  return k !== undefined && company?.platoonTasks?.get(k) === "attackByFire";
+}
+
 export function platoonIn(company: CompanyOrders | undefined, id: string): string | undefined {
   for (let k: string | undefined = id; k !== undefined; ) {
     const p = company?.platoonOf?.get(k);
@@ -3656,7 +3668,7 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
       // Nor onto one it goes by on its axis of advance (the author, 2026-12-23).
       !byAxis.goesBy(u, e.id) &&
       // A house whose breach is being made is gone into by it, once it is set (`breach`).
-      !(task.attacking && waitsForBreach(game, state, side, u, e, !!task.company?.hold));
+      !(task.attacking && waitsForBreach(game, state, side, u, e, !!task.company?.hold, task.company));
     const bestTarget = () => {
       const best = pickTarget(u, mine, axisOf(u, task), drill, reach, hurting, game, sectorOf(task, u));
       if (!best || !byAxis.goesBy(u, best.id)) return best;
@@ -3862,6 +3874,12 @@ function breachMoves(
   };
   for (const u of forces) {
     if (!u.breachElement || u.kind !== "infantry" || scouts.has(u.id)) continue;
+    // Its platoon attacks by fire: it lays no charge, and a job given before the task is let go — the house is
+    // not given up, another breach squad may take it.
+    if (attacksByFire(task.company, u.id)) {
+      state.breachJobs.delete(u.id);
+      continue;
+    }
     let job = state.breachJobs.get(u.id);
     if (!inPlay(u) || game.interior.inFight(u.id)) {
       if (job) giveUp(u, job);
@@ -3960,7 +3978,7 @@ function buildingCentre(h: MapObject): Point {
  * set, and the breach squad itself until the hole is blown — it does not
  * clear (the author, 2026-11-19).
  */
-function waitsForBreach(game: Game, state: DrillState | undefined, side: Side, u: Unit, target: Unit, holding: boolean): boolean {
+function waitsForBreach(game: Game, state: DrillState | undefined, side: Side, u: Unit, target: Unit, holding: boolean, company: CompanyOrders | undefined): boolean {
   if (!state) return false;
   const h = breachableHouse(game, state, side, target);
   if (!h) return false;
@@ -3978,6 +3996,14 @@ function waitsForBreach(game: Game, state: DrillState | undefined, side: Side, u
   if (holding) return false;
   return game.units.some(
     (s) =>
-      s.side === side && s.breachElement && !taken.has(s.id) && (s.breachingCharges ?? 0) > 0 && inPlay(s) && !game.interior.inFight(s.id) && breachFace(game, h, s, []) !== undefined,
+      s.side === side &&
+      s.breachElement &&
+      !taken.has(s.id) &&
+      (s.breachingCharges ?? 0) > 0 &&
+      inPlay(s) &&
+      !game.interior.inFight(s.id) &&
+      // A squad of a platoon attacking by fire is given none (`breachMoves`): nobody waits for it.
+      !attacksByFire(company, s.id) &&
+      breachFace(game, h, s, []) !== undefined,
   );
 }

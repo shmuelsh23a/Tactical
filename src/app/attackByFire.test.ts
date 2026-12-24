@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Game, makeInfantry, pointInPolygon, type Point, type Terrain } from "../engine/index.js";
+import { Game, makeInfantry, pointInPolygon, type MapObject, type Point, type Terrain } from "../engine/index.js";
 import { insideAxis, type Axis } from "./axisOfAdvance.js";
 import { ScriptedCompany, type CompanyOrders } from "./company.js";
-import { DOCTRINAL_DRILL, DrillState, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
+import { DOCTRINAL_DRILL, DrillState, REFERENCE_DRILL, designateBreachSquads, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
 import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure, type OrderTask } from "./order.js";
+import { DRAWN_MEANING_HE } from "./chartText.js";
 import { orderTask } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 
@@ -45,6 +46,12 @@ describe("the attack-by-fire position: in the order", () => {
     expect(codes(withM({}, abf("BLUE-1")))).toEqual(["attackByFireNotTasked"]);
     expect(codes(withM({ "BLUE-1": "support" }, abf("BLUE-1")))).toEqual(["attackByFireNotTasked"]);
     expect(codes(withM({ "BLUE-1": "attackByFire" }))).toEqual(["attackByFireNoPosition"]);
+  });
+
+  it("tells the player on the chart how far its squads and machine guns fire from it, as the drill does", () => {
+    expect(DRAWN_MEANING_HE.attackByFirePosition).toContain(`הכיתות יורות עד ${REFERENCE_DRILL.attackFireRange} מ'`);
+    expect(REFERENCE_DRILL.machineGuns).toBeDefined();
+    expect(DRAWN_MEANING_HE.attackByFirePosition).toContain(`המקלעים עד ${REFERENCE_DRILL.machineGuns!.range} מ'`);
   });
 
   it("reaches the drill as its platoon's outline", () => {
@@ -173,5 +180,69 @@ describe("the attack-by-fire position: the drill's fire", () => {
     const clear = { x: 260, y: 610 };
     expect(shoot("attackByFire", { x: 150, y: 400 }, [near, clear])).toEqual(["fire R2"]);
     expect(shoot("assault", { x: 150, y: 400 }, [near, clear])).toEqual(["fire R1"]);
+  });
+});
+
+describe("the attack-by-fire position: a house in reach", () => {
+  // An enemy in a house east of the way up; BLUE-1's squads beside it, BLUE-2's further back.
+  const house: MapObject = { id: "house", kind: "building", height: 6, footprint: { shape: "polygon", points: [{ x: 60, y: 300 }, { x: 76, y: 300 }, { x: 76, y: 312 }, { x: 60, y: 312 }] } };
+  const area: Point[] = [
+    { x: -20, y: 250 },
+    { x: 45, y: 250 },
+    { x: 45, y: 330 },
+    { x: -20, y: 330 },
+  ];
+  function field(job: "attackByFire" | "assault", blue: Record<string, Point>, breach: (g: Game) => void) {
+    const g = new Game({ seed: 3, trackIntel: false, enforceC2: false, terrain: { objects: [house] } });
+    for (const [id, at] of Object.entries(blue)) g.addUnit(makeInfantry(id, "BLUE", "squad", at, 9));
+    g.addUnit(makeInfantry("R", "RED", "squad", { x: 68, y: 306 }, 9));
+    breach(g);
+    g.beginTurn();
+    const company: CompanyOrders = {
+      scouts: new Map(),
+      scoutsLieUp: true,
+      hold: false,
+      waitAt: new Map(),
+      fallBackTo: start,
+      platoonOf: new Map(Object.keys(blue).map((id) => [id, id.slice(0, id.lastIndexOf("-"))])),
+      platoonTasks: new Map([["BLUE-1", job]]),
+    };
+    const task: DrillTask = { side: "BLUE", attacking: true, objective: { x: 68, y: 306 }, company, attackByFirePositions: { "BLUE-1": area } };
+    return { g, task, state: new DrillState() };
+  }
+  const squads = { "BLUE-1-1": { x: 30, y: 300 }, "BLUE-1-2": { x: 30, y: 290 }, "BLUE-2-1": { x: 20, y: 200 }, "BLUE-2-2": { x: 10, y: 200 } };
+
+  it("lays no charge on it: its breach squad stays in the position, and another platoon's goes", () => {
+    const run = (job: "attackByFire" | "assault") => {
+      const { g, task, state } = field(job, squads, (game) => void designateBreachSquads(game, "BLUE", trained));
+      const way: Point[] = [];
+      for (let t = 0; t < 6; t++) {
+        g.advanceToPhase("movement");
+        drillMovement(g, task, trained, state);
+        way.push({ ...g.getUnit("BLUE-1-2")!.position });
+        // The house is BLUE-2's to breach once BLUE-1's squad is not (one squad a house).
+        if (t === 0 && job === "attackByFire") expect([...state.breachJobs.keys()].some((id) => id.startsWith("BLUE-2-"))).toBe(true);
+        g.advanceToPhase("initiative");
+      }
+      return { jobs: [...state.breachJobs.keys()], way };
+    };
+    const byFire = run("attackByFire");
+    expect(byFire.jobs.filter((id) => id.startsWith("BLUE-1-"))).toEqual([]);
+    expect(byFire.way.every((p) => pointInPolygon(p, area))).toBe(true);
+    // On the assault, the same squad goes to the wall.
+    expect(run("assault").way.some((p) => !pointInPolygon(p, area))).toBe(true);
+  });
+
+  it("holds nobody's assault on the house for a charge its breach squad will never lay", () => {
+    // Only BLUE-1's squad can breach; BLUE-2-1 is close enough to assault the house's defender.
+    const assaulted = (job: "attackByFire" | "assault") => {
+      const { g, task, state } = field(job, { "BLUE-1-1": { x: 30, y: 300 }, "BLUE-1-2": { x: 30, y: 290 }, "BLUE-2-1": { x: 50, y: 296 } }, (game) => void game.designateBreachElement("BLUE-1-2"));
+      g.advanceToPhase("combat");
+      const did: string[] = [];
+      drillCombat(g, task, trained, state, { assaulted: (u) => u.id === "BLUE-2-1" && did.push("assault") });
+      return did;
+    };
+    expect(assaulted("attackByFire")).toEqual(["assault"]);
+    expect(assaulted("assault")).toEqual([]);
   });
 });

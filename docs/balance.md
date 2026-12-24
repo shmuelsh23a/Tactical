@@ -6638,12 +6638,12 @@ BLUE-1:<m short>:<m left> --tally --n 200`, seeds 1000–1199 and
 BLUE-1 is on support: given the attack-by-fire task instead, its position
 120 by 80 m centred there, and its support-by-fire position dropped.
 
-| BLUE-1 | Plan B | Plan D |
-|---|---|---|
-| on support, as written | 48.8% | 47.0% |
-| attacking by fire, 300 m short, on the line of attack | 43.2% | 43.8% |
-| 300 m short, 250 m to the left | 35.0% | 32.2% |
-| 400 m short | 36.0% | 35.8% |
+| BLUE-1 | Plan B | Plan D | Out of time, B / D (of 400) |
+|---|---|---|---|
+| on support, as written | 48.8% | 47.0% | 2 / 3 |
+| attacking by fire, 300 m short, on the line of attack | 43.2% | 43.8% | 7 / 26 |
+| 300 m short, 250 m to the left | 35.0% | 32.2% | 7 / 8 |
+| 400 m short | 36.0% | 35.8% | 16 / 19 |
 
 - **It costs where the assault counts on it**: on the line of attack, −5.6
   and −3.3, inside the noise; out on the flank or further back, −11 to −15.
@@ -6651,9 +6651,20 @@ BLUE-1 is on support: given the attack-by-fire task instead, its position
   moves up when the objective falls. That is the measure's doctrine (B-3:
   "not done in conjunction with a maneuvering force"), not a fault: a
   platoon that is to support the assault is given support.
-- Why the flank and the far position cost more than the near one: not
-  traced. Both are about 390 m from the objective, at the edge of the
-  400 m the drill fires at.
+- **More battles run out of time**, most on plan D near (26 of 400, against
+  3 as written): a spent assault has no one to commit, since this platoon is
+  never sent in. Not traced further.
+- **Why the flank and the far position cost more than the near one: the
+  rifles' reach.** This drill's squads open fire at 300 m
+  (`attackFireRange`; 400 m is the plain script's), and only the machine
+  guns reach 800 m. Both positions stand about 390 m from the objective. A
+  trace in review (plan D, 20 battles from seed 1000) counted BLUE-1's rifle
+  squads' shots: 672 on support as written, 529 at 300 m short on the line,
+  215 at 250 m left (6 battles with none), 233 at 400 m short. The card now
+  says how far each fires.
+- Measured before the fix that keeps its breach squad in the position
+  (README, *Step 4, the attack-by-fire position*): `telAzekaAssault` has no
+  buildings, so the figures are the same.
 
 ## The probable line of deployment, built and measured, 2026-12-24 (decision 134, step 4)
 

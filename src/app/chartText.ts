@@ -1,6 +1,7 @@
 import type { BypassSize } from "./axisOfAdvance.js";
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
+import { REFERENCE_DRILL } from "./drill.js";
 import { PD_OFF_LINE_M, type FscmType, type HoldRelease } from "./order.js";
 
 /**
@@ -123,7 +124,7 @@ export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
     "הכוחות המסתערים אינם חוצים את הקו עד שהכוחות המסייעים ערוכים לירי מעמדותיהם, או עד שחלפו 6 תורות של המתנה. ערוכים — ממשיכים בלי לעצור. מי שנעצר לפניו — בעמדת ההסתערות, או 200 מ' מהאויב — נעצר שם.",
   supportByFirePosition: "המחלקה המסייעת נכנסת לעמדה ונשארת בתוכה, כל כיתה בנקודה שרואה את האויב הכי טוב. למחלקה במשימת סיוע בלבד.",
   attackByFirePosition:
-    "המחלקה נכנסת לעמדה ויורה ממנה על האויב עד סוף הקרב, כל כיתה בנקודה שרואה אותו הכי טוב — אינה מסתערת ואינה עולה ליעד. אינה מחפה על ההסתערות, וההסתערות אינה ממתינה לה. למחלקה במשימת תקיפה באש בלבד.",
+    `המחלקה נכנסת לעמדה ויורה ממנה על האויב עד סוף הקרב, כל כיתה בנקודה שרואה אותו הכי טוב — אינה מסתערת ואינה עולה ליעד ואינה פורצת לבית. אינה מחפה על ההסתערות, וההסתערות אינה ממתינה לה. הכיתות יורות עד ${REFERENCE_DRILL.attackFireRange} מ' מהאויב, המקלעים עד ${REFERENCE_DRILL.machineGuns?.range ?? REFERENCE_DRILL.attackFireRange} מ'. למחלקה במשימת תקיפה באש בלבד.`,
   axisOfAdvance:
     "הכוחות נעים בתוך רוחב הציר, מתחילתו ועד קצה החץ, ויוצאים ממנו רק כשהם קרובים לאויב שהם מסתערים עליו. אויב שעוקפים — יורים עליו בטווח ואין מסתערים. יחידה בלי ציר משלה נעה בציר של הממונה עליה. הציר בא במקום נקודות הציון שלצדו.",
   directionOfAttack:
