@@ -175,10 +175,6 @@ describe("a squad's grenadiers (rules decision 45)", () => {
 });
 
 /**
- * Reconnaissance (rules decision 52): the squad nearest the objective goes
- * ahead scouting on hold-fire; the rest wait until it has found something.
- */
-/**
  * How a squad carries out its company's reconnaissance orders (rules
  * decisions 52–54). Which squads scout and when the rest go are the
  * company's (`company.test.ts`); how a scout bounds, looks, holds its fire

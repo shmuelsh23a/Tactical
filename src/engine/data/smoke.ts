@@ -1,8 +1,4 @@
 /**
- * Smoke / obscuration (עשן). Duration in turns by delivery means.
- * Rule: no firing into or through smoke.
- */
-/**
  * `grenade` is the hand-thrown pot (רימון), `rifleGrenade` smoke fired from a
  * squad's launcher (Battle Drill 2's screening smoke, the drill's grenadiers).
  * The two were one source until 2026-10-20, when a hand grenade had to be
@@ -10,6 +6,10 @@
  */
 export type SmokeSource = "grenade" | "rifleGrenade" | "mortar" | "artillery";
 
+/**
+ * Smoke / obscuration (עשן). Duration in turns by delivery means.
+ * Rule: no firing into or through smoke.
+ */
 export const SMOKE_DURATION_TURNS: Record<SmokeSource, number> = {
   grenade: 1, // רימון
   rifleGrenade: 1, // ours (⚠️): as the hand pot

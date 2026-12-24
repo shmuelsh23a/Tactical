@@ -187,3 +187,29 @@ describe("the third-party data carve-out", () => {
     expect(licence).toContain("SRTM");
   });
 });
+
+/**
+ * A doc comment belongs to the declaration under it. Code slipped in between
+ * the two leaves the old comment on top of the new one's, describing whatever
+ * the editor or the next reader takes it to describe: three reviews in a row
+ * (2026-12-24) caught one by eye, in `drill.ts`, `tools/jev-sim.ts` and
+ * `chartText.ts`, and the tree then held 31 more. Two doc comments in a row
+ * are refused, in `src/` and in `tools/` (which ESLint does not read).
+ */
+describe("doc comments: one to a declaration", () => {
+  const TOOLS = fileURLToPath(new URL("../tools", import.meta.url));
+  const tools = readdirSync(TOOLS)
+    .filter((entry) => /\.(tsx?|mjs)$/.test(entry))
+    .map((entry) => ({ rel: `tools/${entry}`, text: readFileSync(join(TOOLS, entry), "utf8") }));
+
+  it("reads the tools as well as the source", () => {
+    expect(tools.map((f) => f.rel)).toContain("tools/jev-sim.ts");
+  });
+
+  it("never puts a doc comment straight after another", () => {
+    const stacked = [...files.map((f) => ({ ...f, rel: `src/${f.rel}` })), ...tools].flatMap(({ rel, text }) =>
+      [...text.matchAll(/\*\/[ \t]*\r?\n[ \t]*\/\*\*/g)].map((m) => `${rel}:${text.slice(0, m.index).split("\n").length}`),
+    );
+    expect(stacked, "a doc comment orphaned by code inserted under it: move it to its declaration, or merge the two").toEqual([]);
+  });
+});

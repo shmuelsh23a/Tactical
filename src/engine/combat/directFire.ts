@@ -99,13 +99,6 @@ export interface FriendlyHit {
 }
 
 /**
- * Resolve direct ballistic fire from `attacker` at `target`.
- *
- * Mechanics (ירי קליעי): each fit shooter independently rolls against the
- * range-banded hit chance, modified by the target's cover and movement. Every
- * hit inflicts 1d4 damage. Small-arms fire has no effect on armoured vehicles.
- */
-/**
  * Through the windows of a fight inside (rules decision 98): the engine's to
  * set, never a caller's, so it is not part of `DirectFireOptions`, which a
  * recording journals.
@@ -123,6 +116,13 @@ export interface WindowFireOptions {
   atRisk?: readonly AtRisk[];
 }
 
+/**
+ * Resolve direct ballistic fire from `attacker` at `target`.
+ *
+ * Mechanics (ירי קליעי): each fit shooter independently rolls against the
+ * range-banded hit chance, modified by the target's cover and movement. Every
+ * hit inflicts 1d4 damage. Small-arms fire has no effect on armoured vehicles.
+ */
 export function resolveDirectFire(
   rng: Rng,
   attacker: Unit,

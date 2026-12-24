@@ -8,8 +8,9 @@ import type { Facing } from "./interior/floorPlan.js";
 /** The two combatant sides. The umpire (מנחה) is not a combatant. */
 export type Side = "RED" | "BLUE";
 
-/** Echelon levels referenced by the command-and-control table (פו"ש). */
 /**
+ * Echelon levels referenced by the command-and-control table (פו"ש).
+ *
  * `team` is a fire team: a force a commander has made out of part of
  * another one (`Game.detachTeam`, rules decision 89), which from that
  * moment is a force like any other. It is below `squad` because that is
@@ -222,7 +223,6 @@ export interface Unit {
   cover: CoverState;
   /** Protection it holds without digging — terrain, or a prepared position. */
   baseCover: CoverState;
-  /** True while the force is working on its camouflage (הסוואה). */
   /**
    * The force is a machine gun team: it carries a crew-served **medium
    * machine gun** and fires `MEDIUM_MG_BANDS` out to the published 800 m
@@ -230,6 +230,7 @@ export interface Unit {
    * fires נק"ל\u05deקלעים like any other infantry.
    */
   mediumMg?: boolean;
+  /** True while the force is working on its camouflage (הסוואה). */
   camouflaging: boolean;
   /** True while the force is scouting (סיור): looks better, walks only. */
   scouting: boolean;

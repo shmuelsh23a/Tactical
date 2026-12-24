@@ -79,11 +79,6 @@ const gaitHe: Record<MovementMode, string> = { normal: "קצב רגיל", run: "
 const term = (dict: Record<string, string>, key: string) => dict[key] ?? key;
 
 /**
- * Why an action or an order came to nothing, in Hebrew. Shared by the live log
- * and the debrief so a refusal reads the same in both — the engine's reasons
- * are English identifiers and are never shown raw.
- */
-/**
  * An engine refusal a player can meet while planning or calling fire (rules
  * decisions 37 and 38), in the player's language. The engine words its
  * refusals for whoever calls it; these are said here once, like `reasonHe`.
@@ -157,6 +152,11 @@ export function friendlyRiskHe(names: readonly string[]): string {
   return `סכנת ירי דו-צדדי — בקרבת המטרה או קו הירי: ${names.join(", ")}`;
 }
 
+/**
+ * Why an action or an order came to nothing, in Hebrew. Shared by the live log
+ * and the debrief so a refusal reads the same in both — the engine's reasons
+ * are English identifiers and are never shown raw.
+ */
 export function reasonHe(reason?: string): string {
   switch (reason) {
     // …a shot that could not be taken
@@ -476,16 +476,6 @@ export function executionVisibleTo(done: StandingOrderExecution, lens: Lens): bo
 }
 
 /**
- * Losses as they are *reported* rather than counted (rules decision 13).
- *
- * The umpire has the whole picture and reads exact numbers. A force looking at
- * an enemy across 200 m does not count the bodies: it sees roughly what its
- * fire did, and says so. Own losses stay exact — a commander is told what his
- * own casualty state is.
- *
- * Bands are ⚠️ chosen, not from the document.
- */
-/**
  * What a round did to the building it struck (rules decision 76), and
  * whether it went in through a window, a slit or the roof (decision 77).
  * A building is ground both sides look at, so the words are the same for
@@ -623,6 +613,16 @@ export function describeInteriorPlan(plan: InteriorPlan): string {
   return parts.length ? parts.join(" · ") : "כברירת המחדל";
 }
 
+/**
+ * Losses as they are *reported* rather than counted (rules decision 13).
+ *
+ * The umpire has the whole picture and reads exact numbers. A force looking at
+ * an enemy across 200 m does not count the bodies: it sees roughly what its
+ * fire did, and says so. Own losses stay exact — a commander is told what his
+ * own casualty state is.
+ *
+ * Bands are ⚠️ chosen, not from the document.
+ */
 export function casualtyReport(casualties: number, exact: boolean): string {
   if (exact) return `${casualties} נפגעים`;
   if (casualties === 0) return "ללא נפגעים שנצפו";
@@ -1205,11 +1205,6 @@ export function recordingDriftNote(firstDivergence: number): string {
 }
 
 /**
- * A file that could not be opened for review at all. Anything that is not a
- * `RecordingLoadError` — which `readRecording` should never let out — is
- * still said in Hebrew rather than passing an engine's English to a player.
- */
-/**
  * Why the battle saved in this browser could not be picked up again. The
  * save is set aside when this is said, so the picker opens clean.
  */
@@ -1225,6 +1220,11 @@ export function sessionProblemHe(problem: SessionProblem): string {
   }
 }
 
+/**
+ * A file that could not be opened for review at all. Anything that is not a
+ * `RecordingLoadError` — which `readRecording` should never let out — is
+ * still said in Hebrew rather than passing an engine's English to a player.
+ */
 export function recordingLoadFailed(err: unknown): string {
   return `טעינת ההקלטה נכשלה: ${
     err instanceof RecordingLoadError ? loadProblemHe(err.problem) : "לא ניתן לקרוא את הקובץ"

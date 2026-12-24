@@ -672,17 +672,17 @@ export interface MoraleContext {
   nerveInOpen?: number;
 }
 
-/**
- * A force in position: it did not move this turn, and it is behind something
- * — the ground, a building, a hole it dug or a position it prepared. Read at
- * the morale step, before the turn's flags are cleared.
- */
 /** What a force's cover makes of the nerve the enemy's fire costs it (rules decision 64). */
 export function fireNerveFactor(unit: Unit, open: number = NERVE_BY_COVER.none): number {
   if (unit.cover === "full") return unit.baseCover === "full" ? NERVE_BY_COVER.roof : NERVE_BY_COVER.full;
   return unit.cover === "partial" ? NERVE_BY_COVER.partial : open;
 }
 
+/**
+ * A force in position: it did not move this turn, and it is behind something
+ * — the ground, a building, a hole it dug or a position it prepared. Read at
+ * the morale step, before the turn's flags are cleared.
+ */
 export function inPosition(unit: Unit): boolean {
   return unit.movedThisTurn === 0 && unit.cover !== "none";
 }

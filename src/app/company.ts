@@ -93,9 +93,6 @@ export interface CompanyOrders {
  * base of fire (close to small-arms reach of the enemy and fire from there);
  * stay back in reserve; halt and go to ground where it is; or pull back to
  * the start line.
- */
-/**
- * What a platoon does once the company has gone.
  *
  * `security` is the drill's own (Battle Drill 2 step 10: the squads not in
  * contact "take up covered and concealed positions **in place** and observe

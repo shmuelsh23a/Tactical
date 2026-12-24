@@ -299,10 +299,6 @@ export interface Lessons {
 }
 
 /**
- * Work the lessons out over the first `upTo` actions, so scrubbing the timeline
- * shows the picture as it stood at that point rather than only at the end.
- */
-/**
  * Every covering-fire shot an outcome carries, wherever it hangs. A reaction
  * is reported by the action that provoked it, and that can be a bound, a shot,
  * an assault, or a bound taken under standing orders (rules decision 18).
@@ -322,6 +318,10 @@ function coveringFireIn(outcome: ActionOutcome): CoveringFireResult[] {
   }
 }
 
+/**
+ * Work the lessons out over the first `upTo` actions, so scrubbing the timeline
+ * shows the picture as it stood at that point rather than only at the end.
+ */
 export function lessonsFor(
   side: Side,
   upTo: number,

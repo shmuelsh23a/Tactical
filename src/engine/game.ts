@@ -308,7 +308,6 @@ export interface Reinforcement extends ReinforcementOption {
   turn: number;
 }
 
-/** A fire mission called in (rules decision 34): adjusting, then fired for effect. */
 /**
  * How a call for fire asks for its rounds (rules decision 39): `adjust` walks
  * single rounds onto the mark before firing for effect, `effect` fires for
@@ -317,6 +316,7 @@ export interface Reinforcement extends ReinforcementOption {
  */
 export type FireMethod = "adjust" | "effect";
 
+/** A fire mission called in (rules decision 34): adjusting, then fired for effect. */
 export interface FireMission {
   id: string;
   side: Side;
@@ -922,10 +922,6 @@ export interface ReceivedFire {
   firerId?: string;
 }
 
-/**
- * The hotseat game engine: owns the full (umpire's) game state and drives the
- * turn/phase loop. Player actions are validated against the current phase.
- */
 /** A shot refused for want of a sight line: the words the resolvers use. */
 const NO_LINE_OF_SIGHT = "no line of sight";
 
@@ -941,6 +937,10 @@ interface WindowExchange {
   window?: string;
 }
 
+/**
+ * The hotseat game engine: owns the full (umpire's) game state and drives the
+ * turn/phase loop. Player actions are validated against the current phase.
+ */
 export class Game {
   readonly seed: number;
   readonly rng: Rng;
@@ -1646,10 +1646,6 @@ export class Game {
     }
   }
 
-  /**
-   * Snapshot this game as a replayable recording — seed plus the action log.
-   * Feed it to {@link replayGame} to reconstruct the game exactly.
-   */
   /** The allotments as given, without what reinforcements brought (decision 122): a replay brings that again. */
   private recordedFireSupport(): Partial<Record<Side, FireAllotment[]>> {
     const out: Partial<Record<Side, FireAllotment[]>> = {};
@@ -1659,6 +1655,10 @@ export class Game {
     return out;
   }
 
+  /**
+   * Snapshot this game as a replayable recording — seed plus the action log.
+   * Feed it to {@link replayGame} to reconstruct the game exactly.
+   */
   toRecording(): GameRecording {
     return {
       version: 1,
@@ -2629,6 +2629,11 @@ export class Game {
     return best;
   }
 
+  /** Every point a side is on the mark at, registered or earned — copies. */
+  get marksHeld(): RegisteredTarget[] {
+    return cloneForRecord(this.onTheMark);
+  }
+
   /**
    * Whether `side`'s `weapon` is on the mark within reach of `aim` — a round
    * of its own landed on the mark within {@link ADJUSTMENT_RADIUS_M} of it, or
@@ -2637,11 +2642,6 @@ export class Game {
    * shot (rules decision 17). It does not follow the aim: a target that moves
    * out of reach has to be adjusted onto again.
    */
-  /** Every point a side is on the mark at, registered or earned — copies. */
-  get marksHeld(): RegisteredTarget[] {
-    return cloneForRecord(this.onTheMark);
-  }
-
   isOnTheMark(side: Side, weapon: string, aim: Point): boolean {
     return this.onTheMark.some(
       (e) => e.side === side && e.weapon === weapon && distance(e.at, aim) <= ADJUSTMENT_RADIUS_M,
@@ -2987,16 +2987,16 @@ export class Game {
     if (observer && observer.side === side) this.raiseReadiness(observer, 3);
   }
 
-  /**
-   * Raise a force's readiness (rules decision 86): a `level` for an
-   * indication of the enemy, or straight to 3. Nothing lowers it.
-   */
   /** What a force's readiness does to its eyes (rules decision 86): 1 without the rule. */
   private alertness(u: Unit): number {
     if (!this.readiness || !this.directionalCover) return 1;
     return READINESS_SPOTTING[u.readiness ?? READINESS.default];
   }
 
+  /**
+   * Raise a force's readiness (rules decision 86): a `level` for an
+   * indication of the enemy, or straight to 3. Nothing lowers it.
+   */
   private raiseReadiness(u: Unit, to: "level" | 3): void {
     if (!this.readiness || !this.directionalCover) return;
     const now = u.readiness ?? READINESS.default;
@@ -5002,10 +5002,6 @@ export class Game {
   }
 
   /**
-   * Why a force's morale keeps it from acting, if it does: it is routing, it
-   * surrendered, or it is falling back under a withdrawal order.
-   */
-  /**
    * Heads down (rules decision 63, S2): a pinned force shoots at nothing
    * beyond `HEADS_DOWN.fireWithinM`. Undefined when it may shoot.
    */
@@ -5016,11 +5012,6 @@ export class Game {
     return distance(unit.position, target.position) > reach ? MORALE_REFUSAL.headsDown : undefined;
   }
 
-  /**
-   * How well a pinned force aims at `target` (rules decision 65): beyond
-   * close range it fires over the parapet, at `HEADS_DOWN.beyondAimFactor`.
-   * Absent when the shot is taken as any other.
-   */
   /** Heads down and fire on the move together, as one factor on the shooter's aim. */
   private aimOf(unit: Unit, target: Unit, unready = false): { aimFactor?: number } {
     const aim =
@@ -5088,6 +5079,11 @@ export class Game {
     return this.qualityGap ? qualityGapFactor(unit, target) : 1;
   }
 
+  /**
+   * How well a pinned force aims at `target` (rules decision 65): beyond
+   * close range it fires over the parapet, at `HEADS_DOWN.beyondAimFactor`.
+   * Absent when the shot is taken as any other.
+   */
   private headsDownAim(unit: Unit, target: Unit): { aimFactor?: number } {
     if (!this.headsDown || !this.pinnedFiresAtRange || suppressionLevel(unit) !== "pinned") return {};
     return distance(unit.position, target.position) > HEADS_DOWN.aimedWithinM ? { aimFactor: HEADS_DOWN.beyondAimFactor } : {};
@@ -5112,7 +5108,12 @@ export class Game {
     };
   }
 
-  /** Why a force may not act; `firingOut`, for its fire, which a force fighting inside may give through its windows (decision 98). */
+  /**
+   * Why a force may not act: its morale (it is routing, it surrendered, or it
+   * is falling back under a withdrawal order), or its fight inside a
+   * building. `firingOut`, for its fire, which a force fighting inside may
+   * give through its windows (decision 98).
+   */
   moraleRefusal(unit: Unit, firingOut = false): string | undefined {
     if (unit.surrendered) return MORALE_REFUSAL.surrendered;
     if (this.interior.inFight(unit.id) && !(firingOut && this.windowFire)) return INTERIOR_REFUSAL.fightingInside;
@@ -5121,10 +5122,6 @@ export class Game {
     return undefined;
   }
 
-  /**
-   * The share of its gait a force can make this turn: half under fire (the
-   * document's rule) or suppressed (ours) — the two are one slowing, not two.
-   */
   /**
    * The metres of flat going a force has left this turn at `mode` — what
    * `moveUnit` will allow it: its gait (a scout walks), halved under fire,
@@ -5137,6 +5134,10 @@ export class Game {
     return Math.max(0, MOVEMENT_PROFILES[gait].maxDistance * this.paceFactor(unit, gait) - unit.movedThisTurn);
   }
 
+  /**
+   * The share of its gait a force can make this turn: half under fire (the
+   * document's rule) or suppressed (ours) — the two are one slowing, not two.
+   */
   private paceFactor(unit: Unit, gait: MovementMode): number {
     const fire = unit.underFire || suppressionLevel(unit) !== "none" ? UNDER_FIRE_SPEED_MULTIPLIER : 1;
     // Its slowest man's pace at a rush, and its tired men's (rules decisions 69, 71, 82): 1 unless the game plays them.
@@ -5195,6 +5196,11 @@ export class Game {
     return men ? sum / men : 0;
   }
 
+  /** Whether a force's charge work is already lost this turn: what {@link progressChargeLaying} will find at its end. */
+  private chargeWorkLost(unit: Unit): boolean {
+    return unit.neutralized || unit.movedThisTurn > 0 || unit.firedThisTurn || this.interior.inFight(unit.id) || unit.hitThisTurn || unit.underFire;
+  }
+
   /**
    * Carry each force's charge-laying work through the end of a turn: another
    * turn banked, the charge in the ground, or the work lost (rules decision
@@ -5211,11 +5217,6 @@ export class Game {
    * would add an action the replay never took. Ids still come from the game's
    * own counter, so a replay numbers it identically.
    */
-  /** Whether a force's charge work is already lost this turn: what {@link progressChargeLaying} will find at its end. */
-  private chargeWorkLost(unit: Unit): boolean {
-    return unit.neutralized || unit.movedThisTurn > 0 || unit.firedThisTurn || this.interior.inFight(unit.id) || unit.hitThisTurn || unit.underFire;
-  }
-
   private progressChargeLaying(): ChargeWorkReport[] {
     const reports: ChargeWorkReport[] = [];
     for (const unit of this.units) {

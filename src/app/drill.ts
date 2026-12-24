@@ -398,17 +398,17 @@ export interface SquadDrill {
 export const SQUAD_GRENADIERS = RIFLE_GRENADIERS; // the engine's figure (data/explosives.ts)
 
 /**
- * The plain script the balance harness first measured with: everyone shoots
- * the nearest enemy in reach, half bound while half fire, nobody breaks
- * contact. Kept as the baseline a drill is compared against.
- */
-/**
  * A tank's main gun out to 1,500 m, and an RPG at armour out to 300 m.
  * ⚠️ Ours: the RPG-7's table runs to 700 m at 10%, but crews hold their
  * shot to about 300 m, where it hits a quarter of the time or better.
  */
 const HEAVY_WEAPONS = { tankGunRange: 1500, rpgRange: 300 } as const;
 
+/**
+ * The plain script the balance harness first measured with: everyone shoots
+ * the nearest enemy in reach, half bound while half fire, nobody breaks
+ * contact. Kept as the baseline a drill is compared against.
+ */
 export const PLAIN_SCRIPT: SquadDrill = {
   name: "plain script",
   sectorWidth: 360,
@@ -1101,11 +1101,6 @@ export function isPhaseLineEvent(x: unknown): x is PhaseLineEvent {
 }
 
 /**
- * What the drill remembers between turns: each force's strength at the start,
- * and which forces have already broken contact — a force falls back once, and
- * then holds where it fell back to.
- */
-/**
  * A squad breaking contact by the drill (rules decision 107): Break Contact,
  * TC 3-21.76 (2025), 07-SQD-D9505. One team suppresses while the other
  * bounds back, screened by smoke where it has it, then they change over,
@@ -1226,6 +1221,11 @@ function breakContact(game: Game, task: DrillTask, state: DrillState, forces: Un
   return inBreak;
 }
 
+/**
+ * What the drill remembers between turns: each force's strength at the start,
+ * and which forces have already broken contact — a force falls back once, and
+ * then holds where it fell back to.
+ */
 export class DrillState {
   private readonly strength = new Map<string, number>();
   readonly fellBack = new Set<string>();
@@ -1977,12 +1977,6 @@ const DRAWN_POST_REACHED_M = 10;
 const DRAWN_POST_GAP_M = 15;
 
 /**
- * Whether a force is at its place in a drawn position: near it and inside
- * the outline, or on the place itself (an outline too narrow to have a place
- * clear of its own edge). Near it and still outside is not there yet: the
- * position is the outline (the author, 2026-12-08).
- */
-/**
  * What a force has on record, or the force it was split off has: a fire team
  * (`X/t1`) starts from its squad's (`X`), a team split off that team from the
  * team's — one step up at a time, as {@link platoonIn} reads a platoon.
@@ -2134,6 +2128,12 @@ function nextByAxis(game: Game, task: DrillTask, state: DrillState, axes: Axis[]
   return undefined;
 }
 
+/**
+ * Whether a force is at its place in a drawn position: near it and inside
+ * the outline, or on the place itself (an outline too narrow to have a place
+ * clear of its own edge). Near it and still outside is not there yet: the
+ * position is the outline (the author, 2026-12-08).
+ */
 function atDrawnPost(at: Point, post: Point, area: readonly Point[]): boolean {
   const d = distance(at, post);
   return d <= 1 || (d <= DRAWN_POST_REACHED_M && pointInPolygon(at, area));

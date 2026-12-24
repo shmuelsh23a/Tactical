@@ -3,14 +3,6 @@ import { SCENARIOS } from "./scenario.js";
 import { angleBetween, bearingDegrees } from "../engine/index.js";
 
 /**
- * A prepared defender faces the attack it was told to expect (rules decision
- * 85): each spec's `facing` is the bearing from the position to the
- * attacker's start line — the mean of its non-command forces, the brief's
- * tasking — worked out when the spec was written. The spec carries the
- * number, so this is what notices when a start line or a position moves and
- * the facing does not.
- */
-/**
  * Battles whose defence faces the attack it expects, not the one that comes:
  * the scenario's point is the surprise, so the facing is deliberate there.
  */
@@ -20,6 +12,14 @@ const FACES_AWAY: Record<string, string> = {
   yokneamHouseReserve: "yokneamHouse with a reserve (decision 105): the house's squad faces west as there; the reserve, 88 m south of it, keeps the spec's facing 0 and is out of the facing test's question until committed",
 };
 
+/**
+ * A prepared defender faces the attack it was told to expect (rules decision
+ * 85): each spec's `facing` is the bearing from the position to the
+ * attacker's start line — the mean of its non-command forces, the brief's
+ * tasking — worked out when the spec was written. The spec carries the
+ * number, so this is what notices when a start line or a position moves and
+ * the facing does not.
+ */
 describe("prepared defenders face the attack's start line", () => {
   for (const listing of SCENARIOS.filter((s) => !(s.id in FACES_AWAY))) {
     it(listing.id, () => {

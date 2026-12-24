@@ -834,7 +834,6 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     }
   }
 
-  /** This side has planned: hand over to the next, or begin the first turn. */
   /**
    * OPORD mode: the order given. The company is built from it — its fire
    * plan registered, its planning questions answered by the order — and the
@@ -929,6 +928,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // `handleContinue` is this render's; `tick` is the game's change.
   }, [opord, autoplay, stage, tick, autoplaySpeed]);
 
+  /** This side has planned: hand over to the next, or begin the first turn. */
   function handleEndPlanning() {
     setLeaveArmed(false);
     setSelectedId(null);
@@ -1037,13 +1037,6 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     }
   }
 
-  /**
-   * What morale did as the turn closed (rules decision 19). A force's own side
-   * reads all of it — who broke, who stood up, who was rallied. The enemy
-   * reads only what it watched: a rout or a surrender the engine says it saw
-   * (`seenBy`, the same answer the debrief reads) — never how many of its
-   * men broke, and nothing of a force it had not found.
-   */
   /** The fights inside buildings as the turn closed (rules decision 96): each side its own losses counted. */
   function logInterior(reports: InteriorReport[]) {
     for (const report of reports) {
@@ -1051,6 +1044,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     }
   }
 
+  /**
+   * What morale did as the turn closed (rules decision 19). A force's own side
+   * reads all of it — who broke, who stood up, who was rallied. The enemy
+   * reads only what it watched: a rout or a surrender the engine says it saw
+   * (`seenBy`, the same answer the debrief reads) — never how many of its
+   * men broke, and nothing of a force it had not found.
+   */
   function logMorale(reports: MoraleReport[]) {
     for (const report of reports) {
       const unit = game.units.find((u) => u.id === report.unitId);
@@ -1097,13 +1097,6 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (resolved.length) checkVictory();
   }
 
-  /**
-   * What a force caught, worded for each side that is entitled to hear it
-   * (rules decisions 13 and 17): its owner reads the exact damage and count, a
-   * side watching it reads a report, and a side with no contact on it reads
-   * nothing. `by` is whose colour the line flies — the side that caused it,
-   * where there is one.
-   */
   /** The men a building killed when it came down on them (2026-10-03), to whoever may know. */
   function logCrushed(strike: { crushed?: { unitId: string; casualties: number }[] } | undefined, by: Side | undefined) {
     for (const c of strike?.crushed ?? []) {
@@ -1112,6 +1105,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     }
   }
 
+  /**
+   * What a force caught, worded for each side that is entitled to hear it
+   * (rules decisions 13 and 17): its owner reads the exact damage and count, a
+   * side watching it reads a report, and a side with no contact on it reads
+   * nothing. `by` is whose colour the line flies — the side that caused it,
+   * where there is one.
+   */
   function logLosses(
     victim: Unit,
     casualties: number,

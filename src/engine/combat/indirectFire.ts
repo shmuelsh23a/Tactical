@@ -136,12 +136,6 @@ export function resolveIndirectFire(
 }
 
 /**
- * The factor on a man's chance of being caught by a shell (rules decisions
- * 29–31): full cover by whether it has a roof, anything less by the lower of
- * its own worth and the men's posture — on their feet for the first rounds,
- * down once shelled.
- */
-/**
  * The men's posture against a shell: on their feet, or down once shelled —
  * and agile men get down quicker (rules decision 69; 0 unless the game
  * plays it).
@@ -150,6 +144,12 @@ export function postureFactor(unit: Unit, f: { standing: number; down: number })
   return unit.downUnderShelling ? f.down : f.standing + (f.down - f.standing) * quickToCover(unit);
 }
 
+/**
+ * The factor on a man's chance of being caught by a shell (rules decisions
+ * 29–31): full cover by whether it has a roof, anything less by the lower of
+ * its own worth and the men's posture — on their feet for the first rounds,
+ * down once shelled.
+ */
 export function shellFactor(unit: Unit, fuze: Fuze, underRoof: boolean, table: ShellVsMen = SHELL_VS_MEN): number {
   const f = table[fuze];
   const cover = effectiveCover(unit);

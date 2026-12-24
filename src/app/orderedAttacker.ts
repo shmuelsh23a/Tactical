@@ -259,12 +259,12 @@ export class OrderedAttacker {
     return releasePhaseLine(g, this.task, this.state, line);
   }
 
-  /** Everything that has happened at the order's phase lines, in order (decision 134, step 4). */
   /** The order's trigger lines crossed so far, in order (decision 134, step 4): its own side's to be told. */
   get triggerLineEvents(): readonly TriggerLineEvent[] {
     return this.asked.company.triggerEvents;
   }
 
+  /** Everything that has happened at the order's phase lines, in order (decision 134, step 4). */
   get phaseLineEvents(): readonly PhaseLineEvent[] {
     return this.state.phaseLineEvents;
   }

@@ -14,14 +14,14 @@ import {
 } from "./balance.js";
 import { PLAIN_SCRIPT } from "../app/drill.js";
 
+/** The plain script without its grenadiers, to measure indirect fire alone. */
+const RIFLEMEN_ONLY = { ...PLAIN_SCRIPT, grenadiers: null };
+
 /**
  * The balance harness is a tool, but a tool the suite keeps honest: a few
  * battles of every kind, so that an engine change which breaks the script
  * fails here rather than the next time somebody wants a number.
  */
-/** The plain script without its grenadiers, to measure indirect fire alone. */
-const RIFLEMEN_ONLY = { ...PLAIN_SCRIPT, grenadiers: null };
-
 describe("the balance harness", () => {
   it("plays every kind of battle at every echelon to an end, with and without morale", () => {
     for (const kind of BATTLE_KINDS) {
