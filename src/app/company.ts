@@ -91,7 +91,8 @@ export interface CompanyOrders {
 /**
  * A platoon's task once the company goes: assault the position; give it a
  * base of fire (close to small-arms reach of the enemy and fire from there);
- * stay back in reserve; halt and go to ground where it is; or pull back to
+ * attack by fire from a drawn position, never assaulting (decision 134, step
+ * 4: only a platoon the order draws one for); stay back in reserve; halt and go to ground where it is; or pull back to
  * the start line.
  *
  * `security` is the drill's own (Battle Drill 2 step 10: the squads not in

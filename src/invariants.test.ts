@@ -195,6 +195,10 @@ describe("the third-party data carve-out", () => {
  * (2026-12-24) caught one by eye, in `drill.ts`, `tools/jev-sim.ts` and
  * `chartText.ts`, and the tree then held 31 more. Two doc comments in a row
  * are refused, in `src/` and in `tools/` (which ESLint does not read).
+ * Deliberately that narrow: the TypeScript under `src/`, and the scripts at
+ * the top of `tools/` (`.ts`, `.tsx`, `.mjs`), where every case so far was.
+ * Two doc comments with a blank line between are not refused: that is a
+ * file's own header above its first declaration's, 32 of them in the tree.
  */
 describe("doc comments: one to a declaration", () => {
   const TOOLS = fileURLToPath(new URL("../tools", import.meta.url));
