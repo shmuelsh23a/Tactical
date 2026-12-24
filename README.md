@@ -5398,9 +5398,11 @@ on the stated reasoning, still awaiting the author's word.
     position" (2-171).
     - **What it does:** while the company waits for its support to be set
       (decision 114's wait), an assaulting squad short of the line stops at
-      it, not 200 m from the enemy. Once the support is set it goes on
-      without stopping there. A squad already past it waits as before, 200 m
-      short. One a company: the first drawn in force.
+      it, or wherever it is held first: 200 m from the enemy when the line is
+      nearer him than that, a drawn assault position short of it. Once the
+      support is set it goes on without stopping there. A squad already past
+      it waits as before, 200 m short. One a company: the first drawn in
+      force. The chart's card says so, the wait's six turns too.
     - **Built** as a line along the attack (`limitAlong`, as the FCL is):
       `orderTask.ts` `probableLineOfDeployment`, `orderDeploymentLine`;
       `company.ts` `setDeploymentLine`, `CompanyOrders.supportNotSet`;
@@ -5418,11 +5420,18 @@ on the stated reasoning, still awaiting the author's word.
       - **Deploying into the assault formation** at the line (2-166, 2-170)
         is not modelled: squads move in the drill's own formation throughout.
         Nor is a report of crossing it.
-      - **Without a support platoon** the line holds nobody: there is no
+      - **With nothing supporting the assault** — no platoon on support, no
+        scouts giving a base of fire — the line holds nobody: there is no
         support to wait for. Dismounting at it does not apply on foot.
       - **Its waiting turns count as the wait's** (decision 114's limit of
         turns): the company goes in when the support is set or the limit is
-        reached, as with no line drawn.
+        reached, as with no line drawn. So **a line drawn far out is crossed
+        with the support not set more often**: the six turns start when the
+        first squad reaches it, the support still moving up. Counted by the
+        review, 30 battles a cell, the wait ending on the limit: plan B 2
+        with none, 5 with the line 400 m short; plan D 1 and 5.
+      - **A battle saved before this with the line drawn**, which nothing
+        obeyed then, obeys it when resumed.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

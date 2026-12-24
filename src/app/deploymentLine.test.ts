@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Game, makeInfantry, type Point, type Terrain } from "../engine/index.js";
-import { SUPPORT_SET_MAX_TURNS, ScriptedCompany, type CompanyOrders } from "./company.js";
+import { HOLD_SHORT_M, SUPPORT_SET_MAX_TURNS, ScriptedCompany, type CompanyOrders } from "./company.js";
+import { DRAWN_MEANING_HE } from "./chartText.js";
 import { DOCTRINAL_DRILL, DrillState, drillMovement, limitAlong, pastLimit, type DrillTask, type SquadDrill } from "./drill.js";
-import { drawnOnlyMeasures, measuresInForce, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { orderDeploymentLine, orderHoldLine, orderTask } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 
@@ -125,6 +126,19 @@ describe("the probable line of deployment: in the order", () => {
   const A = REFERENCE_ORDERS.find((r) => r.key === "A")!.order;
   const pld = (y: number, name = "PLD"): ControlMeasure => ({ kind: "probableLineOfDeployment", line: { name, points: lineAt(y) } });
   const withM = (...ms: ControlMeasure[]): CompanyOrder => ({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, ...ms] } });
+
+  it("is refused with no line, as a phase line is: there is nothing to hold the assault at", () => {
+    const bare = { kind: "probableLineOfDeployment" } as unknown as ControlMeasure;
+    expect(validateOrder(withM(bare)).map((p) => p.code)).toEqual(["measureNoPlace"]);
+    for (const [i, points] of [[], [{ x: 0, y: 350 }]].entries())
+      expect(validateOrder(withM({ kind: "probableLineOfDeployment", line: { name: `PLD ${i}`, points } })).length, `${points.length} points`).toBeGreaterThan(0);
+    expect(validateOrder(withM(pld(350)))).toEqual([]);
+  });
+
+  it("says on the chart how long the assault waits at it, as the company does", () => {
+    expect(DRAWN_MEANING_HE.probableLineOfDeployment).toContain(`${SUPPORT_SET_MAX_TURNS} תורות`);
+    expect(DRAWN_MEANING_HE.probableLineOfDeployment).toContain(`${HOLD_SHORT_M} מ'`);
+  });
 
   it("is in force, one a company, the first drawn", () => {
     const [first, second] = [pld(350), pld(400, "PLD 2")];

@@ -6645,8 +6645,10 @@ assault waits for it.
 | 400 m short | 50.5% | 45.0% |
 
 - **No measured difference**: from −2.0 to +2.3 points against none. The
-  two seed blocks disagree on plan D at 400 m (52.0% and 38.0%), each inside
-  its block's ±7 of the pooled 45.0%.
+  two seed blocks disagree on plan D at 400 m (52.0% and 38.0%), so the
+  review played two more, seeds 3000–3199 and 4000–4199, and they were run
+  again here with the same result: none 45.0% and 50.5%, the line 53.0% and
+  49.0%. **All 800: none 47.4%, the line 400 m short 48.0%** (+0.6 ±4.9).
 - 300 m short, seeds 1000–1199 only: plan A 75.0%, plan C 68.0% (each ±6).
   Their assault does not wait for a support set, so the line holds nobody;
   what moves is noise.

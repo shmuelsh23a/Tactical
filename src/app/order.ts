@@ -717,7 +717,8 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
       else if (m.kind === "finalCoordinationLine" && typeof m.holdUntilLifted !== "boolean") shape("finalCoordinationLine.holdUntilLifted", "true or false");
       // A drawn line is where the fires are lifted for the assault (FM 3-90 A-52): one that does not hold is not a final coordination line.
       else if (m.kind === "finalCoordinationLine" && m.line !== undefined && m.holdUntilLifted !== true) shape("finalCoordinationLine.holdUntilLifted", "a drawn line always holds: true");
-      else if (m.kind === "phaseLine" && !m.line) out.push(problem("measureNoPlace", "phaseLine: no line", { kind: m.kind }));
+      // Carried out as a drawn line: with none, nothing to hold the assault at (the review of b613713).
+      else if ((m.kind === "phaseLine" || m.kind === "probableLineOfDeployment") && !m.line) out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));
       else if (m.kind === "phaseLine" && m.holdUntil !== undefined && !isHoldRelease(m.holdUntil))
         shape("phaseLine.holdUntil", `one of ${HOLD_RELEASES.join(", ")}, and for a turn a whole number from 1`);
       else if (isWayOfAdvance(m) && !Array.isArray(m.via)) out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));
