@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { telAzekaAssaultListing } from "./scenarios/telAzekaAssault.js";
 import { ComputerDefender, attackerPlan } from "./computerSide.js";
 import { buildActivations } from "./hotseat.js";
@@ -7,7 +7,7 @@ import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { defaultChoices, drawSuggestions, orderOf, type OrderChoices } from "./orderForm.js";
 import { orderObjective } from "./orderTask.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
-import { stateDigest, type Game } from "../engine/index.js";
+import { Game as GameClass, pointInPolygon, stateDigest, type Game } from "../engine/index.js";
 import { plannedName } from "./askedCompany.js";
 import { OrderRefused } from "./orderCommander.js";
 
@@ -377,6 +377,24 @@ describe("an OPORD battle, saved and resumed", () => {
       expect(() => resumeBattle(parseSession(JSON.stringify(old)), listing)).toThrow(SessionError);
       // The same save with the order it was played under goes on.
       expect(() => resumeBattle(parseSession(save(before, plain)), listing)).not.toThrow();
+    }, 120_000);
+  });
+
+  describe("with a fire support coordination measure drawn (decision 128)", () => {
+    // Over the whole enemy position, as the battle's chart draws it.
+    const area = [{ x: -200, y: 150 }, { x: 1400, y: 150 }, { x: 1400, y: 650 }, { x: -200, y: 650 }];
+    const into = (choices: OrderChoices) => {
+      const calls = vi.spyOn(GameClass.prototype, "callForFire");
+      steps(start(SEED, choices), 0, 6 * 40);
+      const n = calls.mock.calls.filter(([side, , at]) => side === "BLUE" && pointInPolygon(at, area)).length;
+      calls.mockRestore();
+      return n;
+    };
+
+    it("calls no fire into a restrictive fire area, where without it the fire goes there", () => {
+      const plain = defaultChoices(REFERENCE_ORDERS);
+      expect(into(plain)).toBeGreaterThan(0);
+      expect(into({ ...plain, chart: [...(plain.chart ?? []), { id: "f1", kind: "fscm", fscm: "restrictiveFireArea", name: "שטח מוגבל באש 1", points: area }] })).toBe(0);
     }, 120_000);
   });
 

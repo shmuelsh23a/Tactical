@@ -127,6 +127,17 @@ export type FscmType =
   | "freeFireArea"
   | "killBox";
 
+/** The fire support coordination measures drawn as a line (FM 3-09 (2024) app. B): the rest are areas. */
+export const FSCM_LINES: readonly FscmType[] = ["coordinatedFireLine", "fireSupportCoordinationLine", "restrictiveFireLine"];
+/** Every type, so a misspelt one in a file is refused. */
+export const FSCM_TYPE_LIST: readonly FscmType[] = [...FSCM_LINES, "noFireArea", "restrictiveFireArea", "freeFireArea", "killBox"];
+/**
+ * The restrictive ones (decision 128): a call into or across them is
+ * refused. The rest are permissive: the order's fire may take any mark
+ * beyond or inside them.
+ */
+export const RESTRICTIVE_FSCMS: readonly FscmType[] = ["restrictiveFireLine", "noFireArea", "restrictiveFireArea"];
+
 /**
  * The weapons a trigger line may name (FM 3-90 (2023) para A-85: "separate
  * trigger lines for each weapon or type of weapon system"): the 60 mm, the
@@ -400,6 +411,8 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
   probableLineOfDeployment: () => undefined,
   // Any number a company, each carried out (decision 134, step 4): where the fires lift as the assault crosses.
   triggerLine: () => undefined,
+  // Any number a company, each carried out (decision 128; decision 134, step 4): a line or an area, as its type is drawn.
+  fscm: () => undefined,
   // Any number a company, each carried out (decision 134, step 4).
   phaseLine: () => undefined,
   axisOfAdvance: (m) => (m.kind === "axisOfAdvance" && m.via.length > 0 && m.via.every((p) => isForm(p, "at")) ? undefined : "only an axis drawn"),
@@ -760,6 +773,9 @@ function shapeProblems(order: CompanyOrder): OrderProblem[] {
         shape("triggerLine.weapon", `one of ${TRIGGER_WEAPONS.join(", ")}; none for every weapon`);
       else if (m.kind === "triggerLine" && m.platoon !== undefined && !(typeof m.platoon === "string" && m.platoon !== "" && m.platoon.length <= MAX_NAME_LENGTH))
         shape("triggerLine.platoon", "a platoon by its name; none for any assaulting squad");
+      else if (m.kind === "fscm" && !FSCM_TYPE_LIST.includes(m.type)) shape("fscm.type", `one of ${FSCM_TYPE_LIST.join(", ")}`);
+      else if (m.kind === "fscm" && (FSCM_LINES.includes(m.type) ? !m.line || m.area !== undefined : !m.area || m.line !== undefined))
+        out.push(problem("measureNoPlace", `fscm ${m.type}: ${FSCM_LINES.includes(m.type) ? "a line" : "an area"}, and only that`, { kind: m.kind }));
       else if (m.kind === "phaseLine" && m.holdUntil !== undefined && !isHoldRelease(m.holdUntil))
         shape("phaseLine.holdUntil", `one of ${HOLD_RELEASES.join(", ")}, and for a turn a whole number from 1`);
       else if (isWayOfAdvance(m) && !Array.isArray(m.via)) out.push(problem("measureNoPlace", `${m.kind}: no line`, { kind: m.kind }));

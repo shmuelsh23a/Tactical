@@ -6676,6 +6676,56 @@ noise: A none 70.5%, 100 m short 64.5%, 250 m short 47.0%; D none 45.0%,
   the engine prices near fire to one's own (decision 133's strays are
   small arms), it could be worth more.
 
+## The fire support coordination measures, built and measured, 2026-12-24 (decision 128; decision 134, step 4)
+
+FM 3-09 (2024) appendix B: the restrictive ones refuse a call into or
+across them, the permissive ones free the order's fire to take any mark
+beyond or inside them (README decision 134, *Step 4, the fire support
+coordination measures*). `jev-sim --scenario telAzekaAssault --opord
+ref:<plan> --fscm <type>:<m short of the objective>[:<half side>] --tally
+--n 200`, seeds 1000–1199 and 2000–2199: 400 battles a cell, a
+difference's ±6.9. An area is a square centred that far short, its half
+side given. Out of time is of 400; men down a battle, attacker–defender.
+
+| Plan, measure | Won | Out of time | Men down |
+|---|---|---|---|
+| A, none | 72.5% | 1 | 11.6–10.5 |
+| A, coordinated fire line 300 m short | 75.8% | 2 | 11.0–10.0 |
+| A, coordinated fire line 150 m short | 75.5% | 2 | 11.1–10.0 |
+| A, free-fire area on the objective, half side 150 m | 73.8% | 3 | 11.3–9.9 |
+| A, no-fire area on the objective, half side 100 m | 49.8% | 1 | 13.7–10.8 |
+| A, restrictive fire line 100 m short | 22.0% | 3 | 16.5–10.0 |
+| D, none | 47.0% | 3 | 12.2–8.9 |
+| D, coordinated fire line 300 m short | 61.0% | 1 | 11.3–9.2 |
+
+With no measure drawn the battles are the same as before the change: A
+from seed 3000, 200 battles, gives the same line to the digit as the
+trigger line's run (70.5%, 12.0–10.4, out of time 3). A third window,
+seeds 3000–3199, for the coordinated fire line: A 81.5% (none 70.5%), D
+58.0% (none 45.0%). Over the 600 battles: **D +13.7** (46.3% → 60.0%)
+and **A +5.8** (71.8% → 77.7%, at the edge of ±5.6); men down, the
+attacker 12.2 → 11.2 under D and 11.7 → 10.9 under A, the defender within
+a few tenths.
+
+- **The coordinated fire line pays**, under D plainly. What it frees
+  (`npx vite-node tools/tl-trace.ts -- <plan> 300 1000 200
+  coordinatedFireLine`, seeds 1000–1199, the tally's first block): under
+  D, BLUE fires 17.2 missions a battle with none and 22.4 with the line,
+  hitting 1.01 and 1.26 of RED's men; under A, 20.6 and 23.2, hitting 1.42
+  and 1.48. Neither hits its own (0.00–0.01). The doctrine policy fires
+  only on sure marks on its plan; past the line it takes marks seen once
+  or not sure too, and those missions pin more than they kill.
+- **Nearer, or an area on the objective**, A's gain shrinks into the
+  noise: the line at 300 m frees the approach's depth as well as the
+  objective.
+- **The restrictive ones take the fire away**: on the objective, a
+  no-fire area costs A 22.7 and a restrictive fire line 100 m short 50.5,
+  the attacker losing 2 to 5 men a battle more. They are for protecting
+  one's own forces where they are drawn; nothing of BLUE's stands there,
+  so the battle pays the price and gets nothing for it. A no-fire area
+  still lets the company answer a mark there that fires on its squads,
+  which is why it costs less than the line.
+
 ## The target reference point, built and measured, 2026-12-24 (decision 134, step 4)
 
 FM 3-90 (2023) para A-84: registered for every tube before the battle,

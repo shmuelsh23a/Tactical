@@ -1,6 +1,6 @@
 import { LIFT_AT_M, PRIORITY_CALL_M, priorityCallFor } from "./computerSide.js";
 import type { FirePolicy } from "./order.js";
-import type { Decider, Question } from "./companyQuestions.js";
+import { CLEARED_BY, type Decider, type Question } from "./companyQuestions.js";
 
 /**
  * The scripted commander's choices as answers to the typed questions
@@ -116,9 +116,11 @@ export function fireAnswer(q: Question, policy: FirePolicy, holdUntilGo = false)
   if (holdUntilGo && /has not gone in/.test(q.view)) return "hold";
   if (policy === "anyMark") return q.options.find((o) => o.id !== "hold" && !o.id.startsWith("smoke:") && o.id !== "priority")?.id ?? "hold";
   const sure = (o: { label: string }) => /in sight/.test(o.label) && Number(/±(\d+) m/.exec(o.label)?.[1] ?? 999) <= 40;
+  // A mark the order's permissive measures clear (decision 128: beyond a coordinated fire line or an FSCL, inside a free-fire area or a kill box) is fired on sure or not.
+  const cleared = (o: { label: string }) => o.label.includes(CLEARED_BY);
   const marks = q.options.filter((o) => !o.id.startsWith("smoke:") && o.id !== "priority" && o.id !== "hold");
   const squadsFirst = () => {
-    const fit = marks.filter(sure);
+    const fit = marks.filter((o) => sure(o) || cleared(o));
     return (fit.find((o) => /infantry/.test(o.label)) ?? fit[0])?.id ?? "hold";
   };
   if (policy === "sureMarks") return squadsFirst();
@@ -132,5 +134,8 @@ export function fireAnswer(q: Question, policy: FirePolicy, holdUntilGo = false)
   const clear = (o: { label: string }) => Number(/nearest squad is (\d+) m from it/.exec(o.label)?.[1] ?? Infinity) > LIFT_AT_M;
   const planned = marks.filter((o) => sure(o) && clear(o) && /on your planned target/.test(o.label));
   if (planned.length) return (planned.find((o) => /infantry/.test(o.label)) ?? planned[0])!.id;
+  // Then one the order's measures clear, planned or not; in sight first, squads first.
+  const free = marks.filter((o) => cleared(o) && clear(o)).sort((a, b) => Number(/in sight/.test(b.label)) - Number(/in sight/.test(a.label)));
+  if (free.length) return (free.find((o) => /infantry/.test(o.label)) ?? free[0])!.id;
   return marks.find((o) => /FIRING ON YOUR SQUADS/.test(o.label) && /in sight/.test(o.label) && clear(o))?.id ?? "hold";
 }

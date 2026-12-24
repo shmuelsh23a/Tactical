@@ -1,8 +1,8 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
-import type { CompanyTriggerLine } from "./company.js";
+import type { CompanyFscm, CompanyTriggerLine } from "./company.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type LimitOfAdvance, type PhaseLine, type SectorHalf } from "./drill.js";
-import { halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
+import { RESTRICTIVE_FSCMS, halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
@@ -46,6 +46,25 @@ export function orderTriggerLines(order: CompanyOrder, startLine: Point, objecti
     if (m.kind !== "triggerLine" || !m.line) return [];
     const limit = phaseLineAlong(m.line.points, startLine, objective);
     return [{ name: m.line.name, crossed: (p: Point) => pastLimit(limit, p) > 0, ...(m.platoon ? { platoon: m.platoon } : {}), ...(m.weapon ? { weapon: m.weapon } : {}) }];
+  });
+}
+
+/**
+ * The order's fire support coordination measures as the company reads them
+ * (decision 128): an area covers what is inside it; a line, what is beyond
+ * it in the attack's direction, as a phase line is crossed
+ * (`phaseLineAlong`).
+ */
+export function orderFscms(order: CompanyOrder, startLine: Point, objective: Point): CompanyFscm[] {
+  return measuresInForce(order).flatMap((m): CompanyFscm[] => {
+    if (m.kind !== "fscm") return [];
+    const restrictive = RESTRICTIVE_FSCMS.includes(m.type);
+    if (m.line) {
+      const limit = phaseLineAlong(m.line.points, startLine, objective);
+      return [{ type: m.type, restrictive, covers: (p: Point) => pastLimit(limit, p) > 0 }];
+    }
+    const area = m.area;
+    return area ? [{ type: m.type, restrictive, covers: (p: Point) => pointInPolygon(p, area) }] : [];
   });
 }
 

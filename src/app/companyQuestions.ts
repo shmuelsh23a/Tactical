@@ -50,6 +50,9 @@ export interface QuestionFacts {
 /** Answers a question with one of its options' ids. */
 export type Decider = (q: Question) => string;
 
+/** What a permissive fire support coordination measure clears a mark by, in the fire question's option (decision 128): the type's words, never the player's name for it, which `fireAnswer` could be fooled by. */
+export const CLEARED_BY = "cleared for fire by your";
+
 /**
  * The version of this question set, carried in every logged Jev call
  * (README, backlog 15: a recording of an AI game carries the model id and the

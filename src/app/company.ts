@@ -1,7 +1,7 @@
 import { MEDIUM_MG_BANDS, SMALL_ARMS_BANDS, distance, enemySuppressionLevel, suppressionLevel, type Game, type Point, type Side, type Terrain, type Unit } from "../engine/index.js";
 import { bestVantages, nearestDeadGround } from "./deadGround.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
-import { TRIGGER_WEAPONS, type TriggerWeapon } from "./order.js";
+import { TRIGGER_WEAPONS, type FscmType, type TriggerWeapon } from "./order.js";
 
 /**
  * The company commander's orders to its squads for the turn (rules decision
@@ -417,6 +417,8 @@ export class ScriptedCompany {
   readonly triggerEvents: TriggerLineEvent[] = [];
   /** The weapons whose fires a crossed trigger line lifted, each by itself. */
   private readonly liftedWeapons = new Set<string>();
+  /** The order's fire support coordination measures (decision 128), set from the order: nothing of them is in a save. */
+  private fscms: readonly CompanyFscm[] = [];
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
   firesLifted = false;
   /** The turn the rest were let go; undefined while they hold. */
@@ -1002,6 +1004,37 @@ export class ScriptedCompany {
     this.triggerLines = lines;
   }
 
+  /** The order's fire support coordination measures (decision 128). Not part of a save: set from the order. */
+  setFscms(fscms: readonly CompanyFscm[]): void {
+    this.fscms = fscms;
+  }
+
+  /** Whether the order draws any fire support coordination measure: the fire question says what they do only then. */
+  get hasFscms(): boolean {
+    return this.fscms.length > 0;
+  }
+
+  /**
+   * Whether the order refuses fire at `p` (decision 128): into a no-fire
+   * area or a restrictive fire area, or across a restrictive fire line. A
+   * no-fire area's exception (FM 3-09 (2024) para B-33: "When an enemy force
+   * within the NFA engages a friendly force … responds with the minimal force
+   * needed to defend the force") opens it to a mark `firingOnUs`.
+   */
+  fireRefusedAt(p: Point, firingOnUs = false): boolean {
+    return this.fscms.some((f) => f.restrictive && f.covers(p) && !(f.type === "noFireArea" && firingOnUs));
+  }
+
+  /** The no-fire area `p` is in, if any: a mark there is fired on only in defence. */
+  inNoFireArea(p: Point): boolean {
+    return this.fscms.some((f) => f.type === "noFireArea" && f.covers(p));
+  }
+
+  /** The permissive measure that clears fire at `p` (decision 128), if any: beyond a coordinated fire line or an FSCL, inside a free-fire area or a kill box. */
+  fireClearedAt(p: Point): FscmType | undefined {
+    return this.fscms.find((f) => !f.restrictive && f.covers(p))?.type;
+  }
+
   /** Whether `weapon`'s fires are lifted: all of them, or its own by a trigger line. */
   weaponLifted(weapon: string): boolean {
     return this.firesLifted || this.liftedWeapons.has(weapon);
@@ -1151,6 +1184,14 @@ export function enemyInSightNear(game: Game, side: Side, objective: Point, withi
 export function triggerWeaponsOf(g: Game, side: Side): TriggerWeapon[] {
   const given = g.fireSupport[side]?.map((a) => a.weapon) ?? ["mortar"];
   return TRIGGER_WEAPONS.filter((w) => given.includes(w));
+}
+
+/** A fire support coordination measure as the company reads it (`orderFscms`): whether it restricts, and where it reaches. */
+export interface CompanyFscm {
+  type: FscmType;
+  restrictive: boolean;
+  /** Inside the area, or beyond the line in the attack's direction. */
+  covers: (p: Point) => boolean;
 }
 
 /** A trigger line as the company reads it (`orderTriggerLines`): where it is crossed, whose crossing counts, which weapon it lifts. */

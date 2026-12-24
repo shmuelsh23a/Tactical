@@ -5639,6 +5639,97 @@ on the stated reasoning, still awaiting the author's word.
         past it. Nothing played before is changed, unlike a TRP's
         registration before the first turn.
 
+    **Step 4, the fire support coordination measures** (✅ the author,
+    decision 128: "restrictive ones (no-fire area, restrictive fire area
+    and line) refuse a call into or across them; permissive ones
+    (coordinated fire line, free-fire area, FSCL, kill box) free the
+    order's fire to take any mark beyond or inside them, not only sure
+    planned ones"; built 2026-12-24). Doctrine, FM 3-09 (2024) appendix B:
+    a *no-fire area* is one "into which fires or their effects are
+    prohibited", with two exceptions, the second "When an enemy force
+    within the NFA engages a friendly force and the engaged commander
+    determines there is a requirement for immediate protection and
+    responds with the minimal force needed to defend the force" (B-33); a
+    *restrictive fire area*, one into which "fires that exceed those
+    restrictions will not be delivered without coordination with the
+    establishing headquarters" (B-36); a *restrictive fire line*
+    "prohibits fires or their effects from crossing" (B-39); beyond a
+    *coordinated fire line* fire support "may fire at any time within the
+    boundaries of the establishing headquarters without additional
+    coordination" (B-2); the FSCL is for "the expeditious attack of surface
+    targets of opportunity beyond the coordinating measure" (B-5); a
+    *free-fire area* is one "into which any weapon system may fire without
+    additional coordination" (B-13); a *kill box* "a three-dimensional
+    permissive fire support coordination measure" (FM 1-02.1).
+    - **What each does**, in the commander's fire question
+      (`askAttackerFire`): a mark in a no-fire area is not offered unless
+      it fired on the company's squads last turn (B-33's exception), and is
+      then offered marked "in your no-fire area: fire on it only to defend
+      your squads"; a mark in a restrictive fire area, or beyond a
+      restrictive fire line, is not offered at all; nor is the priority
+      target where it would land in any of the three, nor smoke (it is
+      laid on a mark offered). A mark beyond a coordinated fire line or an
+      FSCL, or inside a free-fire area or a kill box, is marked "cleared
+      for fire by your …", and the order's fire (`fireAnswer`) takes it
+      planned or not, sure or not: after the priority target and the sure
+      planned marks under the doctrine policy, beside the sure marks under
+      the others; still not within the lift distance of its own squads.
+    - **A line's "beyond"** is past it in the attack's direction, as a
+      phase line is crossed (`phaseLineAlong`, `pastLimit`): from the
+      company's side, where its fires would cross it.
+    - **Told:** the fire question says what the measures do, once, only
+      where the order draws one, so a battle with none is asked exactly as
+      before (parity, 8 of 8); the card says what each type does
+      (`FSCM_MEANING_HE`).
+    - **Built** in `order.ts` (in force, any number; a line type drawn as
+      a line and an area type as an area, or refused), `orderTask.ts`
+      `orderFscms`, `company.ts` `setFscms`, `fireRefusedAt`,
+      `fireClearedAt` (read from the order, so nothing of them is in a
+      save), the fire question in `askedCompany.ts`, `fireAnswer` in
+      `ruleCommander.ts`, the card in `ChartTab.tsx`. `jev-sim --fscm
+      <type>:<m short of the objective>[:<half side>][,…]`.
+    - **Measured** (docs/balance.md, *The fire support coordination
+      measures*): a **coordinated fire line 300 m short pays**: plan D
+      46.3% → 60.0% (600 battles a cell, ±5.6), plan A 71.8% → 77.7% (at
+      the edge of the noise); the attacker loses about 0.8 to 1.0 man a
+      battle fewer. It frees the doctrine policy's fire on marks seen
+      once or not sure (BLUE's missions under D 17.2 → 22.4 a battle),
+      which pins more than it kills (RED's men hit 1.01 → 1.26). Drawn
+      150 m short, or a free-fire area on the objective, A's gain is
+      inside the noise. **The restrictive ones cost as drawn**: a no-fire
+      area on the objective takes A from 72.5% to 49.8%, a restrictive
+      fire line 100 m short to 22.0% (400 a cell, ±6.9): they take the
+      fire off the enemy, which is what they are for, and in this battle
+      nothing of one's own stands where they would protect it.
+    - **⚠️ Ours:**
+      - **A restrictive fire area restricts every indirect fire**: B-36's
+        restrictions are the establishing headquarters', and the order
+        has no way to name them yet (B-38's "a particular type of
+        ammunition"); with none named, nothing is delivered into it.
+      - **The no-fire area's exception** is read as the mark having fired
+        on the company's squads last turn, the same "FIRING ON YOUR
+        SQUADS" the question already marks; B-33's first exception (the
+        establishing headquarters approves, mission by mission) has no
+        one above the company to ask.
+      - **Who establishes it**: doctrine gives the CFL to a brigade (a
+        battalion with approval, B-2), the FFA to a division or higher
+        (B-13), the FSCL to the joint force (B-5); the company draws them
+        as its higher headquarters' measures, given to it in the order.
+        The kill box's airspace, the FSCL's air side and the CFL's
+        airspace caveat have nothing to act on: the battle has no
+        aircraft.
+      - **Permissive means the order's own fire** (decision 128's words):
+        a person's or Jev's answer is theirs, told what is cleared; the
+        rule commander's sure-marks and doctrine policies now take a
+        cleared mark that is not sure. A permissive measure never opens a
+        restrictive one: a mark both cleared and refused is not offered.
+      - **The engine's own scripted fire** (`callAttackerFire`, the
+        computer with no order) does not read them, as with the trigger
+        line: an order's battle is always the asked commander's.
+      - **The defender's FSCMs** wait for the defence's order.
+      - **An older save** with an FSCM drawn resumes with it read from the
+        next question on; nothing played before is changed.
+
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

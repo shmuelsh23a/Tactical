@@ -124,6 +124,11 @@
  * mortar or artillery) or, with none, every one, as the assault crosses it
  * (decision 134, step 4):
  *   npm run jev-sim -- --opord ref:B --tl 250 --tally --seed 1000 --n 200
+ * `--fscm <type>:<m short of the objective>[:<half side>][,…]` draws fire
+ * support coordination measures there (decision 128): a line type square to
+ * the line of attack, an area type a square centred there, its half side
+ * 150 m unless given:
+ *   npm run jev-sim -- --opord ref:A --fscm coordinatedFireLine:300 --tally --seed 1000 --n 200
  * `--pld <metres>` draws a probable line of deployment that far short of the
  * objective, square to the line of attack (ATP 3-21.10 para 2-166):
  *   npm run jev-sim -- --opord ref:B --pld 300 --tally --seed 1000 --n 200
@@ -151,7 +156,7 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { TRIGGER_WEAPONS, TRPS_A_COMPANY, type TriggerWeapon, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { FSCM_LINES, FSCM_TYPE_LIST, TRIGGER_WEAPONS, TRPS_A_COMPANY, type FscmType, type TriggerWeapon, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey, triggerWeaponsOf } from "../src/app/company.js";
 import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
@@ -269,13 +274,13 @@ if (opordArg === "parity") {
   process.exit(bad ? 1 : 0);
 }
 
-/** The side's platoons, as the order names them. */
 /** The weapons the attacker's trigger lines may lift (`triggerWeaponsOf`), as the browser's order check reads them. */
 function weaponsOf(s: number): TriggerWeapon[] {
   const g = listing!.build(s).game;
   return triggerWeaponsOf(g, g.attackers[0] ?? "BLUE");
 }
 
+/** The side's platoons, as the order names them. */
 function platoonsOf(s: number): string[] {
   const g = listing!.build(s).game;
   const side = g.attackers[0] ?? "BLUE";
@@ -347,10 +352,22 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     (!opordArg || !tlParts.length || tlParts.some(([m, w, ...more]) => more.length || m === undefined || m.trim() === "" || !Number.isFinite(Number(m)) || (w !== undefined && !(TRIGGER_WEAPONS as readonly string[]).includes(w))))
   )
     throw new Error(`--tl: <m short of the objective>[:<${TRIGGER_WEAPONS.join("|")}>][,…], with --opord`);
+  // `--fscm <type>:<m short>[:<half side>][,…]`: fire support coordination measures, measured short of the objective along the attack.
+  const fscmArg = value("--fscm");
+  const fscmParts = (fscmArg ?? "").split(",").filter(Boolean).map((p) => p.split(":"));
+  const figure = (x: string | undefined) => x !== undefined && x.trim() !== "" && Number.isFinite(Number(x));
+  if (
+    fscmArg !== undefined &&
+    (!opordArg ||
+      !fscmParts.length ||
+      fscmParts.some(([t, m, r, ...more]) => more.length || !(FSCM_TYPE_LIST as readonly (string | undefined)[]).includes(t) || !figure(m) || (r !== undefined && (!figure(r) || Number(r) <= 0))))
+  )
+    throw new Error(`--fscm: <${FSCM_TYPE_LIST.join("|")}>:<m short of the objective>[:<half side>][,…], with --opord`);
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined && tlArg === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined && tlArg === undefined && fscmArg === undefined)
+      return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf, --trp, --tl: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf, --trp, --tl, --fscm: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
@@ -401,6 +418,11 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
         points: [at(d - Number(m), 450), at(d - Number(m), -450)],
         ...(w ? { weapon: w as TriggerWeapon } : {}),
       })),
+      ...fscmParts.map(([t, m, r = "150"], i) => {
+        const [c, h] = [d - Number(m), Number(r)];
+        const points = FSCM_LINES.includes(t as FscmType) ? [at(c, 450), at(c, -450)] : [at(c - h, h), at(c - h, -h), at(c + h, -h), at(c + h, h)];
+        return { id: `fscm${i}`, kind: "fscm" as const, fscm: t as FscmType, name: `${t} ${i + 1}`, points };
+      }),
       ...trpAt.map(([past, left], i) => ({ id: `trp${i}`, kind: "targetReferencePoint" as const, name: `TRP ${i + 1}`, points: [at(d + past!, left!)] })),
     ];
     const tasks = abfPlatoon ? { ...choices.tasks, [abfPlatoon]: "attackByFire" as const } : choices.tasks;
@@ -448,6 +470,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
     if (pldM !== undefined) framing += `, a probable line of deployment ${pldM} m short of the objective`;
     if (tlArg !== undefined) framing += `, trigger lines ${tlParts.map(([m, w]) => `${m} m short${w ? ` (${w})` : ""}`).join(", ")}`;
+    if (fscmArg !== undefined) framing += `, ${fscmParts.map(([t, m, r]) => `a ${t} ${m} m short${r ? ` (${r} m half side)` : ""}`).join(", ")}`;
     if (trpArg !== undefined) framing += `, target reference points at ${trpAt.map(([p, l]) => `${p} m past and ${l} m left of the objective`).join("; ")}`;
     if (abfPlatoon) framing += `, ${abfPlatoon} attacking by fire from ${abfShort} m short of the objective, ${abfLeft} m left`;
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;

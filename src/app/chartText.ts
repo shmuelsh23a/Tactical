@@ -123,6 +123,17 @@ export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">,
   `${m.unit ?? AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${inDirection ? BYPASS_NONE_DIRECTION_HE : m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
 
 /** What a drawn measure the battle now acts on means, said where it is selected (decision 134, step 2). */
+/** What each fire support coordination measure does, on its card (decision 128). */
+export const FSCM_MEANING_HE: Readonly<Record<FscmType, string>> = {
+  noFireArea: "אין ירי עקיף לתוך השטח — לא מטרת עדיפות ולא עשן — חוץ מאויב בתוכו שיורה על הכוחות: עליו מותר לירות כדי להגן עליהם.",
+  restrictiveFireArea: "אין ירי עקיף לתוך השטח — לא מטרת עדיפות ולא עשן.",
+  restrictiveFireLine: "אין ירי עקיף אל מעבר לקו, בכיוון ההתקפה — לא מטרת עדיפות ולא עשן.",
+  coordinatedFireLine: "מעבר לקו, בכיוון ההתקפה, הפקודה יורה על כל מטרה — גם כזו שאינה בתוכנית האש ואינה ודאית.",
+  fireSupportCoordinationLine: "מעבר לקו, בכיוון ההתקפה, הפקודה יורה על כל מטרה — גם כזו שאינה בתוכנית האש ואינה ודאית.",
+  freeFireArea: "בתוך השטח הפקודה יורה על כל מטרה — גם כזו שאינה בתוכנית האש ואינה ודאית.",
+  killBox: "בתוך השטח הפקודה יורה על כל מטרה — גם כזו שאינה בתוכנית האש ואינה ודאית.",
+};
+
 export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   triggerLine: `כשכיתה של מחלקה מסתערת — או של המחלקה שנבחרה — חוצה את הקו, אש האמצעי שנבחר, או כל הירי העקיף, מוסטת לעומק: רק על מטרה רחוקה יותר מ־${LIFTED_CLEAR_M} מ' מהכוחות. כשכל הירי הוסט — האש הורמה, וההסתערות שהמתינה לה יוצאת.`,
   objective: "היעד הוא קו המתאר: נכבש כשכוח מסתער בתוכו ואין בו אויב ידוע. הפלוגה, האש והתצפיות מכוונות למרכזו.",

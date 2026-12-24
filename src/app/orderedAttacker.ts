@@ -28,7 +28,7 @@ import {
 } from "./drill.js";
 import type { CompanyOrder, TriggerWeapon } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask, orderTriggerLines } from "./orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderFscms, orderTask, orderTriggerLines } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
 
 /**
@@ -193,6 +193,7 @@ export class OrderedAttacker {
     this.asked.company.setDeploymentLine(orderDeploymentLine(measures));
     this.asked.company.setAttackByFire(Object.keys(measures.attackByFirePositions ?? {}));
     this.asked.company.setTriggerLines(orderTriggerLines(order, startLine, objective));
+    this.asked.company.setFscms(orderFscms(order, startLine, objective));
     if (restoreWith) {
       this.state = DrillState.restore(restoreWith.drill);
       // The line the player last redrew (decision 134, step 3), and where granted requests have moved it since (decision 132).

@@ -1,5 +1,5 @@
 import { ScriptedCompany, ASSAULT_POSITION_M, FIND_WITHIN_M, HOLD_SHORT_M, VANTAGE_RING_M, type CompanyGround, type CompanyOrders, type CompanyPlan, type CompanySnapshot, type PlatoonTask } from "./company.js";
-import { casualtiesSeen, underFire, viewOf, type Decider, type Question } from "./companyQuestions.js";
+import { CLEARED_BY, casualtiesSeen, underFire, viewOf, type Decider, type Question } from "./companyQuestions.js";
 import {
   ADJUSTMENT_RADIUS_M,
   CE_PER_SIGMA,
@@ -28,7 +28,7 @@ import {
 } from "./computerSide.js";
 import { SCOUT_GIVE_UP_TURNS, type DrillState } from "./drill.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
-import { GO_ASKED_EVERY } from "./order.js";
+import { GO_ASKED_EVERY, type FscmType } from "./order.js";
 
 const MORTAR = "mortar";
 /**
@@ -763,8 +763,17 @@ export function askAttackerFire(
   const ownSquads = g.units.filter((u) => u.side === side && u.kind === "infantry" && !u.neutralized && !company.isScout(u));
   const inDepth = (p: Point) => ownSquads.every((s) => distance(s.position, p) > LIFTED_CLEAR_M);
   const mayFire = (w: string, p: Point) => !company.weaponLifted(w) || inDepth(p);
+  // Not into a no-fire or restrictive fire area, nor across a restrictive fire line (decision 128): a planned mission is no defence of the squads.
   const canPriority =
-    !!priority && !!reserve.tube && reserve.held > 0 && free.includes(reserve.tube) && !company.firesLifted && clear && !!aimed && mayFire(reserve.tube, aimed);
+    !!priority &&
+    !!reserve.tube &&
+    reserve.held > 0 &&
+    free.includes(reserve.tube) &&
+    !company.firesLifted &&
+    clear &&
+    !!aimed &&
+    mayFire(reserve.tube, aimed) &&
+    !company.fireRefusedAt(aimed);
   if (!spare.length && !canPriority) return;
   // The mortar a mark is fired with — the heaviest with a mission to spare —
   // and the guns, which fire only on a mark beyond their lift (decision 95).
@@ -784,14 +793,21 @@ export function askAttackerFire(
   const nearestOwn = (p: Point) => Math.min(...squads.map((s) => distance(s.position, p)));
   // Which tube a mark is fired with: the heaviest that may fire there.
   const tubeFor = (p: Point) => [...spare].reverse().find((w) => (w !== "artillery" || squadsClearOf(g, side, company, p, w)) && mayFire(w, p));
+  const firing = firingOnUs(g, side);
+  // Nor any mark the order's restrictive measures refuse; one in a no-fire area firing on the squads may be answered (decision 128; FM 3-09 B-33).
   const marks = spare.length
     ? view.units.filter(
-        (u) => u.side !== side && !u.neutralized && (!company.firesLifted || nearestOwn(u.position) > LIFTED_CLEAR_M) && tubeFor(u.position),
+        (u) =>
+          u.side !== side &&
+          !u.neutralized &&
+          (!company.firesLifted || nearestOwn(u.position) > LIFTED_CLEAR_M) &&
+          tubeFor(u.position) &&
+          !company.fireRefusedAt(u.position, firing.has(u.id)),
       )
     : [];
   if (!marks.length && !canPriority) return;
-  const firing = firingOnUs(g, side);
   const liftedByLine = tubes.filter((w) => company.weaponLifted(w)).map((w) => TUBE_NAME[w] ?? w);
+  const cleared = (p: Point) => company.fireClearedAt(p);
   const onPlan = (p: Point) => planned.findIndex((t) => distance(t, p) <= ADJUSTMENT_RADIUS_M);
   const name = (i: number) => PLANNED_NAMES[i] ?? `planned point ${i + 1}`;
   const priorityName = priority ? plannedName(planned, priority) : "";
@@ -817,6 +833,10 @@ export function askAttackerFire(
       (liftedByLine.length && !company.firesLifted
         ? `Your assault has crossed your trigger line${liftedByLine.length === 1 ? "" : "s"} for the ${liftedByLine.join(" and the ")}: ${liftedByLine.length === 1 ? "it fires" : "they fire"} only on a mark more than ${LIFTED_CLEAR_M} m from your squads. `
         : "") +
+      // Said only where the order draws one, so every other battle is asked as before.
+      (company.hasFscms
+        ? "Your order's fire support coordination measures hold: no fire into a no-fire area unless the enemy there is firing on your squads, none into a restrictive fire area or across a restrictive fire line; a mark beyond a coordinated fire line or an FSCL, or inside a free-fire area or a kill box, is cleared for fire, planned or not. "
+        : "") +
       "A position stays pinned only while the fire lasts and a turn or two after, so the assault has to arrive before you lift. Fire on which?",
     options: [
       ...marks.map((u) => {
@@ -830,6 +850,8 @@ export function askAttackerFire(
             (seen >= g.turn - 1 ? "in sight" : `last seen turn ${seen}: it may have moved`) +
             (planIx >= 0 ? `, on your planned target ${name(planIx)}` : "") +
             (firing.has(u.id) ? ", FIRING ON YOUR SQUADS" : "") +
+            (company.inNoFireArea(u.position) ? ", in your no-fire area: fire on it only to defend your squads" : "") +
+            (cleared(u.position) ? `, ${CLEARED_BY} ${FSCM_WORDS[cleared(u.position)!]}` : "") +
             (squads.length && nearestOwn(u.position) <= DANGER_CLOSE_M
               ? ` — DANGER CLOSE: your nearest squad is ${Math.round(nearestOwn(u.position))} m from it`
               : ""),
@@ -882,6 +904,16 @@ function squadsClearOf(g: Game, side: Side, company: ScriptedCompany, p: Point, 
   const squads = g.units.filter((u) => u.side === side && u.kind === "infantry" && !u.neutralized && !company.isScout(u));
   return ownClearOf(g, side, squads, p, weapon);
 }
+
+const FSCM_WORDS: Readonly<Record<FscmType, string>> = {
+  coordinatedFireLine: "coordinated fire line",
+  fireSupportCoordinationLine: "fire support coordination line",
+  freeFireArea: "free-fire area",
+  killBox: "kill box",
+  restrictiveFireLine: "restrictive fire line",
+  noFireArea: "no-fire area",
+  restrictiveFireArea: "restrictive fire area",
+};
 
 /** A tube by its name, as a commander is told it. */
 const TUBE_NAME: Readonly<Record<string, string>> = { lightMortar: "60 mm mortars", mortar: "81 mm mortars", heavyMortar: "120 mm mortars", artillery: "battalion's guns" };
