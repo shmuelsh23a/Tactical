@@ -2,7 +2,7 @@ import type { Point } from "../engine/index.js";
 import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
 import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
-import { ORDERED_UNIT, superiorOf } from "./unitTree.js";
+import { ORDERED_UNIT, chainOf, superiorOf } from "./unitTree.js";
 
 /**
  * The battle chart (מפת קרב, rules decision 134): the order's control
@@ -500,6 +500,18 @@ export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: 
   // The objective the mission names: the first drawn, as the form writes it, unless an order written elsewhere says another.
   const out = drawnOnlyAmong(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "");
   return new Set(chart.filter((_, i) => out[i]).map((m) => m.id));
+}
+
+/**
+ * Whether `m`, an axis of advance the battle reads, lies inside a direction of attack it reads: one of a unit above its own.
+ * Then it bypasses nobody, whatever its bypass size (decision 134, step 4; `orderTask`).
+ */
+export function underDirection(chart: readonly ChartMeasure[], m: ChartMeasure, missionObjective?: string): boolean {
+  if (m.kind !== "axisOfAdvance") return false;
+  const ignored = drawnOnlyIds(chart, missionObjective);
+  if (ignored.has(m.id)) return false;
+  const above = chainOf(m.unit ?? ORDERED_UNIT).slice(1);
+  return chart.some((d) => d.kind === "directionOfAttack" && !ignored.has(d.id) && above.includes(d.unit ?? ORDERED_UNIT));
 }
 
 /** The measures of `chart` the battle reads. */

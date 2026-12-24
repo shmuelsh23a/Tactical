@@ -107,8 +107,10 @@ export const AXIS_COMPANY_HE = "כל הפלוגה";
 export const BYPASS_LABEL_HE = "אויב מחוץ לציר";
 export const BYPASS_ALL_HE = "עוקפים תמיד";
 export const BYPASS_HE: Readonly<Record<BypassSize, string>> = { team: "עוקפים עד חוליה", squad: "עוקפים עד כיתה" };
-export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">): string =>
-  `${m.unit ?? AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
+/** An axis inside a direction of attack (`underDirection`): its bypass size is not read. */
+export const BYPASS_NONE_DIRECTION_HE = "אין עוקפים — בתוך כיוון התקפה";
+export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">, inDirection = false): string =>
+  `${m.unit ?? AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${inDirection ? BYPASS_NONE_DIRECTION_HE : m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
 
 /** What a drawn measure the battle now acts on means, said where it is selected (decision 134, step 2). */
 export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {

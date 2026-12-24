@@ -5313,6 +5313,20 @@ on the stated reasoning, still awaiting the author's word.
         and nearer the line of attack, and pass the one it had left the
         axis for. With an axis that bypasses everyone outside it, rarely
         anyone is left to be confused with.
+      - **The holds judge the enemy it would go at** (the same day, on the
+        second review): a supporting force stops in reach of the near enemy
+        it would leave its way for, and never charges him; a squad held for
+        the fires stops 200 m short of the nearest enemy it knows of, as the
+        commander's half judges it, not of the drill's target further on.
+        With no way drawn both are as before.
+      - **It does not leave its way for an enemy it may not close with**:
+        past the limit of advance, across the boundary, over a phase line it
+        is halted at — those the assault may not go at (decisions 130, 132,
+        134). It used to leave its way for him and stand at the edge of its
+        lane, asking for the line to be redrawn.
+      - **Not fixed:** a force that leaves its way for an enemy more than
+        150 m off still picks its covered ground judging by the drill's own
+        target. No case of it was seen.
 
     **Step 4, the rest: doctrine decides** (✅ the author, 2026-12-24: "you
     can go ahead and implement all items on our plan. Test, commit and merge
@@ -5357,7 +5371,8 @@ on the stated reasoning, still awaiting the author's word.
         where the force joins it, after H-hour.
       - **An axis inside a direction of attack** keeps its own line and
         width, and takes its enemies as the direction does: nobody gone by,
-        left for one within 150 m. Its bypass size is not read. A-51 says
+        left for one within 150 m. Its bypass size is not read, and the order
+      and the chart say so in its place. A-51 says
         only that the direction's unit may not bypass; that its units may
         not either is ours.
       - All the axis's ⚠️ above hold for it: who is on it, side by side

@@ -2784,6 +2784,14 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
   // The commander's disengagement criteria (decision 107): those breaking contact move by the drill's bounds.
   const breakingNow = breakContact(game, task, state, forces, enemies);
   const byAxis = new AxisEnemies(task, drill, state, enemies);
+  // An enemy a force may close with, as the fire phase's assault may (`mayAssault`): not past the limit of advance, not across
+  // the boundary, not over a phase line it is halted at. Judged as the phase begins, as the halts are.
+  const heldLines = task.attacking ? phaseLineHalts(game, task, state).holding : [];
+  const heldBody = new Set(heldLines.length ? phaseLineForces(game, task).map((u) => u.id) : []);
+  const mayCloseWith = (u: Unit, e: Unit): boolean =>
+    !(task.attacking && task.limitOfAdvance && pastLimit(task.limitOfAdvance, e.position) > 0) &&
+    !acrossFrom(task, laneHolding(task, u), e.position) &&
+    !(heldBody.has(u.id) && heldLines.some((pl) => pastLimit(pl.limit, u.position) <= 0 && pastLimit(pl.limit, e.position) > 0));
 
   // Battle Drill 2A: a squad that has come into contact divides into two
   // fire teams, the part in contact holding as the support-by-fire team
@@ -2868,6 +2876,12 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     // An enemy a force on an axis of advance goes by neither draws it nor stops it (decision 134, step 4).
     const axes = axesNow(task, state, u);
     const nearest = axes.length ? pickTarget(u, enemies.filter((e) => !byAxis.goesBy(u, e.id, axes[0])), axisOf(u, task), drill, Infinity) : nearestKnown;
+    // On an axis, the nearest enemy close enough to leave it for: chosen once, so that the holds and stops below judge the one it
+    // would march at, not another the drill would aim at from here.
+    const closeFoe = axes.length
+      ? enemies.filter((e) => byAxis.closesOn(u, e, axes[0]) && mayCloseWith(u, e)).sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0]
+      : undefined;
+    const nearerOf = (a: Unit | undefined, b: Unit | undefined) => (a && b ? (distance(u.position, a.position) <= distance(u.position, b.position) ? a : b) : (a ?? b));
 
     // Break contact: fall back before the force breaks, not after — once.
     if (state.fellBack.has(u.id)) {
@@ -3145,10 +3159,12 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       else game.setStandingOrder(u.id, { gait: "normal", destination: { ...(nextByAxis(game, task, state, axes, u, 100, post)?.to ?? post) } });
       return;
     }
-    if (company && job === "support" && nearest) {
+    // In reach of the nearest it does not go by, or of one close enough to leave its axis for: a base of fire stops for either.
+    const supportFoe = nearerOf(nearest, closeFoe);
+    if (company && job === "support" && supportFoe) {
       const gun = u.mediumMg && drill.machineGuns ? Math.max(drill.attackFireRange, drill.machineGuns.range) : drill.attackFireRange;
       const canSee = freshEnemies(game, side, enemies).some((e) => !byAxis.goesBy(u, e.id, axes[0]) && game.canEngage(u, e));
-      if (distance(u.position, nearest.position) <= gun && (canSee || !drill.baseOfFirePosition)) {
+      if (distance(u.position, supportFoe.position) <= gun && (canSee || !drill.baseOfFirePosition)) {
         stay(); // in reach, with something to shoot at: a base of fire
         return;
       }
@@ -3171,7 +3187,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         }
       }
       // No better post to be had (or no map to search): it holds in reach, as a base of fire, and never charges.
-      if (distance(u.position, nearest.position) <= gun) {
+      if (distance(u.position, supportFoe.position) <= gun) {
         stay();
         return;
       }
@@ -3222,7 +3238,10 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       // Waiting for the fires to lift: stop short of the enemy until they do.
       // A final coordination line the order drew is where it stops instead (decision 134), held at the end of the phase.
       // Short of an enemy it goes by on its axis too: he may be under the fires, and the commander's half of it (`askedCompany.ts`) counts him.
-      if (company.holdShort && !task.finalCoordinationLine && nearestKnown && distance(u.position, nearestKnown.position) <= HOLD_SHORT_M) {
+      // On an axis, short of the nearest it knows of, as the commander's half judges it: the drill's choice of a target may be
+      // another, further on, while the axis takes it at the near one (`closeFoe`).
+      const holdFrom = axes.length ? [...enemies].sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0] : nearestKnown;
+      if (company.holdShort && !task.finalCoordinationLine && holdFrom && distance(u.position, holdFrom.position) <= HOLD_SHORT_M) {
         // In the nearest cover (`coverInPlace`): the element "deploys into covered positions"
         // (ATP 3-21.10 (2026), para 2-172; drill audit, A13).
         // Never nearer the enemy than it stopped: the hold line keeps it out of its own shells' danger close.
@@ -3306,8 +3325,9 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         through = undefined;
       }
       // Close to an enemy it does not go by, it leaves the axis for him; not on its way to the assault position, whoever is close (as by a
-      // checkpoint) — but by a direction of attack, which bypasses nobody (FM 3-90 para A-51).
-      const foe = through && !axes[0]!.direct ? undefined : enemies.filter((e) => byAxis.closesOn(u, e, axes[0])).sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0];
+      // checkpoint) — but by a direction of attack, which bypasses nobody (FM 3-90 para A-51). A base of fire with him in reach has
+      // stopped above, and never comes here.
+      const foe = through && !axes[0]!.direct ? undefined : closeFoe;
       leftFor = foe;
       if (!foe) {
         // Undefined once at the last tip, or abreast of the assault position: into it, below.

@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Game, makeInfantry, makeMachineGunTeam, type MapObject, type Point, type Unit } from "../engine/index.js";
 import { axisStep, bypassedBy, directionWidthM, insideAxis, lineWithin, pointAlong, whereAlong, type Axis } from "./axisOfAdvance.js";
 import { chartMeasure, chartOf, isChart, type ChartMeasure } from "./chart.js";
+import { BYPASS_HE, BYPASS_NONE_DIRECTION_HE } from "./chartText.js";
 import type { CompanyOrders } from "./company.js";
-import { DOCTRINAL_DRILL, DrillState, designateBreachSquads, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
+import { DOCTRINAL_DRILL, DrillState, boundaryAlong, designateBreachSquads, drillCombat, drillMovement, laneOf, type DrillTask, type SquadDrill } from "./drill.js";
 import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { defaultChoices, formInForce, orderOf } from "./orderForm.js";
 import { orderTask } from "./orderTask.js";
@@ -731,6 +732,43 @@ describe("a direction of attack", () => {
     for (const way of ways) expect(closest(way, near)).toBeLessThan(35);
   });
 
+  // The one it would leave its way for, out of the arc ahead, and another far off in it: the guards judge the first.
+  describe("with two enemies known, near one beside it and another far ahead", () => {
+    const near = { x: 130, y: 330 };
+    const far = { x: -60, y: 720 };
+    const kinds = [axis({ line: straight, halfWidth: 30, direct: true }), axis({ line: straight, halfWidth: 200 })];
+    // A scout watching the far one, so that the side knows of him from the start.
+    const post = { x: -60, y: 560 };
+    const go = (a: Axis, more: Partial<DrillTask> = {}, over: Partial<CompanyOrders> = {}) => {
+      const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 }, "BLUE-3-1": post }, [near, far]);
+      return march(g, us, taskOf(us, [a], more, { scouts: new Map([["BLUE-3-1", post]]), ...over }), 14)["BLUE-1-1"]!;
+    };
+
+    it("a base of fire stops in reach of the near one and does not charge him", () => {
+      for (const a of kinds) {
+        const way = go(a, {}, { platoonTasks: new Map([["BLUE-1", "support"]]) });
+        expect(closest(way, near)).toBeGreaterThan(100);
+        expect(way.at(-1)!.y).toBeLessThan(330);
+      }
+    });
+
+    it("a squad held for the fires stops short of the near one", () => {
+      for (const a of kinds) expect(closest(go(a, {}, { holdShort: true }), near)).toBeGreaterThan(150);
+    });
+
+    it("an enemy across the boundary does not take it off its way: it goes on", () => {
+      const line = [{ x: 50, y: 0 }, { x: 50, y: 1000 }];
+      let b = boundaryAlong(line, { left: ["BLUE-1"], right: [] }, start);
+      if (laneOf(b, { x: 0, y: 300 }) !== b.byPlatoon["BLUE-1"]) b = boundaryAlong(line, { left: [], right: ["BLUE-1"] }, start);
+      // An axis inside its lane, which does not go by him: a wider one runs across the boundary, and is held at it whoever is near.
+      for (const a of [kinds[0]!, axis({ line: straight, halfWidth: 40, bypassUpTo: "team" })]) {
+        const way = go(a, { boundary: b });
+        expect(closest(way, near)).toBeGreaterThan(60);
+        expect(way.at(-1)!.y).toBeGreaterThan(450);
+      }
+    });
+  });
+
   it("goes by no enemy beside it on its way to a drawn assault position either", () => {
     const foe = { x: 90, y: 400 };
     const assaultPosition = [{ x: -60, y: 650 }, { x: 60, y: 650 }, { x: 60, y: 720 }, { x: -60, y: 720 }];
@@ -810,6 +848,11 @@ describe("a direction of attack", () => {
     const foe = { x: 100, y: 400 };
     const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [foe]);
     expect(closest(march(g, us, taskOf(us, [...axes]), 14)["BLUE-1-1"]!, foe)).toBeLessThan(35);
+    // And the order says so, in place of the bypass size it does not read.
+    const said = (o: CompanyOrder) => orderParagraphsHe(o).flatMap((p) => p.lines).find((l) => l.includes("MARY"))!;
+    const platoons = wide({ name: "MARY", unit: "BLUE-1", widthM: 60, bypass: "team" });
+    expect(said(withM(route(), platoons))).toContain(BYPASS_NONE_DIRECTION_HE);
+    expect(said(withM(wide(), platoons))).toContain(BYPASS_HE.team);
   });
 
   it("goes round the chart and back, stands in for the form's own axis, and is told in the order's words", () => {

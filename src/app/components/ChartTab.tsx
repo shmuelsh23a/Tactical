@@ -7,6 +7,7 @@ import {
   clampToMap,
   dist,
   drawnOnlyIds,
+  underDirection,
   finishedPoints,
   measureAt,
   minPoints,
@@ -33,7 +34,7 @@ import {
   axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
-import { AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
 import { HOLD_RELEASES, MAX_NAME_LENGTH, type FscmType, type HoldRelease } from "../order.js";
@@ -765,7 +766,12 @@ export function ChartTab(props: ChartTabProps) {
                 </select>
               </label>
             )}
-            {selected.kind === "axisOfAdvance" && (
+            {selected.kind === "axisOfAdvance" && underDirection(chart, selected) && (
+              <label>
+                {BYPASS_LABEL_HE} <span className="chart-axis-bypass-none">{BYPASS_NONE_DIRECTION_HE}</span>
+              </label>
+            )}
+            {selected.kind === "axisOfAdvance" && !underDirection(chart, selected) && (
               <label>
                 {BYPASS_LABEL_HE}
                 <select
