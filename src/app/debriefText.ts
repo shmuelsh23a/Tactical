@@ -1409,6 +1409,8 @@ export function orderProblemHe(p: OrderProblem): string {
     noSuchPlatoon: () => `אין לצד מחלקה ${p.name}`,
     securityNotOffered: () => `מחלקה ${p.name}: אבטחת אגפים ועורף עדיין לא מוצעת ביציאה`,
     supportNotTasked: () => `מחלקה ${p.name} בעמדת חיפוי באש, אך לא קיבלה משימת חיפוי`,
+    attackByFireNotTasked: () => `מחלקה ${p.name} בעמדת תקיפה באש, אך לא קיבלה משימת תקיפה באש`,
+    attackByFireNoPosition: () => `מחלקה ${p.name}: לתקיפה באש צריך לשרטט את עמדת התקיפה באש שלה במפת הקרב`,
   };
   return words[p.code]();
 }
@@ -1443,6 +1445,8 @@ export function intentNoteHe(n: IntentNote, name: (id: string) => string): strin
             ? `${p} עוברת להסתערות`
             : n.answer === "support"
               ? `${p} עוברת לחיפוי באש`
+              : n.answer === "attackByFire"
+                ? `${p} עוברת לתקיפה באש`
               : n.answer === "halt"
                 ? `${p} נעצרת ותופסת מחסה`
                 : `${p} נסוגה לקו היציאה`;

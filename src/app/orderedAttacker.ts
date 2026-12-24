@@ -178,6 +178,7 @@ export class OrderedAttacker {
     this.asked.company.setHoldLine(orderHoldLine(measures));
     this.asked.company.setDrawnAssaultPosition(!!measures.assaultPosition);
     this.asked.company.setDeploymentLine(orderDeploymentLine(measures));
+    this.asked.company.setAttackByFire(Object.keys(measures.attackByFirePositions ?? {}));
     if (restoreWith) {
       this.state = DrillState.restore(restoreWith.drill);
       // The line the player last redrew (decision 134, step 3), and where granted requests have moved it since (decision 132).

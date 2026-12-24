@@ -5433,6 +5433,51 @@ on the stated reasoning, still awaiting the author's word.
       - **A battle saved before this with the line drawn**, which nothing
         obeyed then, obeys it when resumed.
 
+    **Step 4, the attack-by-fire position** (built 2026-12-24). Doctrine: "the
+    general position from which a unit performs the tactical task of attack
+    by fire"; it "does not indicate the specific site", and "rarely applies
+    to units larger than a company" (FM 3-90 (2023) para A-46). The task
+    uses "direct fires, supported by indirect fires, to engage an enemy
+    force without closing with the enemy"; "An attack by fire is not done in
+    conjunction with a maneuvering force", and "the chief difference" from
+    support by fire "is that one unit conducts the support by fire task to
+    support another unit, so the second unit can maneuver" (paras B-3, B-4).
+    - **What it does:** a platoon given the **attack-by-fire task** ("תקיפה
+      באש", a task of its own beside assault, support and reserve) goes into
+      its drawn position, each squad to the spot inside that sees the enemy
+      best, by its axis of advance if it has one, and fires from it **to the
+      end of the battle**. It never assaults, whoever comes near, and never
+      moves up onto the objective. **It is not the assault's support**: the
+      company does not wait for it to be set, and does not commit it when
+      the assault is spent.
+    - **Each wants the other:** the position is for a platoon given the
+      task, and the task for a platoon whose position is drawn — "the
+      general area from which" it is delivered. Either alone refuses the
+      order. One a platoon: the first drawn in force. The commander is
+      offered the task only for a platoon whose position the order draws, so
+      every other battle is asked as before.
+    - **Built** in `order.ts` (`OrderTask` "attackByFire", the two
+      refusals), `orderTask.ts` `attackByFirePositions`, `company.ts`
+      `setAttackByFire`, `askedCompany.ts` (the option), `drill.ts` (the
+      position, no assault). `jev-sim --abf <platoon>[:<m short>[:<m
+      left>]]`.
+    - **Measured** (docs/balance.md, *The attack-by-fire position*): plans
+      B and D, their support platoon given the task instead, its position
+      120 by 80 m. 300 m short on the line of attack: −5.6 and −3.3 points
+      (±6.9). 300 m short and 250 m to the left, or 400 m short: from −11
+      to −15. The assault goes in without the fire it waited for, as
+      doctrine has it: the measure is not for the assault's support.
+    - **⚠️ Ours:**
+      - **After the objective is taken** it stays where it is: doctrine says
+        nothing of it. A base of fire moves up (step 14b); this does not.
+      - **It keeps its fire off the company's own assault** (100 m), as a
+        base of fire shifts to the far flank: B-3 has it on its own, but
+        the company's other platoons still close on the objective.
+      - **The effect the commander must state** ("such as neutralize, fix,
+        or disrupt", B-3) is not modelled: it fires as a base of fire does.
+      - **In the battle** the commander may still move it to another task
+        when it is hit, as any platoon; not back to this one.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.

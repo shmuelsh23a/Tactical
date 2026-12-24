@@ -331,6 +331,25 @@ describe("an OPORD battle, saved and resumed", () => {
     expect(() => resumeBattle(parseSession(save(before, set)), listing)).toThrow(SessionError);
   }, 120_000);
 
+  it("goes on from the save the same with a platoon attacking by fire from its drawn position (decision 134, step 4)", () => {
+    const position = DRAWN.chart!.find((m) => m.kind === "supportByFirePosition")!;
+    const byFire: OrderChoices = {
+      ...defaultChoices(REFERENCE_ORDERS),
+      tasks: { "BLUE-3": "attackByFire" },
+      chart: [{ ...position, kind: "attackByFirePosition", name: "עמדת תקיפה באש 1" }],
+    };
+    const END = 6 * 36;
+    const straight = start(SEED, byFire);
+    steps(straight, 0, END);
+    // Saved once the company has gone and the platoon has its task.
+    const before = start(SEED, byFire);
+    steps(before, 0, 6 * 20);
+    expect(before.ordered.asked.company.platoonTask("BLUE-3")).toBe("attackByFire");
+    const back = resume(save(before, byFire), byFire);
+    steps(back, 6 * 20, END);
+    expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+  }, 120_000);
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);

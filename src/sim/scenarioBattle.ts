@@ -427,6 +427,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   company.setHoldLine(orderHoldLine(measures));
   company.setDrawnAssaultPosition(!!measures.assaultPosition);
   company.setDeploymentLine(orderDeploymentLine(measures));
+  company.setAttackByFire(Object.keys(measures.attackByFirePositions ?? {}));
 
   const tasks: Record<Side, DrillTask> = {
     [attacker]: {

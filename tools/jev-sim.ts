@@ -110,6 +110,11 @@
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-of platoon --axis-spread 1 --tally --seed 1000 --n 200
  * `--direction` draws the same lines as directions of attack, not axes: a route
  * its unit's own width, and nobody gone by (FM 3-90 para A-51).
+ * `--abf <platoon>[:<m short>[:<m left>]]` gives that platoon the attack-by-fire
+ * task and draws its position, 120 by 80 m, centred that far short of the
+ * objective and to its left (300 and 0 unless given), in place of any
+ * support-by-fire position of its (decision 134, step 4):
+ *   npm run jev-sim -- --opord ref:D --abf BLUE-1:300 --tally --seed 1000 --n 200
  * `--pld <metres>` draws a probable line of deployment that far short of the
  * objective, square to the line of attack (ATP 3-21.10 para 2-166):
  *   npm run jev-sim -- --opord ref:B --pld 300 --tally --seed 1000 --n 200
@@ -307,10 +312,15 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   // `--pld <metres>`: a probable line of deployment, that far short of the objective.
   const pldM = value("--pld") !== undefined ? Number(value("--pld")) : undefined;
   if (pldM !== undefined && (!opordArg || !Number.isFinite(pldM))) throw new Error("--pld: a distance in metres short of the objective, with --opord");
+  // `--abf <platoon>[:<m short>[:<m left>]]`: that platoon attacks by fire from a position drawn there.
+  const abfArg = value("--abf");
+  const [abfPlatoon, abfShort = "300", abfLeft = "0"] = abfArg?.split(":") ?? [];
+  if (abfArg !== undefined && (!opordArg || !abfPlatoon || !Number.isFinite(Number(abfShort)) || !Number.isFinite(Number(abfLeft))))
+    throw new Error("--abf: <platoon>[:<m short of the objective>[:<m left>]], with --opord");
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl, --axis, --pld: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;
@@ -342,14 +352,21 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
         return axis(Math.max(...its.map((p) => p.x * along.x + p.y * along.y)), left, left * axisSpread, unit);
       });
     };
+    const abf = (): ChartMeasure[] => {
+      if (!abfPlatoon) return [];
+      const [m, left] = [d - Number(abfShort), Number(abfLeft)];
+      return [{ id: "abf", kind: "attackByFirePosition", name: `ABF ${abfPlatoon}`, platoon: abfPlatoon, points: [at(m - 40, left + 60), at(m - 40, left - 60), at(m + 40, left - 60), at(m + 40, left + 60)] }];
+    };
     const chart: ChartMeasure[] = [
-      ...(choices.chart ?? []).filter((m) => ldM === undefined || m.kind !== "lineOfDeparture"),
+      ...(choices.chart ?? []).filter((m) => (ldM === undefined || m.kind !== "lineOfDeparture") && !(abfPlatoon && m.kind === "supportByFirePosition" && m.platoon === abfPlatoon)),
       ...(ldM !== undefined ? [{ id: "ld", kind: "lineOfDeparture" as const, name: "LD", points: lineAt(ldM) }] : []),
       ...(plM !== undefined ? [{ id: "pl", kind: "phaseLine" as const, name: "PL", points: lineAt(plM), ...(holdUntil !== undefined ? { holdUntil } : {}) }] : []),
       ...axes(),
       ...(pldM !== undefined ? [{ id: "pld", kind: "probableLineOfDeployment" as const, name: "PLD", points: [at(d - pldM, 450), at(d - pldM, -450)] }] : []),
+      ...abf(),
     ];
-    return orderOf({ ...choices, chart }, o.scenario, o.side, o.mission.byTurn);
+    const tasks = abfPlatoon ? { ...choices.tasks, [abfPlatoon]: "attackByFire" as const } : choices.tasks;
+    return orderOf({ ...choices, tasks, chart }, o.scenario, o.side, o.mission.byTurn);
   };
   const orderAt = (s: number): CompanyOrder | undefined => (written ? withLines(drawnForm ? drawnOrder(written, s) : written, s) : written);
   // What the order says of sectors and lanes, for the run's record and so the command line does not say it twice.
@@ -390,6 +407,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
     if (pldM !== undefined) framing += `, a probable line of deployment ${pldM} m short of the objective`;
+    if (abfPlatoon) framing += `, ${abfPlatoon} attacking by fire from ${abfShort} m short of the objective, ${abfLeft} m left`;
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";

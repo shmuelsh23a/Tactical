@@ -449,7 +449,8 @@ export function askGo(g: Game, company: ScriptedCompany, turn: number, question:
         id: `go.platoon.${key}.${turn}`,
         kind: "choice",
         ask: `What does platoon ${key} (${describePlatoon(us)}) do as the company goes in?`,
-        options: PLATOON_GO_OPTIONS,
+        // Attack by fire only where the order draws its position (decision 134, step 4): every other battle is asked as before.
+        options: company.attackByFirePlatoons.has(key) ? [...PLATOON_GO_OPTIONS.slice(0, 2), ATTACK_BY_FIRE_OPTION, ...PLATOON_GO_OPTIONS.slice(2)] : PLATOON_GO_OPTIONS,
       }) as PlatoonTask;
       company.setPlatoonTask(key, task);
       if (task === "assault") assaulting++;
@@ -494,6 +495,10 @@ const PLATOON_GO_OPTIONS = [
   { id: "support", label: "base of fire: stop at small-arms reach of the enemy and fire, without closing to take the objective" },
   { id: "reserve", label: "reserve: stay back where it waited, out of the fight until you commit it later" },
 ];
+const ATTACK_BY_FIRE_OPTION = {
+  id: "attackByFire",
+  label: "attack by fire: go to its drawn attack-by-fire position and fire from it, never closing with the enemy; not the assault's support, so the assault does not wait for it",
+};
 const fighting = (u: Unit) => !u.neutralized && !u.routing && !u.surrendered;
 const describePlatoon = (us: readonly Unit[]) =>
   us
@@ -604,6 +609,7 @@ export function askPlatoons(
 const PLATOON_TASK_CARRY_ON: Record<PlatoonTask, string> = {
   assault: "keep assaulting",
   support: "keep giving a base of fire",
+  attackByFire: "keep attacking by fire from its position",
   reserve: "stay in reserve, out of the fight",
   halt: "stay halted, gone to ground",
   withdraw: "keep pulling back",
@@ -631,6 +637,7 @@ export function companyStage(g: Game, company: ScriptedCompany): string {
 const PLATOON_TASK_WORDS: Record<PlatoonTask, string> = {
   assault: "assaulting",
   support: "giving a base of fire",
+  attackByFire: "attacking by fire from its position",
   reserve: "in reserve",
   halt: "halted, gone to ground",
   withdraw: "pulling back",

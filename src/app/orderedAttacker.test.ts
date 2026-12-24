@@ -105,6 +105,33 @@ describe("OPORD mode in the browser's loop (decision 128)", () => {
     expect(waited).toBeGreaterThan(0);
   }, 60_000);
 
+  it("offers and gives the attack-by-fire task where the order draws its position (decision 134, step 4)", () => {
+    const seed = 1000;
+    const built = telAzekaAssaultListing.build(seed);
+    const ground = orderGround(built.game, "BLUE", built, built.reserves ?? []);
+    const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y);
+    const along = { x: (ground.objective.x - ground.startLine.x) / d, y: (ground.objective.y - ground.startLine.y) / d };
+    const at = (m: number, left: number) => ({ x: ground.startLine.x + along.x * m + along.y * left, y: ground.startLine.y + along.y * m - along.x * left });
+    const m = d - 300;
+    const D = REFERENCE_ORDERS.find((r) => r.key === "D")!.order;
+    const order: CompanyOrder = {
+      ...D,
+      execution: {
+        ...D.execution,
+        tasks: { ...D.execution.tasks, "BLUE-1": "attackByFire" },
+        measures: [
+          ...D.execution.measures.filter((x) => !(x.kind === "supportByFirePosition" && x.platoon === "BLUE-1")),
+          { kind: "attackByFirePosition", name: "ABF", platoon: "BLUE-1", at: { area: [at(m - 40, 310), at(m - 40, 190), at(m + 40, 190), at(m + 40, 310)] } },
+        ],
+      },
+    };
+    let byFire = 0;
+    play(seed, 0, 60, order, (_g, ordered) => {
+      if (ordered.asked.company.platoonTask("BLUE-1") === "attackByFire") byFire++;
+    });
+    expect(byFire).toBeGreaterThan(0);
+  }, 60_000);
+
   it("refuses an order that does not play before touching the game", () => {
     const built = telAzekaAssaultListing.build(1000);
     const before = built.game.toRecording().actions.length;

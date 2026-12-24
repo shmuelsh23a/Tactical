@@ -27,7 +27,7 @@ interface OrderFormProps {
 }
 
 /** The tasks the form offers: flank and rear security is not offered on the go yet (`securityNotOffered`). */
-const FORM_TASKS: readonly Exclude<OrderTask, "security">[] = ["assault", "support", "reserve"];
+const FORM_TASKS: readonly Exclude<OrderTask, "security">[] = ["assault", "support", "attackByFire", "reserve"];
 const TEMPLATE_HE: Record<string, string> = {
   A: "א — מכויל: סיור, קיבוע, הסתערות",
   "A+flank": "א + אגף",

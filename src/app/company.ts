@@ -103,7 +103,7 @@ export interface CompanyOrders {
  * watches *away* from the objective, which is the one direction nothing
  * else in the company is looking.
  */
-export type PlatoonTask = "assault" | "support" | "reserve" | "halt" | "withdraw" | "security";
+export type PlatoonTask = "assault" | "support" | "attackByFire" | "reserve" | "halt" | "withdraw" | "security";
 
 /**
  * How close an assault waiting for the fires to lift comes before it stops,
@@ -406,6 +406,8 @@ export class ScriptedCompany {
   /** Where the order holds the assault, in place of {@link HOLD_SHORT_M} from the enemy: its drawn assault position or final coordination line (decision 134). */
   private holdLine: ((p: Point) => boolean) | undefined;
   private drawnAssault = false;
+  /** The platoons the order draws an attack-by-fire position for: the commander may give them that task (`attackByFirePlatoons`). */
+  private attackByFire: ReadonlySet<string> = new Set();
   /** At the order's drawn probable line of deployment: the assault waits for its support there (`supportNotSet`). */
   private deploymentLine: ((p: Point) => boolean) | undefined;
   /** The commander has lifted the company's fires for the assault: no more missions near it. */
@@ -957,6 +959,20 @@ export class ScriptedCompany {
    */
   setDrawnAssaultPosition(drawn: boolean): void {
     this.drawnAssault = drawn;
+  }
+
+  /**
+   * The platoons the order draws an attack-by-fire position for (decision
+   * 134, step 4): only they may be given the attack-by-fire task, which
+   * needs one ("the general area from which", FM 3-90 (2023) para B-3).
+   * Not part of a save: set from the order, as the hold line is.
+   */
+  setAttackByFire(platoons: Iterable<string>): void {
+    this.attackByFire = new Set(platoons);
+  }
+
+  get attackByFirePlatoons(): ReadonlySet<string> {
+    return this.attackByFire;
   }
 
   /**

@@ -26,7 +26,7 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,
-  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "finalCoordinationLine" | "probableLineOfDeployment" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks" | "axes"
+  "limitOfAdvance" | "sectors" | "boundary" | "objectiveArea" | "route" | "assaultPosition" | "supportPositions" | "attackByFirePositions" | "finalCoordinationLine" | "probableLineOfDeployment" | "lineOfDeparture" | "pointsOfDeparture" | "phaseLines" | "orderedTasks" | "axes"
 >;
 
 /**
@@ -40,6 +40,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   const areas: Record<string, readonly Point[]> = {};
   const route: Point[] = [];
   const support: Record<string, readonly Point[]> = {};
+  const byFire: Record<string, readonly Point[]> = {};
   const departures: Record<string, Point> = {};
   const phaseLines: PhaseLine[] = [];
   const axes: Axis[] = [];
@@ -90,6 +91,9 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
       case "supportByFirePosition":
         if ("area" in m.at) support[m.platoon] = m.at.area.map((p) => ({ x: p.x, y: p.y }));
         break;
+      case "attackByFirePosition":
+        if ("area" in m.at) byFire[m.platoon] = m.at.area.map((p) => ({ x: p.x, y: p.y }));
+        break;
       case "finalCoordinationLine":
         if (m.line) out.finalCoordinationLine = limitAlong(m.line.points, startLine, objective);
         break;
@@ -104,6 +108,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   if (Object.keys(halves).length || Object.keys(areas).length) out.sectors = sectorsFrom(startLine, objective, halves, areas);
   if (route.length) out.route = route;
   if (Object.keys(support).length) out.supportPositions = support;
+  if (Object.keys(byFire).length) out.attackByFirePositions = byFire;
   if (Object.keys(departures).length) out.pointsOfDeparture = departures;
   // Each axis bounded by those of the units above its own (FM 3-90 para A-49).
   // One inside a direction of attack goes by nobody either: its unit's superior "is not normally allowed to bypass the enemy" (A-51; ⚠️ ours).

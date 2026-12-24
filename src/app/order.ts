@@ -101,8 +101,13 @@ export function isHoldRelease(x: unknown): x is HoldRelease {
   return (HOLD_RELEASES as readonly unknown[]).includes(when) && turn === undefined;
 }
 
-/** What a platoon does once the company goes. */
-export type OrderTask = "assault" | "support" | "reserve" | "security";
+/**
+ * What a platoon does once the company goes. "attackByFire" fires on the
+ * enemy from its drawn attack-by-fire position "without closing with the
+ * enemy", and "is not done in conjunction with a maneuvering force" (FM 3-90
+ * (2023) para B-3): not the assault's support (decision 134, step 4).
+ */
+export type OrderTask = "assault" | "support" | "attackByFire" | "reserve" | "security";
 
 /**
  * How the company's mortars are fired (paragraph 3's fires): `doctrine`
@@ -241,7 +246,9 @@ const PLACED: readonly MeasureKind[] = [
 const TRIGGER_WHENS = ["atOnce", "turn", "enemyFound", "enemyFixed", "scoutsLost", "missionsLeft", "onOrder"] as const;
 const FIRE_POLICIES: readonly FirePolicy[] = ["doctrine", "opportunity", "sureMarks", "anyMark"];
 const PRIORITY_TARGETS = ["centre", "west", "east", "none"] as const;
-const TASKS: readonly OrderTask[] = ["assault", "support", "reserve", "security"];
+// Keyed by the type, so a task added there cannot be left out here (a save with a new platoon task was once refused as broken).
+const TASK_KEYS: Readonly<Record<OrderTask, true>> = { assault: true, support: true, attackByFire: true, reserve: true, security: true };
+const TASKS = Object.keys(TASK_KEYS) as readonly OrderTask[];
 
 /**
  * While it waits unseen, the company is asked whether to go every fifth
@@ -351,7 +358,9 @@ export type OrderProblemCode =
   | "noSuchPlatoon"
   | "oneLineOfDeparture"
   | "securityNotOffered"
-  | "supportNotTasked";
+  | "supportNotTasked"
+  | "attackByFireNotTasked"
+  | "attackByFireNoPosition";
 
 const problem = (code: OrderProblemCode, text: string, more: Omit<OrderProblem, "code" | "text"> = {}): OrderProblem => ({ code, text, ...more });
 
@@ -376,6 +385,7 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
   directionOfAttack: (m) => (m.kind === "directionOfAttack" && m.via.length > 0 && m.via.every((p) => isForm(p, "at")) ? undefined : "only a direction drawn"),
   supportByFirePosition: (m) =>
     m.kind === "supportByFirePosition" && (isSuggested(m.at, "smallArmsReach") || isForm(m.at, "area")) ? undefined : "only where the base-of-fire drill stops, or an outline drawn",
+  attackByFirePosition: (m) => (m.kind === "attackByFirePosition" && isForm(m.at, "area") ? undefined : "only an outline drawn"),
   limitOfAdvance: (m) =>
     m.kind === "limitOfAdvance" && (m.line || (Number.isInteger(m.beyondM) && m.beyondM! >= LOA_RANGE_M.min && m.beyondM! <= LOA_RANGE_M.max))
       ? undefined
@@ -482,7 +492,7 @@ export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjec
           : null
         : ONE_A_COMPANY.includes(m.kind)
           ? m.kind
-          : m.kind === "supportByFirePosition" || m.kind === "sectorOfFire" || m.kind === "pointOfDeparture"
+          : m.kind === "supportByFirePosition" || m.kind === "attackByFirePosition" || m.kind === "sectorOfFire" || m.kind === "pointOfDeparture"
             ? `${m.kind}:${m.platoon}`
             : undefined;
     // An objective the mission does not name is not the one the company is sent to.
@@ -849,5 +859,12 @@ export function validateOrder(order: CompanyOrder, platoons?: readonly string[],
     if (ex.tasks[m.platoon] !== "support")
       out.push(problem("supportNotTasked", `supportByFirePosition ${m.name}: platoon ${m.platoon} is not given the support task`, { name: m.platoon }));
   }
+  // An attack by fire is delivered from "the general area" its position draws (FM 3-90 B-3): each wants the other.
+  const abf = new Set(measures.flatMap((m) => (m.kind === "attackByFirePosition" ? [m.platoon] : [])));
+  for (const key of abf)
+    if (ex.tasks[key] !== "attackByFire") out.push(problem("attackByFireNotTasked", `attackByFirePosition: platoon ${key} is not given the attack-by-fire task`, { name: key }));
+  for (const [key, task] of Object.entries(ex.tasks))
+    if (task === "attackByFire" && !abf.has(key))
+      out.push(problem("attackByFireNoPosition", `tasks.${key}: an attack by fire needs its attack-by-fire position drawn on the battle chart`, { name: key }));
   return out;
 }

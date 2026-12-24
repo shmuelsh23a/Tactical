@@ -6628,6 +6628,33 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The attack-by-fire position, built and measured, 2026-12-24 (decision 134, step 4)
+
+FM 3-90 (2023) paras A-46, B-3: fire from it, never closing, not the
+assault's support (README decision 134, *Step 4, the attack-by-fire
+position*). `jev-sim --scenario telAzekaAssault --opord ref:<plan> --abf
+BLUE-1:<m short>:<m left> --tally --n 200`, seeds 1000–1199 and
+2000–2199: 400 battles a cell, a difference's ±6.9. Plans B and D, whose
+BLUE-1 is on support: given the attack-by-fire task instead, its position
+120 by 80 m centred there, and its support-by-fire position dropped.
+
+| BLUE-1 | Plan B | Plan D |
+|---|---|---|
+| on support, as written | 48.8% | 47.0% |
+| attacking by fire, 300 m short, on the line of attack | 43.2% | 43.8% |
+| 300 m short, 250 m to the left | 35.0% | 32.2% |
+| 400 m short | 36.0% | 35.8% |
+
+- **It costs where the assault counts on it**: on the line of attack, −5.6
+  and −3.3, inside the noise; out on the flank or further back, −11 to −15.
+  The assault goes in without waiting for its fire, and the platoon never
+  moves up when the objective falls. That is the measure's doctrine (B-3:
+  "not done in conjunction with a maneuvering force"), not a fault: a
+  platoon that is to support the assault is given support.
+- Why the flank and the far position cost more than the near one: not
+  traced. Both are about 390 m from the objective, at the edge of the
+  400 m the drill fires at.
+
 ## The probable line of deployment, built and measured, 2026-12-24 (decision 134, step 4)
 
 ATP 3-21.10 (2026) para 2-170: the support set before the assault crosses it

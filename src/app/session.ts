@@ -312,7 +312,9 @@ function isOpordShape(o: unknown): boolean {
   return choicesOk && placesOk && attackerOk;
 }
 
-const PLATOON_TASKS: ReadonlySet<string> = new Set<PlatoonTask>(["assault", "support", "reserve", "halt", "withdraw", "security"]);
+// Every task a company may give a platoon, keyed by the type so a new one cannot be left out (a save with it was refused as broken).
+const PLATOON_TASK_KEYS: Readonly<Record<PlatoonTask, true>> = { assault: true, support: true, attackByFire: true, reserve: true, halt: true, withdraw: true, security: true };
+const PLATOON_TASKS: ReadonlySet<string> = new Set(Object.keys(PLATOON_TASK_KEYS));
 const KINDS: ReadonlySet<string> = new Set(["info", "move", "fire", "casualty", "phase"]);
 
 /**

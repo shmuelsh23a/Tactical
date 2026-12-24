@@ -69,7 +69,8 @@ function everyMeasure(): ChartMeasure[] {
       name: defaultName(out, m.kind, m.fscm),
       points: POINTS[shape].map((p) => ({ ...p })),
       ...m,
-      ...(needsPlatoon(m.kind) ? { platoon: "BLUE-2" } : {}),
+      // The attack-by-fire position BLUE-3's: a platoon has one task, and that one its own (decision 134, step 4).
+      ...(needsPlatoon(m.kind) ? { platoon: m.kind === "attackByFirePosition" ? "BLUE-3" : "BLUE-2" } : {}),
       // A boundary's two sides, each given a platoon (decision 134, step 2).
       ...(m.kind === "boundary" ? { left: ["BLUE-1"], right: ["BLUE-3"] } : {}),
       // A platoon's direction of attack, along the company's axis: a unit has one or the other (decision 134, step 4).
@@ -84,8 +85,8 @@ function everyMeasure(): ChartMeasure[] {
 }
 
 const CHOICES: OrderChoices = defaultChoices(REFERENCE_ORDERS);
-/** BLUE-2 supports: the chart's support-by-fire position is drawn for it, and a position is given only to a platoon on that task. */
-const SUPPORTING: OrderChoices = { ...CHOICES, tasks: { "BLUE-2": "support" } };
+/** BLUE-2 supports and BLUE-3 attacks by fire: each position is drawn for its platoon, and given only to a platoon on its task. */
+const SUPPORTING: OrderChoices = { ...CHOICES, tasks: { "BLUE-2": "support", "BLUE-3": "attackByFire" } };
 const withChart = (chart: ChartMeasure[]): OrderChoices => ({ ...SUPPORTING, chart });
 /** The drawn measures the battle does not carry out yet: every kind but the eight step 2 made act. */
 const notCarriedOut = (chart: ChartMeasure[]) => chart.filter((m) => !carriedOut(chartMeasure(m)));
@@ -154,9 +155,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance, direction of attack and probable line of deployment — and
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance, direction of attack, probable line of deployment and attack-by-fire position — and
     // on every other still.
-    const acted = ["lineOfDeparture", "phaseLine", "boundary", "probableLineOfDeployment", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    const acted = ["lineOfDeparture", "phaseLine", "boundary", "probableLineOfDeployment", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "attackByFirePosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.

@@ -36,6 +36,7 @@ import {
 export const TASK_HE: Readonly<Record<OrderTask, string>> = {
   assault: "הסתערות",
   support: "חיפוי באש",
+  attackByFire: "תקיפה באש",
   reserve: "עתודה",
   security: "אבטחת אגפים ועורף",
 };

@@ -603,6 +603,14 @@ export interface DrillTask {
    */
   supportPositions?: Readonly<Record<string, readonly Point[]>>;
   /**
+   * Each platoon's drawn attack-by-fire position (decision 134, step 4; FM
+   * 3-90 (2023) paras A-46, B-3): a platoon on "attackByFire" goes into it,
+   * each squad to the spot that sees the enemy best, and fires from it for
+   * the rest of the battle, never closing and never moving up onto the
+   * objective.
+   */
+  attackByFirePositions?: Readonly<Record<string, readonly Point[]>>;
+  /**
    * The order's drawn final coordination line (decision 134; FM 3-90 (2023)
    * para A-52: "final adjustments to supporting fires ... take place before
    * crossing the FCL"): while the assault is held (`CompanyOrders.holdShort`)
@@ -1848,7 +1856,8 @@ function farFlankOnly(game: Game, u: Unit, task: DrillTask, enemies: Unit[], cle
     return enemies.filter((e) => team.every((o) => distance(o.position, e.position) > clear));
   }
   const platoon = platoonIn(company, u.id);
-  if (((platoon && company.platoonTasks?.get(platoon)) ?? "assault") !== "support") return enemies;
+  // A platoon attacking by fire keeps clear of the company's assault as a base of fire does (ours: B-3 has it on its own).
+  if (!["support", "attackByFire"].includes((platoon && company.platoonTasks?.get(platoon)) ?? "assault")) return enemies;
   // Where our own assault is. A side knows where its own forces are, so
   // this is read off the live units and not through `sideView`. A command
   // group is in no platoon, and is not the assault.
@@ -2027,7 +2036,7 @@ function axesNow(task: DrillTask, state: DrillState | undefined, u: Unit): Axis[
   if (company.hold && !movedUpPast(company, u.id)) return [];
   const platoon = platoonIn(company, u.id);
   const job = (platoon && company.platoonTasks?.get(platoon)) ?? "assault";
-  if (!company.hold && job !== "assault" && job !== "support") return [];
+  if (!company.hold && job !== "assault" && job !== "support" && job !== "attackByFire") return [];
   const all = axesOf(task.axes, u.id);
   const left = (a: Axis) => inherited(u.id, (id) => state.pastAxis.has(axisKey(a, id)) || undefined);
   return all.filter((a) => !left(a));
@@ -3161,6 +3170,18 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     // position has done its work. An objective lost again does not send the platoon back to it: it fights from where it stands,
     // as the drill has a base of fire do (ours).
     const drawnSupport = !state.supportReleased && company && job === "support" && platoon ? task.supportPositions?.[platoon] : undefined;
+    // An attack-by-fire position (decision 134, step 4): the same, but for good — the objective taken or not, it does not close.
+    if (company && job === "attackByFire") {
+      const area = platoon ? task.attackByFirePositions?.[platoon] : undefined;
+      if (!area) {
+        stay();
+        return;
+      }
+      const post = supportPostFor(game, task, drill, state, u, area, freshEnemies(game, side, enemies));
+      if (atDrawnPost(u.position, post, area)) stay();
+      else game.setStandingOrder(u.id, { gait: "normal", destination: { ...(nextByAxis(game, task, state, axes, u, 100, post)?.to ?? post) } });
+      return;
+    }
     if (drawnSupport) {
       const post = supportPostFor(game, task, drill, state, u, drawnSupport, freshEnemies(game, side, enemies));
       // By its axis of advance as far along it as the position (decision 134, step 4; ours).
@@ -3603,6 +3624,8 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const shifted = drill.shiftToFarFlank && task.attacking ? farFlankOnly(game, u, task, enemies, drill.shiftToFarFlank.clear, state) : enemies;
     // Across the boundary only where no friend can be hit (A-16; decision 132).
     const lane = laneHolding(task, u);
+    const byFireKey = task.attacking && task.company ? platoonIn(task.company, u.id) : undefined;
+    const attackingByFire = !!byFireKey && task.company?.platoonTasks?.get(byFireKey) === "attackByFire";
     const inLane = lane ? shifted.filter((e) => !acrossFrom(task, lane, e.position) || safeAcross(game, u, e)) : shifted;
     // Never through its own men (decision 133): a masked enemy is not a target; the risk to friends beside the line it takes.
     const mine = game.friendlyFire ? inLane.filter((e) => !game.isMasked(u.id, e.id)) : inLane;
@@ -3618,6 +3641,8 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const mayAssault = (e: Unit): boolean =>
       u.kind !== "command" &&
       !fight &&
+      // Attacking by fire it engages "without closing with the enemy" (FM 3-90 B-3; decision 134, step 4): it fires, whoever comes near.
+      !attackingByFire &&
       !holdsHouse &&
       !breakingNow &&
       distance(u.position, e.position) <= drill.assault.range &&
