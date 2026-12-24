@@ -4,7 +4,7 @@ import { axisStep, bypassedBy, directionWidthM, insideAxis, lineWithin, pointAlo
 import { chartMeasure, chartOf, isChart, type ChartMeasure } from "./chart.js";
 import { BYPASS_HE, BYPASS_NONE_DIRECTION_HE } from "./chartText.js";
 import type { CompanyOrders } from "./company.js";
-import { DOCTRINAL_DRILL, DrillState, boundaryAlong, designateBreachSquads, drillCombat, drillMovement, laneOf, type DrillTask, type SquadDrill } from "./drill.js";
+import { DOCTRINAL_DRILL, DrillState, boundaryAlong, designateBreachSquads, drillCombat, drillMovement, laneOf, limitAlong, phaseLineAlong, type DrillTask, type SquadDrill } from "./drill.js";
 import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { defaultChoices, formInForce, orderOf } from "./orderForm.js";
 import { orderTask } from "./orderTask.js";
@@ -754,6 +754,22 @@ describe("a direction of attack", () => {
 
     it("a squad held for the fires stops short of the near one", () => {
       for (const a of kinds) expect(closest(go(a, {}, { holdShort: true }), near)).toBeGreaterThan(150);
+    });
+
+    // Nor one past the limit of advance, or over a phase line it is halted at: it waits on its route, as the assault may not go at him.
+    it("an enemy past the limit of advance, or over a phase line it is halted at, does not take it off its way", () => {
+      const line = [{ x: -400, y: 300 }, { x: 400, y: 300 }];
+      const beyond = { x: 90, y: 340 };
+      const route = axis({ line: straight, halfWidth: 30, direct: true });
+      for (const more of [
+        { limitOfAdvance: limitAlong(line, start, objective) },
+        { phaseLines: [{ name: "PL", limit: phaseLineAlong(line, start, objective), holdUntil: { when: "turn" as const, turn: 99 } }] },
+      ]) {
+        const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [beyond]);
+        const way = march(g, us, taskOf(us, [route], more), 10)["BLUE-1-1"]!;
+        expect(way.filter((p) => !insideAxis(route, p))).toEqual([]);
+        expect(way.at(-1)!.y).toBeGreaterThan(250);
+      }
     });
 
     it("an enemy across the boundary does not take it off its way: it goes on", () => {
