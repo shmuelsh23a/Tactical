@@ -5324,9 +5324,14 @@ on the stated reasoning, still awaiting the author's word.
         is halted at — those the assault may not go at (decisions 130, 132,
         134). It used to leave its way for him and stand at the edge of its
         lane, asking for the line to be redrawn.
-      - **Not fixed:** a force that leaves its way for an enemy more than
-        150 m off still picks its covered ground judging by the drill's own
-        target. No case of it was seen.
+      - **Not fixed:** a force that leaves its way for an enemy within
+        150 m, where the drill goes straight in, still looks for covered
+        ground while the drill's own target, further on, is more than 150 m
+        off. The covered step still closes on the near enemy, so he is not
+        bypassed. Counted by the review (plans A, B and C, 40 seeds, three
+        drawings): 12 to 56 such moves a cell, a covered step taken in seven
+        of the nine cells, at most 25 of 101 leaving moves (plan B, the
+        company's axis).
 
     **Step 4, the rest: doctrine decides** (✅ the author, 2026-12-24: "you
     can go ahead and implement all items on our plan. Test, commit and merge
@@ -5371,10 +5376,10 @@ on the stated reasoning, still awaiting the author's word.
         where the force joins it, after H-hour.
       - **An axis inside a direction of attack** keeps its own line and
         width, and takes its enemies as the direction does: nobody gone by,
-        left for one within 150 m. Its bypass size is not read, and the order
-      and the chart say so in its place. A-51 says
-        only that the direction's unit may not bypass; that its units may
-        not either is ours.
+        left for one within 150 m. Its bypass size is not read, and the
+        order and the chart say so in its place. A-51 says only that the
+        direction's unit may not bypass; that its units may not either is
+        ours.
       - All the axis's ⚠️ above hold for it: who is on it, side by side
         across it, the checkpoints beside it, its superior's bounds.
       - **An order's battle saved before this with a direction drawn**, which
