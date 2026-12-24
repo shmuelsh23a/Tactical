@@ -5673,7 +5673,10 @@ on the stated reasoning, still awaiting the author's word.
       for fire by your …", and the order's fire (`fireAnswer`) takes it
       planned or not, sure or not: after the priority target and the sure
       planned marks under the doctrine policy, beside the sure marks under
-      the others; still not within the lift distance of its own squads.
+      the others. Under the doctrine policy a cleared mark within the lift
+      distance of the company's squads is still left alone; the others
+      never checked that distance for a sure mark and do not for a cleared
+      one.
     - **A line's "beyond"** is past it in the attack's direction, as a
       phase line is crossed (`phaseLineAlong`, `pastLimit`): from the
       company's side, where its fires would cross it.
@@ -5723,6 +5726,10 @@ on the stated reasoning, still awaiting the author's word.
         rule commander's sure-marks and doctrine policies now take a
         cleared mark that is not sure. A permissive measure never opens a
         restrictive one: a mark both cleared and refused is not offered.
+        The no-fire area's exception goes through, though: a mark in one
+        that fires on the squads, inside a free-fire area or a kill box
+        too, is offered with both marks, and the order's fire takes it
+        even not sure, as defence of the squads.
       - **The engine's own scripted fire** (`callAttackerFire`, the
         computer with no order) does not read them, as with the trigger
         line: an order's battle is always the asked commander's.

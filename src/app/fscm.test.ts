@@ -106,6 +106,13 @@ describe("the fire support coordination measures: the company's", () => {
     }
     expect(set(fscmArea("noFireArea", red)).fireClearedAt(red)).toBeUndefined();
   });
+
+  it("never opens a restrictive measure by a permissive one over it", () => {
+    for (const restrictive of [fscmArea("restrictiveFireArea", red, 40), fscmArea("noFireArea", red, 40), fscmLine("restrictiveFireLine", 500)]) {
+      const co = set(fscmArea("freeFireArea", red, 200), restrictive);
+      expect(co.fireRefusedAt(red)).toBe(true);
+    }
+  });
 });
 
 describe("the fire support coordination measures: the fire question", () => {
@@ -174,6 +181,12 @@ describe("the fire support coordination measures: the fire question", () => {
     expect(offered(fired([], { priority: objective }))).toBe(true);
     expect(offered(fired(read(fscmArea("noFireArea", objective)), { priority: objective }))).toBe(false);
     expect(offered(fired(read(fscmLine("restrictiveFireLine", 500)), { priority: objective }))).toBe(false);
+  });
+
+  it("does not offer a mark a restrictive measure refuses, though a permissive one over it clears it", () => {
+    const f = fired(read(fscmArea("killBox", { x: 30, y: 620 }, 200), fscmArea("restrictiveFireArea", { x: 30, y: 620 }, 40)));
+    expect(f.option("R")).toBeUndefined();
+    expect(f.calls).not.toHaveBeenCalled();
   });
 
   it("tags a mark beyond a coordinated fire line as cleared, by the measure's type", () => {

@@ -127,7 +127,7 @@
  * `--fscm <type>:<m short of the objective>[:<half side>][,…]` draws fire
  * support coordination measures there (decision 128): a line type square to
  * the line of attack, an area type a square centred there, its half side
- * 150 m unless given:
+ * 150 m unless given (a line type takes none):
  *   npm run jev-sim -- --opord ref:A --fscm coordinatedFireLine:300 --tally --seed 1000 --n 200
  * `--pld <metres>` draws a probable line of deployment that far short of the
  * objective, square to the line of attack (ATP 3-21.10 para 2-166):
@@ -360,7 +360,14 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     fscmArg !== undefined &&
     (!opordArg ||
       !fscmParts.length ||
-      fscmParts.some(([t, m, r, ...more]) => more.length || !(FSCM_TYPE_LIST as readonly (string | undefined)[]).includes(t) || !figure(m) || (r !== undefined && (!figure(r) || Number(r) <= 0))))
+      fscmParts.some(
+        ([t, m, r, ...more]) =>
+          more.length ||
+          !(FSCM_TYPE_LIST as readonly (string | undefined)[]).includes(t) ||
+          !figure(m) ||
+          // A half side is an area's: on a line it would be ignored and printed as if it were drawn.
+          (r !== undefined && (FSCM_LINES.includes(t as FscmType) || !figure(r) || Number(r) <= 0)),
+      ))
   )
     throw new Error(`--fscm: <${FSCM_TYPE_LIST.join("|")}>:<m short of the objective>[:<half side>][,…], with --opord`);
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {

@@ -396,6 +396,23 @@ describe("an OPORD battle, saved and resumed", () => {
       expect(into(plain)).toBeGreaterThan(0);
       expect(into({ ...plain, chart: [...(plain.chart ?? []), { id: "f1", kind: "fscm", fscm: "restrictiveFireArea", name: "שטח מוגבל באש 1", points: area }] })).toBe(0);
     }, 120_000);
+
+    it("keeps it after a save: read again from the order, so the battle goes on the same, still with no fire into it", () => {
+      const plain = defaultChoices(REFERENCE_ORDERS);
+      const withRfa: OrderChoices = { ...plain, chart: [...(plain.chart ?? []), { id: "f1", kind: "fscm", fscm: "restrictiveFireArea", name: "שטח מוגבל באש 1", points: area }] };
+      const [AT, END] = [6 * 15, 6 * 40];
+      const straight = start(SEED, withRfa);
+      steps(straight, 0, END);
+      const before = start(SEED, withRfa);
+      steps(before, 0, AT);
+      const back = resume(save(before, withRfa), withRfa);
+      const calls = vi.spyOn(GameClass.prototype, "callForFire");
+      steps(back, AT, END);
+      const n = calls.mock.calls.filter(([side, , at]) => side === "BLUE" && pointInPolygon(at, area)).length;
+      calls.mockRestore();
+      expect(n).toBe(0);
+      expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+    }, 120_000);
   });
 
   describe("with a trigger line drawn (decision 134, step 4)", () => {
