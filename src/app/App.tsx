@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   BASIC_LOAD,
   RESUPPLY,
@@ -85,7 +85,7 @@ import {
   reinforcementHe,
   weaponName,
 } from "./debriefText.js";
-import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE, triggerLineEventHe } from "./debriefText.js";
+import { BOUNDARY_REDRAWN_HE, FIRE_OPENED_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE, triggerLineEventHe } from "./debriefText.js";
 import type { FriendlyHit, Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
 import {
@@ -105,7 +105,7 @@ import {
   type LogEntry,
 } from "./hotseat.js";
 import { MapView, orderOverlay } from "./components/MapView.js";
-import { SQUAD_GRENADIERS, fireGrenadiers, type DrillReport } from "./drill.js";
+import { REFERENCE_DRILL, SQUAD_GRENADIERS, fireGrenadiers, type DrillReport } from "./drill.js";
 import { ComputerAttacker, ComputerDefender } from "./computerSide.js";
 import { briefedObjective } from "./planning.js";
 import { SESSION_FORMAT, SESSION_VERSION, clearOrderDraft, clearStoredSession, loadOrderDraft, storeOrderDraft, storeSession, type ResumedBattle } from "./session.js";
@@ -120,11 +120,14 @@ import { validateOrder } from "./order.js";
 import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { applyMark, battleChart, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
-import { orderObjective } from "./orderTask.js";
+import { defenceMeasures, orderObjective } from "./orderTask.js";
+import { defaultDefenceChoices, defenceOrderOf, defencePlatoons, enemyAtStart, type DefenceChoices } from "./defenceForm.js";
+import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, drawnOnlyIds, soundPoints, type ChartMeasure } from "./chart.js";
+import { centreOf } from "./polyline.js";
 import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
@@ -201,10 +204,12 @@ interface AppProps {
  * Which side the computer takes in single-player. `"opord"` is OPORD mode
  * (decision 128): the player writes the attacking company's order, the
  * computer holds the position, and both sides are played out by the engine.
+ * `"opordDefend"` is the same with the roles swapped (the author, 2026-12-24):
+ * the player writes the defending company's order and the computer attacks.
  */
-export type ComputerRole = "defend" | "attack" | "opord";
+export type ComputerRole = "defend" | "attack" | "opord" | "opordDefend";
 
-/** The scenarios OPORD mode is offered on: the first is decision 126's, Tel Azeka's company attack. */
+/** The scenarios OPORD mode is offered on, the defence's order too: the first is decision 126's, Tel Azeka's company attack. */
 export const OPORD_SCENARIOS: readonly string[] = ["telAzekaAssault", "telAzekaAssault2"];
 
 /** How long the order being written waits, unchanged, before it is kept as a draft, in milliseconds. */
@@ -251,18 +256,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           ? new ComputerAttacker(built.game, attacker, briefedObjective(built.game, attacker, defender, undefined, built.reserves ?? []), built)
           : null;
     // The computer plans before the player does; its plan is drawn only on its own map.
+    // Under the defence's order it is not built until the order is given: it attacks the defence as set (`handleIssueDefence`).
     ai?.plan(built.game);
     initRef.current = { scn: built, ai };
   }
   const { scn, ai } = initRef.current;
   const game = scn.game;
   const opord = vsComputer === "opord";
+  /** The defence's order (the author, 2026-12-24): the player writes the defending company's, the computer attacks. */
+  const defenceMode = vsComputer === "opordDefend";
+  /** Either order mode: the player writes an order and watches both sides carried out. */
+  const anyOrder = opord || defenceMode;
   /** OPORD mode: the player's company, once its order is given (null while it is written). */
   const ordered = useRef<OrderedAttacker | null>(resumed?.ordered ?? null);
+  /** The defence's order: the player's company, once its order is given (null while it is written). */
+  const defending = useRef<ComputerDefender | null>(resumed?.defending ?? null);
+  /** The attacking side: the one whose order is written in OPORD mode, and the computer's under the defence's order. */
+  const attackSide: Side = game.attackers[0] ?? "BLUE";
+  const defenceSide: Side = attackSide === "RED" ? "BLUE" : "RED";
   /** The computer playing `side`, if one is. */
+  // The computer as it is now: the defence's order builds the attacker when it is given, after this render read `ai`.
   const computerFor = (side: Side): ComputerSide | null =>
-    ai?.side === side ? ai : ordered.current?.side === side ? ordered.current : null;
-  const computer: Side | undefined = ai?.side;
+    initRef.current?.ai?.side === side ? initRef.current.ai : ordered.current?.side === side ? ordered.current : defending.current?.side === side ? defending.current : null;
+  // Under the defence's order the attacker is the computer's from the start, though it is built only once the order is given.
+  const computer: Side | undefined = defenceMode ? attackSide : ai?.side;
   /** The player's side in single-player; null in hotseat, where the screen passes between two. */
   const human: Side | null = computer ? (computer === "RED" ? "BLUE" : "RED") : null;
   /** The sides a person plans and acts for, in order. */
@@ -300,7 +317,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [planTool, setPlanTool] = useState<PlanTool>("target");
   // ---- OPORD mode (decision 128) ----
   /** The attacking side, whose order the player writes. */
-  const orderSide: Side = game.attackers[0] ?? "BLUE";
+  const orderSide: Side = attackSide;
   /** Where the battle will offer the order's places, read once before anything moves. */
   // A resumed battle's are the ones saved: the forces have moved since.
   const [orderPlaces, setOrderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
@@ -369,6 +386,15 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     return () => clearTimeout(t);
   }, [drawnKey]);
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
+  // ---- The defence's order (the author, 2026-12-24) ----
+  const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(() => resume?.opordDefence?.choices ?? defaultDefenceChoices());
+  /** The defending side's platoons and where the enemy starts, read once before anything moves. */
+  const defenceGround = useMemo(() => (defenceMode ? { platoons: defencePlatoons(game, defenceSide), enemy: enemyAtStart(game, defenceSide) } : null), []);
+  const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
+  const defenceProblems =
+    defenceOrder && defenceGround && !defending.current ? validateOrder(defenceOrder, defenceGround.platoons, undefined, undefined, defenceGround.enemy).map(orderProblemHe) : [];
+  const defenceChart = defenceChoices.chart;
+  const setDefenceChart = (next: ChartMeasure[]) => setDefenceChoices((c) => ({ ...c, chart: next }));
   const [autoplay, setAutoplay] = useState(false);
   /**
    * The boundary being redrawn (decision 134, step 3): the chart screen with
@@ -660,7 +686,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    */
   function handleTargetAt(x: number, y: number) {
     if (stage === "planning") {
-      if (opord) return;
+      if (anyOrder) return;
       handlePlanAt(x, y);
       return;
     }
@@ -865,6 +891,34 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     handleEndPlanning();
   }
 
+  /**
+   * The defence's order given (the author, 2026-12-24): the player's company
+   * is set in its battle positions and plans its fires by it, and only then
+   * is the computer's attack briefed and planned, on the defence as it stands.
+   */
+  function handleIssueDefence() {
+    if (!defenceMode || defending.current || !defenceOrder || !defenceGround || !initRef.current) return;
+    const problems = validateOrder(defenceOrder, defenceGround.platoons, undefined, undefined, defenceGround.enemy);
+    if (problems.length) {
+      for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(defenceSide));
+      force();
+      return;
+    }
+    const company = new ComputerDefender(game, defenceSide, scn, REFERENCE_DRILL, defenceMeasures(defenceOrder));
+    company.plan(game);
+    defending.current = company;
+    const attacker = new ComputerAttacker(game, attackSide, briefedObjective(game, attackSide, defenceSide, undefined, scn.reserves ?? []), scn);
+    attacker.plan(game);
+    initRef.current.ai = attacker;
+    setPlanned(true);
+    pushLog("הפקודה הוצאה — הפלוגה ערוכה לפיה", "info", onlyFor(defenceSide));
+    // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
+    const ignored = drawnOnlyIds(defenceChart, undefined, "defend");
+    const drawnOnly = defenceChart.filter((m) => ignored.has(m.id)).map((m) => m.name || kindHe(m.kind, m.fscm));
+    if (drawnOnly.length) pushLog(drawnOnlyNoticeHe(drawnOnly), "info", onlyFor(defenceSide));
+    handleEndPlanning();
+  }
+
   /** What the order's company did where the order did not say, told to its side as it happens. */
   function logIntentNotes() {
     const notes = ordered.current?.notes ?? [];
@@ -922,11 +976,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
 
   // Auto-play (OPORD mode): the next turn after a pause, until paused or the battle ends.
   useEffect(() => {
-    if (!opord || !autoplay || stage !== "initiative" || request || redrawing) return;
+    if (!anyOrder || !autoplay || stage !== "initiative" || request || redrawing) return;
     const t = setTimeout(() => handleContinue(), AUTOPLAY_DELAYS[autoplaySpeed] ?? 1500);
     return () => clearTimeout(t);
     // `handleContinue` is this render's; `tick` is the game's change.
-  }, [opord, autoplay, stage, tick, autoplaySpeed]);
+  }, [anyOrder, autoplay, stage, tick, autoplaySpeed]);
 
   /** This side has planned: hand over to the next, or begin the first turn. */
   function handleEndPlanning() {
@@ -1890,6 +1944,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const struck = new Set<string>();
     const report: DrillReport = {
       executed: (done) => logExecutions(side.side, done),
+      // The defence's order (the author, 2026-12-24): its own side's to know, as the order's other events are.
+      fireOpened: (why) => pushLog(FIRE_OPENED_HE[why], "info", onlyFor(side.side)),
       fired: (u, target, r) => {
         logFire(u, target, r);
         struck.add(target.id);
@@ -1943,7 +1999,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const kept = useRef<boolean | null>(resumed ? true : null);
   useEffect(() => {
     // An OPORD battle is kept once its order is given: while the order is written there is nothing to resume.
-    if (opord && !ordered.current) return;
+    if ((opord && !ordered.current) || (defenceMode && !defending.current)) return;
     if (stage === "gameover") {
       clearStoredSession();
       kept.current = null;
@@ -1968,8 +2024,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         reported: [...reported.current],
         toldDown: [...toldDown.current],
       },
-      ...(ai instanceof ComputerDefender ? { computer: ai.snapshot() } : {}),
-      ...(ai instanceof ComputerAttacker ? { computerAttacker: ai.snapshot() } : {}),
+      ...(initRef.current?.ai instanceof ComputerDefender ? { computer: initRef.current.ai.snapshot() } : {}),
+      ...(initRef.current?.ai instanceof ComputerAttacker ? { computerAttacker: initRef.current.ai.snapshot() } : {}),
+      ...(defending.current ? { opordDefence: { choices: defenceChoices, defender: defending.current.snapshot() } } : {}),
       ...(ordered.current && orderPlaces
         ? { opord: { choices: orderChoices, places: orderPlaces, attacker: ordered.current.snapshot(), notesTold: notesTold.current } }
         : {}),
@@ -2105,6 +2162,73 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
             </div>
           )}
         </>
+      ) : stage === "planning" && defenceMode && defenceGround ? (
+        // The defence's order (the author, 2026-12-24): the same two tabs, the intent in words and the measures on the chart.
+        <>
+          <div className="plan-tabs" role="tablist">
+            <button role="tab" aria-selected={planTab === "order"} className={planTab === "order" ? "on" : ""} onClick={() => setPlanTab("order")}>
+              פקודת מבצע
+            </button>
+            <button role="tab" aria-selected={planTab === "chart"} className={planTab === "chart" ? "on" : ""} onClick={() => setPlanTab("chart")}>
+              מפת קרב{defenceChart.length ? ` (${defenceChart.length})` : ""}
+            </button>
+          </div>
+          {planTab === "chart" ? (
+            <ChartTab
+              width={scn.mapWidth}
+              height={scn.mapHeight}
+              terrain={game.terrain}
+              units={game.units.filter((u) => u.side === defenceSide && !isGone(u))}
+              chart={defenceChart}
+              onChart={setDefenceChart}
+              selectedId={chartSelected}
+              onSelect={setChartSelected}
+              history={chartHistory}
+              onHistory={(h) => {
+                listRenaming.current = null;
+                setChartHistory(h);
+              }}
+              marks={[]}
+              onMark={() => undefined}
+              platoons={defenceGround.platoons}
+              objective={defenceGround.enemy.length ? centreOf(defenceGround.enemy) : { x: scn.mapWidth / 2, y: scn.mapHeight / 2 }}
+              task="defend"
+            />
+          ) : (
+            <div className="order-tab">
+              <div className="panel order-tab-form">
+                <h3>
+                  <span className={`chip chip-${defenceSide.toLowerCase()}`}>{defenceSide}</span> פקודת מבצע — הגנה
+                </h3>
+                <DefenceForm
+                  choices={defenceChoices}
+                  onChange={setDefenceChoices}
+                  problems={defenceProblems}
+                  {...(game.timeLimit !== undefined ? { timeLimit: game.timeLimit } : {})}
+                  onSubmit={handleIssueDefence}
+                />
+              </div>
+              <aside className="panel order-tab-chart">
+                <ChartList
+                  chart={defenceChart}
+                  onChart={(next, renamingId) => {
+                    if (!renamingId || listRenaming.current !== renamingId) setChartHistory((h) => [...h.slice(-(CHART_HISTORY - 1)), [...defenceChart]]);
+                    listRenaming.current = renamingId ?? null;
+                    setDefenceChart(next);
+                  }}
+                  platoons={defenceGround.platoons}
+                  task="defend"
+                  onShow={(id) => {
+                    setChartSelected(id);
+                    setPlanTab("chart");
+                  }}
+                />
+                {/* An order refused is said here, read by the same rule as the battle's log. */}
+                <LogPanel log={log} reader={human ?? (!showHandoff ? viewingSide : null)} />
+              </aside>
+            </div>
+          )}
+        </>
       ) : redrawing && ordered.current && orderPlaces ? (
         // The boundary redrawn (decision 134, step 3): the chart screen, the battle's forces where they stand now.
         <ChartTab
@@ -2136,7 +2260,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           <div className="attribution">
             © OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)
           </div>
-          {stage === "initiative" && !opord ? (
+          {stage === "initiative" && !anyOrder ? (
             // Nobody's screen: the device is still in the hands of whoever
             // acted last, and the side to move first is not theirs to see —
             // least of all its plan (rules decisions 17 and 38).
@@ -2193,13 +2317,16 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                     chart: battleChart(orderPlaces, orderChoices, { width: scn.mapWidth, height: scn.mapHeight }, ordered.current.boundaryInForce()),
                     chartToward: orderPlaces.objective,
                   }
-                : {})}
+                : defenceMode && defending.current
+                  ? // The defence's order stays on the map too: its own side's, as the chart it drew.
+                    { chart: defenceChart, chartTask: "defend" as const, chartToward: defending.current.snapshot().objective }
+                  : {})}
             />
           )}
         </div>
 
         <aside className="sidebar">
-          {stage === "planning" && !opord && !showHandoff && planningSide && (
+          {stage === "planning" && !anyOrder && !showHandoff && planningSide && (
             <div className="panel">
               <h3>
                 <span className={`chip chip-${planningSide.toLowerCase()}`}>{planningSide}</span> תכנון משימה
@@ -2339,7 +2466,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
             </div>
           )}
 
-          {stage === "initiative" && !opord && (
+          {stage === "initiative" && !anyOrder && (
             <div className="panel">
               <h3>שלב יוזמה — תור {game.turn}</h3>
               <p>סדר פעולה: {activations.map((a) => a.side).filter((s, i, arr) => arr.indexOf(s) === i).join(" → ")}</p>
@@ -2349,7 +2476,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
             </div>
           )}
 
-          {stage === "initiative" && opord && (
+          {stage === "initiative" && anyOrder && (
             <div className="panel">
               <h3>הפקודה בביצוע — תור {game.turn}</h3>
               <p>סדר פעולה: {activations.map((a) => a.side).filter((s, i, arr) => arr.indexOf(s) === i).join(" → ")}</p>

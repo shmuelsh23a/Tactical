@@ -4,6 +4,7 @@ import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
 import { battleChart, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
+import { isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
 import { isPhaseLineEvent } from "./drill.js";
 import { MAX_DRAWN_POINTS, TRIGGER_WEAPONS } from "./order.js";
 import { hasLength } from "./polyline.js";
@@ -47,6 +48,20 @@ export interface Session {
    * holds the defence.
    */
   opord?: OpordSession;
+  /**
+   * The defence's order (the author, 2026-12-24: "Tel Azeka, roles swapped"),
+   * once it is given: the player's company carried out by it, and the form as
+   * written. With it, `computerAttacker` holds the attack.
+   */
+  opordDefence?: OpordDefenceSession;
+}
+
+/** The defence's order's own part of a save. */
+export interface OpordDefenceSession {
+  /** The form as written: the map draws the order's measures from it. */
+  choices: DefenceChoices;
+  /** The player's company, as the computer carries the order out. */
+  defender: ComputerSnapshot;
 }
 
 /** An OPORD battle's own part of a save. */
@@ -227,6 +242,18 @@ const isHalf = (v: unknown): boolean => v === "west" || v === "east";
 /** Any map, for building the battle's picture once to see it can be built: what the edge clips is no matter here. */
 const GUARD_EXTENT = { width: 100_000, height: 100_000 };
 
+/** A save's defence's order: its form, and its company on the side the computer attacks, whose snapshot it needs. */
+function isOpordDefenceSession(o: unknown, attacker: unknown): boolean {
+  return (
+    isObject(o) &&
+    isDefenceChoices(o.choices) &&
+    isComputerSnapshot(o.defender) &&
+    isObject(attacker) &&
+    SIDE_SET.has(attacker.side as string) &&
+    (o.defender as { side: unknown }).side !== attacker.side
+  );
+}
+
 /**
  * An OPORD battle's part, every field the screen and the restore read before
  * the order itself is checked (`orderDecider`, at the restore). The screen
@@ -402,7 +429,9 @@ export function parseSession(text: string): Session {
     // The computer plays one side: a save naming both is not one of ours.
     !(raw.computer !== undefined && raw.computerAttacker !== undefined) &&
     // OPORD: the computer holds, and the player's company is the order's.
-    (raw.opord === undefined || (raw.computer !== undefined && isOpordSession(raw.opord, raw.scenarioId as string)));
+    (raw.opord === undefined || (raw.computer !== undefined && isOpordSession(raw.opord, raw.scenarioId as string))) &&
+    // The defence's order: the computer attacks (so neither `computer` nor `opord`, refused above), and the player's company is the order's.
+    (raw.opordDefence === undefined || isOpordDefenceSession(raw.opordDefence, raw.computerAttacker));
   if (!ok) throw new SessionError("notASession");
   return raw as unknown as Session;
 }
@@ -415,6 +444,8 @@ export interface ResumedBattle {
   ai: ComputerDefender | ComputerAttacker | null;
   /** OPORD mode: the player's company, carried out by its order. */
   ordered?: OrderedAttacker;
+  /** The defence's order: the player's company, carried out by it. */
+  defending?: ComputerDefender;
 }
 
 /**
@@ -429,6 +460,7 @@ export function resumeBattle(saved: Session, ground: { mapWidth: number; mapHeig
   let game: Game;
   let ai: ComputerDefender | ComputerAttacker | null;
   let ordered: OrderedAttacker | undefined;
+  let defending: ComputerDefender | undefined;
   try {
     game = replayGame(session.recording);
     ai = session.computer
@@ -443,11 +475,12 @@ export function resumeBattle(saved: Session, ground: { mapWidth: number; mapHeig
       if (!formMakesOrder(session.opord!, session.scenarioId)) throw new SessionError("doesNotReplay");
       ordered = OrderedAttacker.restore(game, session.opord!.attacker, ground, ground.brief);
     }
+    if (session.opordDefence) defending = ComputerDefender.restore(game, session.opordDefence.defender, ground);
   } catch {
     throw new SessionError("doesNotReplay");
   }
   if (stateDigest(game) !== session.digest) throw new SessionError("doesNotReplay");
-  return { session, game, ai, ...(ordered ? { ordered } : {}) };
+  return { session, game, ai, ...(ordered ? { ordered } : {}), ...(defending ? { defending } : {}) };
 }
 
 /** The browser's saved battle, if there is one it can read; a broken one is dropped. */

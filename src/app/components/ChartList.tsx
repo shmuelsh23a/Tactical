@@ -1,4 +1,5 @@
 import { drawnOnlyIds, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
+import type { OrderTaskKind } from "../order.js";
 import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, DRAWN_ONLY_WHY_HE, kindHe } from "../chartText.js";
 import { MAX_NAME_LENGTH } from "../order.js";
 
@@ -14,6 +15,7 @@ export function ChartList({
   onChart,
   onShow,
   platoons,
+  task = "attack",
 }: {
   chart: readonly ChartMeasure[];
   /** The chart changed; `renamingId` when the change is a letter of that measure's name. */
@@ -21,8 +23,10 @@ export function ChartList({
   /** Open the chart tab on this measure. */
   onShow: (id: string | null) => void;
   platoons: readonly string[];
+  /** The order's task: what the battle carries out, and so what is marked drawn only, is the attack's or the defence's. */
+  task?: OrderTaskKind;
 }) {
-  const ignored = drawnOnlyIds(chart);
+  const ignored = drawnOnlyIds(chart, undefined, task);
   const anyDrawnOnly = ignored.size > 0;
   return (
     <div className="chart-in-order">

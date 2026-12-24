@@ -157,6 +157,14 @@ export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   boundary: "כל מחלקה נעה רק בצד שניתן לה, ויכולה לבקש להזיז את הקו. מחלקה שלא שויכה לצד נעה בחופשיות.",
 };
 
+/** What a measure the defence's order acts on means, said where it is selected (the author, 2026-12-24). */
+export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
+  battlePosition:
+    "המחלקה מוצבת בעמדה לפני הקרב, חפורה. כוח שעמדתו המוכנה כבר בתוכה נשאר בה; המקלעים והכיתות — על הקרקע הצופה אל שטח ההשמדה, העתודה ומפקדת המחלקה — מאחור. עמדה אחת לכל מחלקה.",
+  engagementArea: `המטרות הרשומות של המרגמות בתוכו. הפלוגה מחזיקה באש — כל כוח יורה רק על אויב עד ${REFERENCE_DRILL.openFireRange} מ' ממנו — עד שאויב שנראה נמצא בתוכו, ואז כל המחלקות פותחות באש יחד, כל נשק עד טווחו. אחד לפלוגה.`,
+  triggerLine: "אויב שנראה חוצה את הקו — כל המחלקות פותחות באש יחד, כמו בכניסה לשטח ההשמדה. קו אחד לפלוגה, בלי אמצעי ובלי מחלקה.",
+};
+
 /** The drawn-only measures of an order just given, told to its side once. */
 export function drawnOnlyNoticeHe(names: readonly string[]): string {
   return `במפת הקרב ${names.length === 1 ? "אמצעי אחד משורטט" : `${names.length} אמצעים משורטטים`} בלבד — הכוחות עדיין אינם פועלים לפיהם: ${names.join(", ")}`;

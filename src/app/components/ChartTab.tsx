@@ -34,10 +34,10 @@ import {
   axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
-import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DEFENCE_MEANING_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
-import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type TriggerWeapon } from "../order.js";
+import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
@@ -87,6 +87,8 @@ interface ChartTabProps {
    * place it asked to go to; both absent when the commander redraws it unasked.
    */
   redraw?: { asking?: string; wanted?: Point; onDone: () => void; onCancel: () => void };
+  /** The order's task: what the battle carries out, and so what is marked drawn only, is the attack's or the defence's. */
+  task?: OrderTaskKind;
 }
 
 /** What is in hand: nothing (select and edit), or a kind to draw. */
@@ -179,7 +181,9 @@ export function ChartTab(props: ChartTabProps) {
   /** A chart holds no more than a save may carry. */
   const full = chart.length >= MAX_CHART_MEASURES;
   /** The measures the battle ignores for now, drawn fainter and marked. */
-  const ignored = drawnOnlyIds(chart);
+  const ignored = drawnOnlyIds(chart, undefined, props.task);
+  /** The defence's order: its measures mean what the defence does with them. */
+  const defence = props.task === "defend";
 
   // The chart's size on screen: what a metre is in pixels, for symbols that read the same at any zoom.
   useEffect(() => {
@@ -220,6 +224,14 @@ export function ChartTab(props: ChartTabProps) {
   const snapped = (p: Point) => snapPoint(p, sources, SNAP_PX * z);
 
   const selected = chart.find((m) => m.id === selectedId) ?? null;
+  /** What the selected measure does, where the battle acts on it. */
+  const meaning = !selected
+    ? undefined
+    : selected.kind === "fscm"
+      ? FSCM_MEANING_HE[selected.fscm ?? "coordinatedFireLine"]
+      : defence
+        ? DEFENCE_MEANING_HE[selected.kind]
+        : DRAWN_MEANING_HE[selected.kind];
   const shape: ChartShape | null = tool ? shapeOf(tool) : null;
 
   /** The chart changed by the player: kept for undo. */
@@ -869,8 +881,8 @@ export function ChartTab(props: ChartTabProps) {
                 ))}
               </div>
             )}
-            {ignored.has(selected.id) ? <p className="hint warn">{DRAWN_ONLY_WHY_HE[selected.kind] ?? DRAWN_ONLY_HE}</p> : (selected.kind === "fscm" ? FSCM_MEANING_HE[selected.fscm ?? "coordinatedFireLine"] : DRAWN_MEANING_HE[selected.kind]) && (
-                  <p className="hint">{selected.kind === "fscm" ? FSCM_MEANING_HE[selected.fscm ?? "coordinatedFireLine"] : DRAWN_MEANING_HE[selected.kind]}</p>
+            {ignored.has(selected.id) ? <p className="hint warn">{(defence ? undefined : DRAWN_ONLY_WHY_HE[selected.kind]) ?? DRAWN_ONLY_HE}</p> : meaning && (
+                  <p className="hint">{meaning}</p>
                 )}
             <div className="chart-tool-row">
               {shapeOf(selected) !== "point" && (

@@ -1482,3 +1482,9 @@ export function intentNoteHe(n: IntentNote, name: (id: string) => string): strin
   }
   return `${lead} — לפי כוונת המפקד: ${what}`;
 }
+
+/** The defence's fire opened all together (the author, 2026-12-24), said to its own side. */
+export const FIRE_OPENED_HE: Readonly<Record<"engagementArea" | "triggerLine", string>> = {
+  engagementArea: "האויב בשטח ההשמדה — הפלוגה פותחת באש",
+  triggerLine: "האויב חצה את קו הפתיחה באש — הפלוגה פותחת באש",
+};

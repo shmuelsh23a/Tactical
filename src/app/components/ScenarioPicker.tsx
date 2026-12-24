@@ -53,7 +53,9 @@ export function ScenarioPicker({ scenarios, onPick, saved, onResume, savedProble
                 ? " · מול המחשב, אתה המגן"
                 : saved.vsComputer === "opord"
                   ? " · פקודת מבצע"
-                  : " · שני שחקנים"}
+                  : saved.vsComputer === "opordDefend"
+                    ? " · פקודת מבצע להגנה"
+                    : " · שני שחקנים"}
           </p>
         </button>
       )}
@@ -72,10 +74,14 @@ export function ScenarioPicker({ scenarios, onPick, saved, onResume, savedProble
         <button className={vsComputer === "opord" ? "on" : ""} onClick={() => setVsComputer("opord")}>
           פקודת מבצע (מול המחשב)
         </button>
+        <button className={vsComputer === "opordDefend" ? "on" : ""} onClick={() => setVsComputer("opordDefend")}>
+          פקודת מבצע להגנה (מול המחשב)
+        </button>
       </div>
       {vsComputer === "opord" && <p className="picker-note">כתוב את פקודת הפלוגה התוקפת, וצפה בה מבוצעת. בינתיים בתרחישי תל עזקה.</p>}
+      {vsComputer === "opordDefend" && <p className="picker-note">כתוב את פקודת הפלוגה המגינה, וצפה בה מבוצעת מול התקפת המחשב. בינתיים בתרחישי תל עזקה.</p>}
       <ul className="picker-list">
-        {scenarios.filter((s) => vsComputer !== "opord" || OPORD_SCENARIOS.includes(s.id)).map((s) => (
+        {scenarios.filter((s) => (vsComputer !== "opord" && vsComputer !== "opordDefend") || OPORD_SCENARIOS.includes(s.id)).map((s) => (
           <li key={s.id}>
             <button className="picker-card" onClick={() => onPick(s, vsComputer)}>
               <h2>{s.title}</h2>

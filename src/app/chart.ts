@@ -1,6 +1,6 @@
 import type { Point } from "../engine/index.js";
 import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type FscmType, type HoldRelease, type MeasureKind, type TriggerWeapon } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type OrderTaskKind, type FscmType, type HoldRelease, type MeasureKind, type TriggerWeapon } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
 import { ORDERED_UNIT, chainOf, superiorOf } from "./unitTree.js";
 
@@ -500,9 +500,9 @@ export function chartObjective(chart: readonly ChartMeasure[]): ChartMeasure | u
  * it is carried out. `missionObjective` is the objective an order names, where
  * the chart is read back from one.
  */
-export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: string): Set<string> {
+export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: string, task: OrderTaskKind = "attack"): Set<string> {
   // The objective the mission names: the first drawn, as the form writes it, unless an order written elsewhere says another.
-  const out = drawnOnlyAmong(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "");
+  const out = drawnOnlyAmong(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "", task);
   return new Set(chart.filter((_, i) => out[i]).map((m) => m.id));
 }
 

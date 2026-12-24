@@ -5797,8 +5797,22 @@ on the stated reasoning, still awaiting the author's word.
       area, `ComputerDefender` taking the measures and saving its area and
       line), `drill.ts` (`DrillTask.engagementArea`, `openFireLine`,
       `fireOpened`), the harness (`ScenarioBattleOptions.defenceOrder`;
-      `scenario-sim --browser-attack --defend <file>`). **Not yet in the
-      browser**: the order form and the picker's entry come next.
+      `scenario-sim --browser-attack --defend <file>`).
+    - **In the browser** (`?vs=defence`, *פקודת מבצע להגנה (מול המחשב)* on
+      the two Tel Azeka attacks): the planning screen's two tabs, the intent
+      in words (`DefenceForm`, `defenceForm.ts`) and the measures on the
+      battle chart, each card saying what the defence does with it
+      (`DEFENCE_MEANING_HE`) and the measures it does not carry out marked
+      drawn only (`drawnOnlyIds`'s task). The order check reads the enemy at
+      the start for a battle position too far forward. Given, the player's
+      company is set and planned by it (`ComputerDefender` with the
+      measures), and only then is the computer's attacker built, briefed and
+      planned on the defence as it stands; both are played out a turn a
+      click or auto-played, as in OPORD mode, and the opening of the fire is
+      told to the defence's side (`FIRE_OPENED_HE`). Saved and resumed (the
+      session's `opordDefence`: the form and the company's snapshot, beside
+      the attacker's; `defenceResume.test.ts`). Not yet: a draft kept while
+      the order is written, and the order in the debrief's *הפקודה* panel.
     - **Measured** (docs/balance.md, *The defence's order*; the browser's
       attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
       the defender won 42.5% with no order. A battle position round its

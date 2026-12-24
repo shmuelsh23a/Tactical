@@ -21,13 +21,15 @@ const PARAM = "scenario";
 /**
  * `?vs=computer`: the battle is played against the computer, which holds the
  * position; `?vs=attacker`: against the computer attacking, the player
- * holding. Absent: hotseat. The first spelling is the one the single-player
+ * holding; `?vs=opord`: OPORD mode, the player writing the attack's order;
+ * `?vs=defence`: the player writing the defence's order, the computer
+ * attacking (the author, 2026-12-24). Absent: hotseat. The first spelling is the one the single-player
  * cut shipped with and still means the same battle.
  */
 const VS = "vs";
 /** What each `?vs=` spelling means, and what to write for each role. */
-const VS_ROLE: Readonly<Record<string, ComputerRole>> = { computer: "defend", attacker: "attack", opord: "opord" };
-const VS_PARAM: Readonly<Record<ComputerRole, string>> = { defend: "computer", attack: "attacker", opord: "opord" };
+const VS_ROLE: Readonly<Record<string, ComputerRole>> = { computer: "defend", attacker: "attack", opord: "opord", defence: "opordDefend" };
+const VS_PARAM: Readonly<Record<ComputerRole, string>> = { defend: "computer", attack: "attacker", opord: "opord", opordDefend: "defence" };
 /**
  * `&saved=1`: this tab's battle has been saved, so a reload comes back to it.
  * Set by the game once it has first saved, never by a pick — a battle picked
@@ -103,7 +105,7 @@ function roleOf(resumed: ResumedBattle): ComputerRole | undefined {
 
 /** Which side the computer takes in a saved battle: an OPORD battle's is the defence, under the player's order. */
 function roleOfSession(s: Session): ComputerRole | undefined {
-  return s.opord ? "opord" : s.computer ? "defend" : s.computerAttacker ? "attack" : undefined;
+  return s.opord ? "opord" : s.opordDefence ? "opordDefend" : s.computer ? "defend" : s.computerAttacker ? "attack" : undefined;
 }
 
 interface Picked {
@@ -136,7 +138,7 @@ export function Root() {
     if (!listing) return { picked: null, notice: null };
     const asked = VS_ROLE[params.get(VS) ?? ""];
     // OPORD mode only where it is offered: elsewhere the address opens the battle as hotseat.
-    const vsComputer = asked === "opord" && !OPORD_SCENARIOS.includes(listing.id) ? undefined : asked;
+    const vsComputer = (asked === "opord" || asked === "opordDefend") && !OPORD_SCENARIOS.includes(listing.id) ? undefined : asked;
     if (params.get(SAVED) !== "1") return { picked: { listing, round: 0, vsComputer }, notice: null };
     // A reload of a saved battle comes back to it, if it is still the one saved here.
     const back = resumeStored();
