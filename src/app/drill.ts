@@ -548,6 +548,20 @@ export interface DrillTask {
    */
   reserves?: ReadonlySet<string>;
   /**
+   * The defence's order (the author, 2026-12-24; ATP 3-21.10 (2026) para
+   * 3-60: a trigger line is "used to initiate and mass fires into an
+   * engagement area"): its engagement area, and its trigger line with the
+   * defender's side past it. With either, every force of the side holds its
+   * fire to the drill's `openFireRange` — its machine guns too — until an
+   * enemy it has seen this turn or last is inside the area or across the
+   * line; then every platoon's fire is open, each force to its weapon's
+   * reach. ⚠️ Ours: the hold at `openFireRange` is the drill's own, kept as
+   * self-defence, so an enemy coming another way is not let into the
+   * position unopposed. Absent: the drill's fire discipline, as before.
+   */
+  engagementArea?: readonly Point[];
+  openFireLine?: LimitOfAdvance;
+  /**
    * An attacker's limit of advance (FM 3-90 (2023) para A-53; decision 130):
    * no force of it goes past the line, and once the objective is seized one
    * fresh squad is pushed out to it as security. Absent: none, as before.
@@ -1065,6 +1079,8 @@ export interface DrillReport {
   assaulted?(u: Unit, target: Unit, grenades: number, r: WithCoveringFire<AssaultResult>): void;
   /** A platoon's report of crossing a phase line, or a halt at one begun or released (decision 134, step 4): its own side's to know. */
   phaseLine?(e: PhaseLineEvent): void;
+  /** The defence's fire opened by its order (the author, 2026-12-24): the enemy in its engagement area, or across its trigger line. Its own side's to know. */
+  fireOpened?(why: "engagementArea" | "triggerLine"): void;
 }
 
 /**
@@ -2773,9 +2789,38 @@ function commitReserves(game: Game, task: DrillTask, drill: SquadDrill, state: D
  * weapon system", ATP 3-21.8 (2024), para 5-208; decision 90); and, its
  * platoon's fire opened (`massedOpening`), the drill's attack range.
  */
-function triggerLine(u: Unit, drill: SquadDrill, opened: ReadonlySet<string> | undefined): number {
-  const rifles = drill.massedOpening && opened?.has(platoonKey(u.id)) ? Math.max(drill.openFireRange, drill.attackFireRange) : drill.openFireRange;
+function triggerLine(u: Unit, drill: SquadDrill, opened: ReadonlySet<string> | undefined, task: DrillTask): number {
+  const open = opened?.has(platoonKey(u.id)) ?? false;
+  // The defence's order holds every weapon to the drill's range until its engagement opens the fire (`DrillTask.engagementArea`).
+  if (engagedByOrder(task)) {
+    if (!open) return drill.openFireRange;
+    const rifles = Math.max(drill.openFireRange, drill.attackFireRange);
+    return u.mediumMg && drill.machineGuns ? Math.max(rifles, drill.machineGuns.range) : rifles;
+  }
+  const rifles = drill.massedOpening && open ? Math.max(drill.openFireRange, drill.attackFireRange) : drill.openFireRange;
   return u.mediumMg && drill.machineGuns ? Math.max(rifles, drill.machineGuns.range) : rifles;
+}
+
+/** Whether a defender's fire is opened by its order's engagement area or trigger line. */
+function engagedByOrder(task: DrillTask): boolean {
+  return !task.attacking && (task.engagementArea !== undefined || task.openFireLine !== undefined);
+}
+
+/**
+ * The defence's order springs its engagement (`DrillTask.engagementArea`):
+ * an enemy the side has seen this turn or last inside the area, or across
+ * the line, opens every platoon's fire. Once open it stays open.
+ */
+function openOnEngagement(game: Game, task: DrillTask, state: DrillState, report?: DrillReport): void {
+  if (!engagedByOrder(task)) return;
+  const forces = game.units.filter((u) => u.side === task.side && u.kind !== "command");
+  if (forces.every((u) => state.opened.has(platoonKey(u.id)))) return;
+  const fresh = freshEnemies(game, task.side, knownEnemies(game, task.side));
+  const inArea = task.engagementArea ? fresh.some((e) => pointInPolygon(e.position, task.engagementArea!)) : false;
+  const across = !inArea && task.openFireLine ? fresh.some((e) => pastLimit(task.openFireLine!, e.position) > 0) : false;
+  if (!inArea && !across) return;
+  for (const u of forces) state.opened.add(platoonKey(u.id));
+  report?.fireOpened?.(inArea ? "engagementArea" : "triggerLine");
 }
 
 /**
@@ -2784,6 +2829,7 @@ function triggerLine(u: Unit, drill: SquadDrill, opened: ReadonlySet<string> | u
  */
 export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, state: DrillState, report?: DrillReport): void {
   const { side } = task;
+  openOnEngagement(game, task, state, report);
   const enemies = knownEnemies(game, side);
   const inContact = enemies.length > 0;
   const forces = game.units.filter((u) => u.side === side && u.kind !== "command");
@@ -2928,7 +2974,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     // Not once it has left for its alternate position (decision 121): that order stands.
     const waitAt = task.attacking || retaking || state.displaced.has(u.id) ? undefined : state.reinforcementPosts.get(u.id);
     if (waitAt && distance(u.position, waitAt) > 10) {
-      game.setStandingOrder(u.id, { gait: "normal", destination: { ...waitAt }, holdFire: true, engagementRange: triggerLine(u, drill, state.opened) });
+      game.setStandingOrder(u.id, { gait: "normal", destination: { ...waitAt }, holdFire: true, engagementRange: triggerLine(u, drill, state.opened, task) });
       return;
     }
     if (retaking && drill.counterattack) {
@@ -2991,7 +3037,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       // To the alternate position prepared for it, if there is one (rules
       // decision 38); otherwise straight back, into whatever the ground gives.
       const rear = game.alternatePositionFor(u.id)?.at ?? awayFrom(u.position, task.objective, drill.displace.metres);
-      const order = { gait: "run" as const, destination: rear, withdraw: true, holdFire: true, engagementRange: triggerLine(u, drill, state.opened) };
+      const order = { gait: "run" as const, destination: rear, withdraw: true, holdFire: true, engagementRange: triggerLine(u, drill, state.opened, task) };
       if (game.setStandingOrder(u.id, order)) state.displaced.add(u.id);
       return;
     }
@@ -3005,7 +3051,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       // holds a force's fire — covering or not — until the enemy is inside
       // the line (rules decision 6's hold-fire order).
       const held = game.standingOrderFor(u.id);
-      const line = triggerLine(u, drill, state.opened);
+      const line = triggerLine(u, drill, state.opened, task);
       if (held?.holdFire !== true || held.engagementRange !== line || held.withdraw) {
         game.setStandingOrder(u.id, { gait: "normal", holdFire: true, engagementRange: line });
       }
@@ -3524,6 +3570,8 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
   const knownToSide = knownEnemies(game, side);
   const baseReach = task.attacking ? drill.attackFireRange : drill.openFireRange;
   const heavy = drill.heavyWeapons;
+  // The defence's order opens its fire as the enemy comes into its engagement area, this phase too.
+  if (state) openOnEngagement(game, task, state, report);
   // The platoons whose fire was open before this phase: the rest of one opened now fires with it
   // from the next turn, when its standing order has been widened (`massedOpening`).
   const openedBefore = new Set(state?.opened ?? []);
@@ -3564,7 +3612,7 @@ export function drillCombat(game: Game, task: DrillTask, drill: SquadDrill, stat
     const reach = tank
       ? Math.max(baseReach, heavy.tankGunRange)
       : !task.attacking
-        ? triggerLine(u, drill, openedBefore)
+        ? triggerLine(u, drill, openedBefore, task)
         : u.mediumMg && drill.machineGuns
           ? Math.max(baseReach, drill.machineGuns.range)
           : baseReach;

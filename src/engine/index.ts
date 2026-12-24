@@ -110,6 +110,7 @@ export {
   MAX_REGISTERED_TARGETS_PER_WEAPON,
   OBSERVATION_POST_RANGE_M,
   PREPARED_POSITION_REACH_M,
+  DEPLOY_CLEAR_OF_ENEMY_M,
 } from "./data/planning.js";
 export { BREACHING_CHARGES_EACH, CHARGE_LAYING } from "./data/engineering.js";
 export { BASIC_LOAD, CONSERVE, RESUPPLY, ROUNDS_A_TURN } from "./data/ammunition.js";

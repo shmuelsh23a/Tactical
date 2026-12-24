@@ -2,7 +2,7 @@ import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
 import type { CompanyFscm, CompanyTriggerLine } from "./company.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type LimitOfAdvance, type PhaseLine, type SectorHalf } from "./drill.js";
-import { RESTRICTIVE_FSCMS, halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
+import { RESTRICTIVE_FSCMS, halfWidthOf, measuresInForce, type CompanyOrder, type DefenceOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
@@ -199,3 +199,24 @@ const atLine = (line: LimitOfAdvance, p: Point): boolean => {
   const past = pastLimit(line, p);
   return past <= 0 && past >= -HELD_AT_LINE_M;
 };
+
+/**
+ * The defence's order as the defender reads it (the author, 2026-12-24): each
+ * platoon's drawn battle position, the company's engagement area and the line
+ * that opens its fire, as drawn. Measures in force only.
+ */
+export interface DefenceMeasures {
+  battlePositions: Record<string, Point[]>;
+  engagementArea?: Point[];
+  openFireLine?: Point[];
+}
+
+export function defenceMeasures(order: DefenceOrder): DefenceMeasures {
+  const out: DefenceMeasures = { battlePositions: {} };
+  for (const m of measuresInForce(order)) {
+    if (m.kind === "battlePosition") out.battlePositions[m.platoon] = m.area.map((p) => ({ x: p.x, y: p.y }));
+    else if (m.kind === "engagementArea") out.engagementArea = m.area.map((p) => ({ x: p.x, y: p.y }));
+    else if (m.kind === "triggerLine") out.openFireLine = m.line.points.map((p) => ({ x: p.x, y: p.y }));
+  }
+  return out;
+}

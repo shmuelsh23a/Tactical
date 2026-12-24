@@ -28,3 +28,11 @@ export const MAX_ALTERNATE_POSITIONS_PER_FORCE = 1;
 
 /** How near a prepared position a force must stand to be in it. Ours: a squad's frontage, halved. */
 export const PREPARED_POSITION_REACH_M = 25;
+
+/**
+ * A force is set in its position before the battle (`Game.deployInPosition`)
+ * no nearer than this to an enemy force: a position is prepared behind one's
+ * own lines (⚠️ ours, 2026-12-24: doctrine gives no figure; the Tel Azeka
+ * attacks start about 450 m apart).
+ */
+export const DEPLOY_CLEAR_OF_ENEMY_M = 300;

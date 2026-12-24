@@ -1,5 +1,7 @@
-import { ADJUSTMENT_RADIUS_M, CE_PER_SIGMA, EYE_HEIGHT, PREPARED_POSITION_REACH_M, RESUPPLY, distance, pointInPolygon, type AmmoCache, type Game, type Point, type Side, type Unit } from "../engine/index.js";
-import { ScriptedCompany, type CompanyPlan, type CompanySnapshot } from "./company.js";
+import { ADJUSTMENT_RADIUS_M, CE_PER_SIGMA, DEPLOY_CLEAR_OF_ENEMY_M, EYE_HEIGHT, PREPARED_POSITION_REACH_M, RESUPPLY, bearingDegrees, distance, pointInPolygon, type AmmoCache, type Game, type Point, type Side, type Unit } from "../engine/index.js";
+import { ScriptedCompany, platoonKey, type CompanyPlan, type CompanySnapshot } from "./company.js";
+import { battlePositionSpots } from "./order.js";
+import { centreOf, spotsInside } from "./polyline.js";
 import { isDeadGround } from "./deadGround.js";
 import {
   DrillState,
@@ -10,8 +12,11 @@ import {
   type DrillReport,
   type DrillStateSnapshot,
   type DrillTask,
+  type LimitOfAdvance,
   type SquadDrill,
+  phaseLineAlong,
 } from "./drill.js";
+import type { DefenceMeasures } from "./orderTask.js";
 import { sideView } from "./hotseat.js";
 
 /**
@@ -219,6 +224,14 @@ export function planDefenderFires(
   depth = false,
   /** Forces not on the forward positions (the reserve): left out of where "behind the positions" is. */
   rear: readonly string[] = [],
+  /**
+   * The defence's order's engagement area (the author, 2026-12-24: "its
+   * registered mortar targets go in the area instead of on the dead
+   * ground"): every target inside it, dead ground first and the nearest the
+   * positions first, so its final protective fire is the nearest; none in
+   * depth. Absent: the band in front of the positions, as before.
+   */
+  within?: readonly Point[],
 ): Point[] {
   const own = g.units.filter((u) => u.side === side && u.kind === "infantry");
   if (!own.length || !g.terrain) return [];
@@ -236,8 +249,13 @@ export function planDefenderFires(
       const dy = y - centre.y;
       const along = dx * ux + dy * uy;
       const off = Math.abs(dx * uy - dy * ux);
-      if (off > along) continue; // within 45° of the line of attack
       const at = { x, y };
+      // In the engagement area wherever it is drawn, by how far from the positions.
+      if (within) {
+        if (pointInPolygon(at, within)) candidates.push({ at, dead: isDeadGround(query, at), along: Math.hypot(dx, dy), off });
+        continue;
+      }
+      if (off > along) continue; // within 45° of the line of attack
       if (depth && along >= DEFENDER_DEPTH_M.longNear && along <= DEFENDER_DEPTH_M.longFar && !isDeadGround(query, at)) far.push({ at, along, off });
       if (along < DEFENDER_PLAN_BAND_M.near || along > DEFENDER_PLAN_BAND_M.far) continue;
       candidates.push({ at, dead: isDeadGround(query, at), along, off });
@@ -251,12 +269,12 @@ export function planDefenderFires(
     (a, b) => first * (Number(b.dead) - Number(a.dead)) || a.along - b.along || a.off - b.off || a.at.y - b.at.y || a.at.x - b.at.x,
   );
   const chosen: Point[] = [];
-  const near = depth ? Math.max(2, count - 2) : count;
+  const near = depth && !within ? Math.max(2, count - 2) : count;
   for (const c of candidates) {
     if (chosen.length >= near) break;
     if (chosen.every((p) => distance(p, c.at) >= DEFENDER_TARGET_SPACING_M)) chosen.push(c.at);
   }
-  if (depth && count > near) {
+  if (depth && !within && count > near) {
     // The farthest watched ground in the band, nearest the line of attack; ties by position.
     const long = far
       .sort((a, b) => b.along - a.along || a.off - b.off || a.at.y - b.at.y || a.at.x - b.at.x)
@@ -338,6 +356,110 @@ export function prepareAlternatePositions(
     g.prepareAlternatePosition(u.id, best);
     out.set(u.id, best);
   }
+  return out;
+}
+
+/**
+ * How the defence's order sets a platoon in its battle position (the author,
+ * 2026-12-24: "starts in it, dug in"). ⚠️ Ours, all of it: the forces keep
+ * {@link BATTLE_POSITION.gaps} metres apart, the first the outline has room
+ * for — doctrine gives no figure, only mutual support by "weapon ranges and
+ * terrain" (ATP 3-21.8 (2024) para 3-90), and the scenario's own positions
+ * are 100–112 m apart — else any spot; the ground they watch is sampled every
+ * {@link BATTLE_POSITION.watchStep} metres, and with no engagement area drawn
+ * it is the fan {@link BATTLE_POSITION.fan} toward where the enemy comes from.
+ */
+export const BATTLE_POSITION = { gaps: [80, 40, 15], nearlyBest: 0.8, backBand: 20, watchStep: 40, fan: { near: 100, far: 400, step: 50, spreadDeg: 30 } } as const;
+
+/**
+ * The defence's order's battle positions, set before the battle (the author,
+ * 2026-12-24): each platoon given one is moved into it, dug in as the
+ * scenario prepared it (`Game.deployInPosition`), its parapets facing its
+ * engagement area — else where the enemy comes from. Inside the outline, out
+ * of houses and `DEPLOY_CLEAR_OF_ENEMY_M` clear of the enemy, its
+ * machine guns are placed first, then its squads — each on the spot that sees
+ * most of the engagement area within its weapon's reach ("position
+ * subordinate forces and weapons systems", the fourth step of ATP 3-21.10
+ * (2026) para 3-61), the nearest its own post among the best — then its
+ * reserves, and last its command group, on the spots furthest back along the
+ * line of the attack, the nearest its own post among them. Returns
+ * where each force was set; a platoon whose outline has no room is left
+ * where it stands (the order's check refuses it first, `battlePositionForward`).
+ */
+export function deployBattlePositions(
+  g: Game,
+  side: Side,
+  positions: Readonly<Record<string, readonly Point[]>>,
+  attackFrom: Point,
+  drill: SquadDrill,
+  opts: { engagementArea?: readonly Point[]; reserves?: readonly string[]; extent?: { width: number; height: number } } = {},
+): Map<string, Point> {
+  const out = new Map<string, Point>();
+  if (!g.terrain) return out;
+  const terrain = g.terrain;
+  const houses = terrain.objects.filter((o) => o.kind === "building" && o.footprint.shape === "polygon");
+  const inHouse = (p: Point) => houses.some((o) => o.footprint.shape === "polygon" && pointInPolygon(p, o.footprint.points));
+  const enemy = g.units.filter((u) => u.side !== side).map((u) => u.position);
+  const reserves = new Set(opts.reserves ?? []);
+  const ea = opts.engagementArea;
+  for (const key of Object.keys(positions).sort()) {
+    const area = positions[key]!;
+    const inside = battlePositionSpots(area, enemy).filter((q) => !opts.extent || (q.x >= 0 && q.y >= 0 && q.x <= opts.extent.width && q.y <= opts.extent.height));
+    const open = inside.filter((q) => !inHouse(q));
+    const spots = open.length ? open : inside;
+    if (!spots.length) continue;
+    const centre = centreOf(spots);
+    const watch = ea ? spotsInside(ea, BATTLE_POSITION.watchStep, 0) : fanToward(centre, attackFrom);
+    const facing = ea ? centreOf(ea) : attackFrom;
+    // What each spot sees of the watched ground, by range: worked out once, read for every force.
+    const seen = new Map<Point, number[]>();
+    const sightFrom = (q: Point) => {
+      let d = seen.get(q);
+      if (!d) seen.set(q, (d = watch.filter((t) => !isDeadGround({ terrain, watchers: [q], watcherEye: EYE_HEIGHT.fullCover, reach: Infinity }, t)).map((t) => distance(q, t))));
+      return d;
+    };
+    const forces = g.units.filter((u) => u.side === side && platoonKey(u.id) === key && u.kind !== "vehicle" && !u.neutralized);
+    const rank = (u: Unit) => (u.kind === "command" ? 3 : reserves.has(u.id) ? 2 : u.mediumMg ? 0 : 1);
+    const ordered = [...forces].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+    // A force whose prepared post is already inside the outline keeps it: the platoon occupies the positions it prepared.
+    const stays = new Set(ordered.filter((u) => pointInPolygon(u.position, area) && enemy.every((e) => distance(e, u.position) >= DEPLOY_CLEAR_OF_ENEMY_M)).map((u) => u.id));
+    const taken: Point[] = ordered.filter((u) => stays.has(u.id)).map((u) => ({ ...u.position }));
+    // How far back a spot is: along the line from the enemy through the position, so the rear is behind it, not a far corner.
+    const toward = { x: attackFrom.x - centre.x, y: attackFrom.y - centre.y };
+    const len = Math.hypot(toward.x, toward.y) || 1;
+    // By the spot grid's step, so a slant in the line does not throw the rear into a corner.
+    const back = (q: Point) => Math.round(-((q.x - centre.x) * toward.x + (q.y - centre.y) * toward.y) / len / BATTLE_POSITION.backBand);
+    for (const u of ordered) {
+      if (stays.has(u.id)) continue;
+      const free = (gap: number) => spots.filter((q) => taken.every((t) => distance(t, q) >= gap));
+      const room = [...BATTLE_POSITION.gaps.map(free), spots].find((l) => l.length)!;
+      const tie = (a: Point, b: Point) => distance(a, u.position) - distance(b, u.position) || a.y - b.y || a.x - b.x;
+      let at: Point;
+      if (rank(u) >= 2) at = [...room].sort((a, b) => back(b) - back(a) || tie(a, b))[0]!;
+      else {
+        const reach = u.mediumMg && drill.machineGuns ? Math.max(drill.attackFireRange, drill.machineGuns.range) : drill.attackFireRange;
+        const sees = (q: Point) => sightFrom(q).filter((d) => d <= reach).length;
+        const best = Math.max(...room.map(sees));
+        at = room.filter((q) => sees(q) >= BATTLE_POSITION.nearlyBest * best).sort(tie)[0]!;
+      }
+      taken.push(at);
+      g.deployInPosition(u.id, at, bearingDegrees(at, facing));
+      out.set(u.id, at);
+    }
+  }
+  return out;
+}
+
+/** The ground a battle position watches with no engagement area drawn: a fan toward the enemy (`BATTLE_POSITION.fan`). */
+function fanToward(from: Point, toward: Point): Point[] {
+  const { near, far, step, spreadDeg } = BATTLE_POSITION.fan;
+  const base = Math.atan2(toward.y - from.y, toward.x - from.x);
+  const out: Point[] = [];
+  for (const deg of [-spreadDeg, 0, spreadDeg])
+    for (let r = near; r <= far; r += step) {
+      const a = base + (deg * Math.PI) / 180;
+      out.push({ x: from.x + r * Math.cos(a), y: from.y + r * Math.sin(a) });
+    }
   return out;
 }
 
@@ -509,6 +631,8 @@ export class ComputerDefender {
     readonly side: Side,
     private readonly ground: { mapWidth: number; mapHeight: number; reserves?: readonly string[] },
     private readonly drill: SquadDrill = REFERENCE_DRILL,
+    /** The defence's order, the player's (the author, 2026-12-24): carried out as {@link plan} says. Absent: the computer's own defence. */
+    private readonly measures?: DefenceMeasures,
   ) {
     const enemy = g.units.filter((u) => u.side !== side && u.kind !== "command");
     const startLine = enemy.length ? mean(enemy) : mean(g.units.filter((u) => u.side === side));
@@ -528,6 +652,8 @@ export class ComputerDefender {
       reserves: [...(this.task.reserves ?? [])],
       targets: this.targets.map((t) => ({ ...t })),
       drill: this.state.snapshot(),
+      ...(this.task.engagementArea ? { engagementArea: this.task.engagementArea.map((p) => ({ ...p })) } : {}),
+      ...(this.task.openFireLine ? { openFireLine: structuredClone(this.task.openFireLine) } : {}),
     };
   }
 
@@ -537,16 +663,48 @@ export class ComputerDefender {
     ai.task.objective = { ...snap.objective };
     ai.targets = snap.targets.map((t) => ({ ...t }));
     ai.state = DrillState.restore(snap.drill);
+    if (snap.engagementArea) ai.task.engagementArea = snap.engagementArea.map((p) => ({ ...p }));
+    if (snap.openFireLine) ai.task.openFireLine = structuredClone(snap.openFireLine);
     return ai;
   }
 
-  /** Mission planning (decision 38): its mortar targets, registered; returns them. */
+  /**
+   * Mission planning (decision 38): its mortar targets, registered; returns
+   * them. With the defence's order (the author, 2026-12-24), first its
+   * platoons are set in their battle positions (`deployBattlePositions`), its
+   * mortar targets go in its engagement area, and its fire is held until the
+   * enemy is in the area or across its trigger line (`DrillTask.engagementArea`).
+   */
   plan(g: Game): readonly Point[] {
+    const m = this.measures;
+    if (m) {
+      const extent = this.task.extent;
+      deployBattlePositions(g, this.side, m.battlePositions, this.task.objective, this.drill, {
+        reserves: [...(this.task.reserves ?? [])],
+        ...(m.engagementArea ? { engagementArea: m.engagementArea } : {}),
+        ...(extent ? { extent } : {}),
+      });
+      if (m.engagementArea) this.task.engagementArea = m.engagementArea.map((p) => ({ ...p }));
+      // Its side of the line is the positions' (as set now): the enemy is across it once on that side.
+      const own = g.units.filter((u) => u.side === this.side && u.kind !== "command");
+      if (m.openFireLine && own.length) this.task.openFireLine = phaseLineAlong(m.openFireLine, this.task.objective, mean(own));
+    }
     // Its alternate positions, where its drill moves to them (decision 120).
     prepareAlternatePositions(g, this.side, this.task.objective, this.drill, [...(this.task.reserves ?? [])], this.task.extent);
     const tubes = tubesOf(g, this.side);
     if (!tubes.length) return [];
-    this.targets = planDefenderFires(g, this.side, this.task.objective, this.ground.mapWidth, this.ground.mapHeight, "deadGround", DOCTRINAL_DEFENDER_TARGETS, !!this.drill.fireInDepth, [...(this.task.reserves ?? [])]);
+    this.targets = planDefenderFires(
+      g,
+      this.side,
+      this.task.objective,
+      this.ground.mapWidth,
+      this.ground.mapHeight,
+      "deadGround",
+      DOCTRINAL_DEFENDER_TARGETS,
+      !!this.drill.fireInDepth,
+      [...(this.task.reserves ?? [])],
+      this.task.engagementArea,
+    );
     for (const w of tubes) for (const t of this.targets) g.registerTarget(this.side, w, t);
     return this.targets;
   }
@@ -572,6 +730,9 @@ export interface ComputerSnapshot {
   reserves: string[];
   targets: Point[];
   drill: DrillStateSnapshot;
+  /** The defence's order's engagement area and trigger line, as its drill reads them; absent without one. */
+  engagementArea?: Point[];
+  openFireLine?: LimitOfAdvance;
 }
 
 /**

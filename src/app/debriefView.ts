@@ -137,6 +137,7 @@ export function outcomeVisibleTo(
     case "designateBreachElement":
     case "designateAmmoBearers":
     case "prepareAlternatePosition":
+    case "deployInPosition":
     // Splitting a force is a reorganisation among one's own men (decision
     // 89). The enemy does not watch the order being given; it meets the new
     // force the way it meets any force, by finding it.
@@ -250,6 +251,7 @@ export function actionVisibleTo(
     case "designateBreachElement":
     case "designateAmmoBearers":
     case "prepareAlternatePosition":
+    case "deployInPosition":
     // Splitting a force is a reorganisation among one's own men (decision
     // 89). The enemy does not watch the order being given; it meets the new
     // force the way it meets any force, by finding it.

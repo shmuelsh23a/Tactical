@@ -6676,6 +6676,55 @@ noise: A none 70.5%, 100 m short 64.5%, 250 m short 47.0%; D none 45.0%,
   the engine prices near fire to one's own (decision 133's strays are
   small arms), it could be worth more.
 
+## The defence's order, built and measured, 2026-12-24 (decision 128; decision 134, step 4)
+
+The author's ruling: a drawn battle position starts its platoon in it, dug
+in; an engagement area takes the defender's registered mortar targets and
+holds its fire until the enemy is in it, or across a trigger line (README
+decision 134, *Step 4, the defence's order*). `scenario-sim --scenario
+telAzekaAssault --browser-attack --defend <order.json> --n 200`, seeds
+1000–1199 and 2000–2199: 400 battles a cell, a difference's ±6.9, against
+the attacker the browser plays (`ComputerAttacker`). RED's platoon holds
+the shoulder at about y 460–520; BLUE starts about y 930. Out of time is of
+400, rounded; men down as a share of each side's.
+
+| Defence order | Defender won | Out of time | Attacker won | Men down, attacker / defender |
+|---|---|---|---|---|
+| none | 42.5% | 4 | 53.5% | 13.0% / 27.5% |
+| battle position round its own posts (x 430–680, y 440–540) | 48.5% | 0 | 48.5% | 13.5% / 28.0% |
+| engagement area on the slope below (x 400–750, y 580–760) | 34.0% | 2 | 64.5% | 12.0% / 30.0% |
+| both | 37.5% | 0 | 60.5% | 12.0% / 30.5% |
+| trigger line across the slope (y 650) | 36.0% | 0 | 62.0% | 11.0% / 29.5% |
+| battle position on the reverse slope (x 450–680, y 340–430) | 42.0% | 10 | 56.5% | 11.0% / 24.5% |
+| reverse slope, with the engagement area | **55.5%** | 8 | 42.0% | 11.0% / 24.5% |
+
+With no order the battles are the same as before the change: `scenario-sim
+--n 60 --seed 3000` with the browser attacker's flags gives the same lines
+to the digit on both Tel Azeka attacks, and `--browser-attack` the same as
+those flags.
+
+- **Where the squads go inside the outline matters as much as the
+  outline.** First built, each force took the spot that saw the most of
+  the ground watched: the battle position round the posts fell to 26.0%
+  and the reverse slope to 24.0%, the forces set on the most exposed
+  ground. Spread 100 m apart, the posts' cell fell further, to 15.5% (200
+  from 1000, 200 from 2000). Taking, among the spots that see four fifths
+  of the best or more, the one nearest the force's own post brought them
+  to 34% and 42%; and keeping a force whose post is already inside its
+  outline where it is brought the posts' cell to 48.5%, the scenario's own
+  layout with the platoon's command group (at y 430, outside the drawn
+  outline) moved in behind the squads.
+- **The hold costs on the forward slope.** Holding every weapon to 200 m
+  until the enemy is in the area, the machine guns too, gives up their
+  800 m reach at the attacker's scouts on the vantage points: an
+  engagement area on the slope below the positions costs 8.5, a trigger
+  line there 6.5. Behind the crest the same area pays 13.5 over the
+  reverse slope without it: the positions there see the area and little
+  beyond it, and the fire opens all at once on an enemy already in it.
+- Read as: the order's choices move the battle both ways, which is what
+  they are for; the drawing that pays here is the doctrinal one, a
+  position back from the crest and the killing ground in front of it.
+
 ## The fire support coordination measures, built and measured, 2026-12-24 (decision 128; decision 134, step 4)
 
 FM 3-09 (2024) appendix B: the restrictive ones refuse a call into or

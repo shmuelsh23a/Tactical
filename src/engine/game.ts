@@ -43,6 +43,7 @@ import {
   MAX_ALTERNATE_POSITIONS_PER_FORCE,
   MAX_REGISTERED_TARGETS_PER_WEAPON,
   PREPARED_POSITION_REACH_M,
+  DEPLOY_CLEAR_OF_ENEMY_M,
 } from "./data/planning.js";
 import { MOVEMENT_PROFILES, UNDER_FIRE_SPEED_MULTIPLIER } from "./data/movement.js";
 import { ARES_AIRBURST, EXPLOSIVES, MORTAR_DOWN_CHECKED, RIFLE_GRENADIERS, SHELL_VS_MEN, shellVsMen, type Fuze, type ShellCover, type ShellVsMen } from "./data/explosives.js";
@@ -2218,6 +2219,30 @@ export class Game {
     this.prepared.push(position);
     this.journal({ kind: "prepareAlternatePosition", unitId, at: { ...position.at } });
     return cloneForRecord(position);
+  }
+
+  /**
+   * **Set a force in its position before the battle** (the author,
+   * 2026-12-24, on the defence's order: a platoon starts in its drawn battle
+   * position, "dug in", with the same preparation the scenario gives its
+   * own positions). The force keeps the cover it was prepared with
+   * (`baseCover`), now at `at`, its parapet facing `front` (a bearing,
+   * decision 85). Planning only, and not within {@link DEPLOY_CLEAR_OF_ENEMY_M}
+   * of an enemy force: a position is prepared behind one's own lines, not on
+   * the enemy's start line (⚠️ ours).
+   */
+  deployInPosition(unitId: string, at: Point, front: number): void {
+    this.requirePlanning("A force's position");
+    const unit = this.getUnit(unitId);
+    if (unit.kind === "vehicle") throw new Error(`${unitId} is a vehicle: it is not dug in`);
+    if (!Number.isFinite(at?.x) || !Number.isFinite(at?.y)) throw new Error(`cannot set ${unitId} at ${JSON.stringify(at)}`);
+    if (!Number.isFinite(front)) throw new Error(`${unitId}: its position must face a bearing`);
+    const near = this.units.find((u) => u.side !== unit.side && distance(u.position, at) < DEPLOY_CLEAR_OF_ENEMY_M);
+    if (near) throw new Error(`${unitId}'s position must be at least ${DEPLOY_CLEAR_OF_ENEMY_M} m from the enemy (${near.id})`);
+    unit.position = { x: at.x, y: at.y };
+    unit.front = ((front % 360) + 360) % 360;
+    unit.cover = unit.baseCover;
+    this.journal({ kind: "deployInPosition", unitId, at: { x: at.x, y: at.y }, front: unit.front });
   }
 
   /**

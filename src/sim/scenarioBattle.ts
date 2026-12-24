@@ -9,6 +9,7 @@ import {
   designateBreachSquads,
   drillCombat,
   drillMovement,
+  phaseLineAlong,
   phaseLinesOnOrder,
   releasePhaseLine,
   type PhaseLineEvent,
@@ -40,6 +41,7 @@ import {
   attackerPlan,
   callAttackerFire,
   callDefenderFire,
+  deployBattlePositions,
   tubesOf,
   DOCTRINAL_DEFENDER_TARGETS,
   planDefenderFires,
@@ -55,9 +57,9 @@ import {
 export { DEFAULT_FIRE_CHOICES, type FirePlanChoices };
 import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
-import type { CompanyOrder } from "../app/order.js";
+import type { CompanyOrder, DefenceOrder } from "../app/order.js";
 import type { TraceContext } from "./battleTrace.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderFscms, orderTask, orderTriggerLines } from "../app/orderTask.js";
+import { defenceMeasures, orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderFscms, orderTask, orderTriggerLines } from "../app/orderTask.js";
 export { askAttackerFire, notInSight } from "../app/askedCompany.js";
 import type { InteriorPlan } from "../engine/index.js";
 
@@ -122,6 +124,14 @@ export interface ScenarioBattleOptions {
    * company's questions is still `decide`.
    */
   order?: CompanyOrder;
+  /**
+   * The defence's order (the author, 2026-12-24), the defender's: its
+   * platoons set in their battle positions before anything else is planned —
+   * the attacker's tasking is made on where they are set — its mortar targets
+   * in its engagement area, and its fire held until the enemy is in it or
+   * across its trigger line, as `ComputerDefender` carries it out in the browser.
+   */
+  defenceOrder?: DefenceOrder;
   /** How the commander answers a platoon's request to redraw the boundary, at the end of the turn it asked in: refused unless "grant" (the author, decision 132). */
   boundaryRequests?: "grant" | "refuse";
   /** Stop here. The mission's deadline (`timeLimit`, decision 58) unless given; 60 turns with none. */
@@ -343,6 +353,20 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   const drill = opts.drill;
   const defenderDrill = opts.defenderDrill ?? drill;
 
+  // The defence's order first: where it sets its platoons is where the attacker is tasked to (`defenceOrder`).
+  const defending = opts.defenceOrder ? defenceMeasures(opts.defenceOrder) : undefined;
+  const defenderTask: DrillTask = { side: defender, attacking: false, objective: mean(g.units.filter((u) => u.side === attacker && u.kind !== "command")), reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } };
+  if (defending) {
+    deployBattlePositions(g, defender, defending.battlePositions, defenderTask.objective, defenderDrill, {
+      reserves: reserves ?? [],
+      ...(defending.engagementArea ? { engagementArea: defending.engagementArea } : {}),
+      extent: { width: mapWidth, height: mapHeight },
+    });
+    if (defending.engagementArea) defenderTask.engagementArea = defending.engagementArea;
+    const held = g.units.filter((u) => u.side === defender && u.kind !== "command");
+    if (defending.openFireLine && held.length) defenderTask.openFireLine = phaseLineAlong(defending.openFireLine, defenderTask.objective, mean(held));
+  }
+
   // The tasking: where the defence is, spoilt by an observer's error from the
   // start line — drawn exactly as the browser tool draws it, so a seed puts
   // the plan in the same wrong place in both.
@@ -382,6 +406,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
           legacyFire ? undefined : DOCTRINAL_DEFENDER_TARGETS,
           !legacyFire && !!defenderDrill.fireInDepth,
           reserves ?? [],
+          defenderTask.engagementArea,
         )
       : [];
   for (const w of tubesOf(g, defender)) for (const t of defenderTargets) g.registerTarget(defender, w, t);
@@ -444,7 +469,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       ...(opts.boundary && Object.keys(opts.boundary).length ? { boundary: boundaryFrom(startLine, objective, opts.boundary) } : {}),
       ...measures,
     },
-    [defender]: { side: defender, attacking: false, objective: startLine, reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } },
+    [defender]: defenderTask,
   } as Record<Side, DrillTask>;
   const state = new DrillState();
 

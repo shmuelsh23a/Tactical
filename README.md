@@ -5737,6 +5737,103 @@ on the stated reasoning, still awaiting the author's word.
       - **An older save** with an FSCM drawn resumes with it read from the
         next question on; nothing played before is changed.
 
+    **Step 4, the defence's order: carried out, headless first** (✅ the
+    author, 2026-12-24, one ruling card: a drawn battle position "starts in
+    it, dug in"; an engagement area "fires in it, open fire there" — its
+    registered mortar targets go in the area and the squads hold fire
+    until the enemy is in it, or crosses a trigger line, then fire
+    together; it is played first on the Tel Azeka attacks, "roles
+    swapped": the player writes the defending company's order and the
+    computer attacks; built 2026-12-24). Decision 128 deferred it until
+    the attack's parity held, which it does (8 of 8). Doctrine: a *battle
+    position* is "a defensive location oriented on a likely enemy avenue
+    of approach" (FM 1-02.2 para 5-17), whose "orientation" it prescribes
+    (ATP 3-21.10 (2026) para 3-17); an *engagement area* is "where the
+    commander intends to trap and destroy an enemy force using massed
+    fires", integrating "the obstacle plan, the indirect fire plan, and
+    the direct fire plan" (ATP 4-90 para 2-89); a *trigger line* is "a
+    phase line located on identifiable terrain used to initiate and mass
+    fires into an engagement area at a predetermined range" (ATP 3-21.10
+    para 3-60). Of para 3-61's seven steps of engagement area development,
+    the battle carries out the fourth ("position subordinate forces and
+    weapons systems") and the sixth ("plan and integrate fires"); the
+    obstacles are the scenario's.
+    - **The order** (`order.ts` `DefenceOrder`; `AnyOrder` for the readers
+      of either): mission `defend` with its purpose, and paragraph 3's
+      intent and drawn measures, nothing of the attack's (a file with
+      them is refused). In force: a battle position a platoon, the
+      company's engagement area, its trigger line; a second of each, a
+      trigger line for one weapon or platoon, and every attack measure
+      drawn on it are drawn only (the temporary rule, `drawnOnlyInDefence`);
+      in an attack order the two stay drawn only, as before. Refused: a
+      battle position for a platoon the side lacks, or one with no ground
+      300 m clear of the enemy (`battlePositionForward`).
+    - **A battle position** (`deployBattlePositions`, in planning before
+      anything else): a force whose prepared post is inside its platoon's
+      outline keeps it — the platoon occupies the positions it prepared —
+      and the rest are moved in with `Game.deployInPosition` (a new
+      planning action, journaled and replayed), keeping the cover the
+      scenario prepared them with, their parapets toward the engagement
+      area, else toward where the enemy comes from. Machine guns first,
+      then the squads, each on a spot that sees nearly as much of the
+      engagement area within its weapon's reach as the best spot does,
+      the nearest its own post among those; then the reserves and the
+      command group, on the spots furthest back along the line of the
+      attack. The alternate positions (decision 120) and the fire plan are
+      made from where they are set, and so is the attacker's tasking: it
+      is briefed on the defence as it stands at the start.
+    - **An engagement area**: the defender's registered targets
+      (`planDefenderFires`) are all inside it, dead ground first and the
+      nearest the positions first, so the final protective fire is the
+      nearest; none in depth. With it or a trigger line, every force of
+      the side holds its fire to the drill's 200 m, its machine guns too,
+      until an enemy it has seen this turn or last is inside the area or
+      across the line; then every platoon's fire is open, each force to
+      its weapon's reach (`openOnEngagement`, the movement phase and the
+      fire phase), and it stays open. The line's far side is the enemy's,
+      read from where the platoons are set.
+    - **Built** in `order.ts`, `orderTask.ts` `defenceMeasures`,
+      `computerSide.ts` (`deployBattlePositions`, `planDefenderFires`'s
+      area, `ComputerDefender` taking the measures and saving its area and
+      line), `drill.ts` (`DrillTask.engagementArea`, `openFireLine`,
+      `fireOpened`), the harness (`ScenarioBattleOptions.defenceOrder`;
+      `scenario-sim --browser-attack --defend <file>`). **Not yet in the
+      browser**: the order form and the picker's entry come next.
+    - **Measured** (docs/balance.md, *The defence's order*; the browser's
+      attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
+      the defender won 42.5% with no order. A battle position round its
+      own posts 48.5% (only the command group, outside the outline, moves);
+      on the reverse slope behind the shoulder 42%, and with an engagement
+      area on the forward slope below it **55.5%**. An engagement area
+      alone on that slope 34%, with the battle position round its posts
+      37.5%, a trigger line alone 36%: the hold costs where the positions
+      look straight down the slope, since the machine guns no longer reach
+      out to 800 m at the attacker's scouts, and pays where the positions
+      are back from the crest. The order's choices move the battle both
+      ways, which is what they are for.
+    - **⚠️ Ours:**
+      - **Where inside the outline**: the 80, 40 and 15 m apart, the
+        nearly-best at four fifths of the best, the 40 m sample of the
+        ground watched and, with no engagement area, a fan of 100–400 m
+        30° either side toward the enemy. Doctrine gives no spacing, only
+        mutual support by "weapon ranges and terrain" (ATP 3-21.8 (2024)
+        para 3-90). Measured: taking the single best-seeing spot set the
+        forces on the most exposed ground (a battle position round the
+        posts 26%, the reverse slope 24%); spreading them 100 m apart was
+        worse still (15.5%).
+      - **300 m clear of the enemy** (`DEPLOY_CLEAR_OF_ENEMY_M`): a
+        position is prepared behind one's own lines; doctrine gives no
+        figure. The check reads where the enemy stands, which the player
+        does not see; it says only that the outline is too far forward.
+      - **The hold at 200 m** is the drill's own, kept as self-defence, so
+        an enemy coming another way is not let into the position
+        unopposed; a force that fires inside it opens its platoon's fire,
+        as the drill's massed opening does.
+      - **Not read yet**: engagement criteria and priorities (refused, as
+        before), a trigger line for one weapon, the defence's FSCMs,
+        sectors of fire and TRPs, the reserve's task (the scenario's
+        reserves stay its reserves).
+
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

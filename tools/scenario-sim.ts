@@ -29,13 +29,19 @@
  *   npm run scenario-sim -- --quality BLUE=irregular/inexperienced   # a side's force quality (decision 83); RED=… too, comma-separated
  *   npm run scenario-sim -- --attack-plan entry=top,grenades=no   # each side's plan inside a building (decision 101)
  *   npm run scenario-sim -- --defence-plan storeys=1,windows=no,expects=above,hold
+ *   npm run scenario-sim -- --browser-attack       # the attacker the browser plays (`ComputerAttacker`): its company plan and fire, in place of the flags above
+ *   npm run scenario-sim -- --browser-attack --defend my-defence.json   # the defence's order (the author, 2026-12-24) against it
  *
  * Kept thin on purpose, like tools/balance-sim.ts: what is worth checking
  * lives in src/sim, where the suite runs it.
  */
 import { SCENARIOS } from "../src/app/scenario.js";
 import { DOCTRINAL_DRILL, PLAIN_SCRIPT, WESTERN_DRILL, type SquadDrill } from "../src/app/drill.js";
+import { readFileSync } from "node:fs";
 import { DEFAULT_FIRE_CHOICES, runScenario, type FirePlanChoices } from "../src/sim/scenarioBattle.js";
+import { BROWSER_ATTACK_FIRE, BROWSER_ATTACK_PLAN } from "../src/app/computerSide.js";
+import { isDefenceOrder, validateOrder, type DefenceOrder } from "../src/app/order.js";
+import { platoonKey } from "../src/app/company.js";
 import type { CompanyPlan } from "../src/app/company.js";
 import type { CombatExperience, ForceQuality, ForceType, InteriorPlan, Side } from "../src/engine/index.js";
 
@@ -72,7 +78,9 @@ if (args.includes("--no-firing-position")) delete drill.baseOfFirePosition;
 // No breach squad and no breach (decisions 124–125, the computer's since 2026-11-19): a measurement switch.
 if (args.includes("--no-breach")) delete drill.breach;
 const recon = value("--recon");
-const company: CompanyPlan = {
+// The attacker the browser plays (`ComputerAttacker`): its plan and fire, whatever the flags below say.
+const browserAttack = args.includes("--browser-attack");
+const companyFlags: CompanyPlan = {
   ...(recon
     ? {
         recon: {
@@ -99,7 +107,8 @@ const company: CompanyPlan = {
       }
     : {}),
 };
-const fire: FirePlanChoices = {
+const company: CompanyPlan = browserAttack ? BROWSER_ATTACK_PLAN : companyFlags;
+const fireFlags: FirePlanChoices = {
   ...DEFAULT_FIRE_CHOICES,
   ...(value("--planning-error") !== undefined ? { planningError: Number(value("--planning-error")) } : {}),
   ...(args.includes("--no-register") ? { register: false } : {}),
@@ -112,6 +121,11 @@ const fire: FirePlanChoices = {
     ? { targetFirst: value("--target-first") as "squads" | "command" }
     : {}),
 };
+const fire: FirePlanChoices = browserAttack ? BROWSER_ATTACK_FIRE : fireFlags;
+// `--defend <file>`: the defence's order (the author, 2026-12-24), checked as the browser checks it before it plays.
+const defendFile = value("--defend");
+const defenceOrder: DefenceOrder | undefined = defendFile ? JSON.parse(readFileSync(defendFile, "utf8")) : undefined;
+if (defenceOrder && !isDefenceOrder(defenceOrder)) throw new Error(`--defend: ${defendFile} is not the defence's order (mission.task "defend")`);
 
 // `--quality BLUE=elite/veryExperienced,RED=irregular/experienced`: a side's cell of the force-quality matrix.
 const TYPES: readonly ForceType[] = ["irregular", "regular", "elite"];
@@ -160,7 +174,7 @@ const disengage = disengagePlan();
 const attackPlan = interiorPlan("--attack-plan");
 const defencePlan = interiorPlan("--defence-plan");
 
-console.log(`${n} battles a scenario from seed ${first}, ${drill.name}${defenderDrill.counterattack ? "" : ", no counterattack"}${args.includes("--no-counterattack-inside") ? ", no counterattack inside" : ""}${args.includes("--brief-reserves") ? ", briefed on the reserves too" : ""}${args.includes("--no-breach") ? ", no breach" : ""}${args.includes("--no-ammo") ? ", no ammunition counted" : ""}${args.includes("--no-far-side") ? ", consolidating where it stands" : ""}${loaM !== undefined ? `, limit of advance ${loaM} m past the objective` : ""}${args.includes("--no-defender-plan") ? ", no defender fire plan" : ""}, company ${JSON.stringify(company)}, fire ${JSON.stringify(fire)}${value("--quality") ? `, quality ${value("--quality")}` : ""}${args.includes("--no-fire-support") ? ", no fire support" : ""}${args.includes("--flat-suppression") ? ", flat suppression (before decision 91)" : ""}${args.includes("--shell-amounts") ? ", shell suppression as amounts (before decision 92)" : ""}${attackPlan ? `, attack plan ${JSON.stringify(attackPlan)}` : ""}${defencePlan ? `, defence plan ${JSON.stringify(defencePlan)}` : ""}\n`);
+console.log(`${n} battles a scenario from seed ${first}, ${drill.name}${browserAttack ? ", the browser's attacker" : ""}${defendFile ? `, the defence's order ${defendFile}` : ""}${defenderDrill.counterattack ? "" : ", no counterattack"}${args.includes("--no-counterattack-inside") ? ", no counterattack inside" : ""}${args.includes("--brief-reserves") ? ", briefed on the reserves too" : ""}${args.includes("--no-breach") ? ", no breach" : ""}${args.includes("--no-ammo") ? ", no ammunition counted" : ""}${args.includes("--no-far-side") ? ", consolidating where it stands" : ""}${loaM !== undefined ? `, limit of advance ${loaM} m past the objective` : ""}${args.includes("--no-defender-plan") ? ", no defender fire plan" : ""}, company ${JSON.stringify(company)}, fire ${JSON.stringify(fire)}${value("--quality") ? `, quality ${value("--quality")}` : ""}${args.includes("--no-fire-support") ? ", no fire support" : ""}${args.includes("--flat-suppression") ? ", flat suppression (before decision 91)" : ""}${args.includes("--shell-amounts") ? ", shell suppression as amounts (before decision 92)" : ""}${attackPlan ? `, attack plan ${JSON.stringify(attackPlan)}` : ""}${defencePlan ? `, defence plan ${JSON.stringify(defencePlan)}` : ""}\n`);
 console.log("| Scenario | Attacker wins | Defender wins (out of time) | Draws | Turns (median) | Attacker down | Defender down | Out by HE | Down while waiting (median) | Counterattacked (held at end) |");
 console.log("|---|---|---|---|---|---|---|---|---|---|");
 const urban: string[] = [];
@@ -169,7 +183,15 @@ for (const id of ids) {
   const listing = SCENARIOS.find((s) => s.id === id);
   if (!listing) throw new Error(`--scenario: "${id}" is not one of ${SCENARIOS.map((s) => s.id).join(", ")}`);
   const seeds = Array.from({ length: n }, (_, i) => first + i);
-  const s = runScenario(listing, seeds, { drill, defenderDrill, company, fire, quality, ...(loaM !== undefined ? { limitOfAdvanceM: loaM } : {}), ...(args.includes("--no-fire-support") ? { fireSupport: false } : {}), ...(args.includes("--no-counterattack-inside") ? { counterattackInside: false } : {}), ...(args.includes("--no-ammo") ? { ammunition: false } : {}), ...(args.includes("--brief-reserves") ? { briefReserves: true } : {}), ...(args.includes("--flat-suppression") ? { suppressionByVolume: false } : {}), ...(args.includes("--shell-amounts") ? { suppressionByChance: false } : {}), ...(args.includes("--no-defender-plan") ? { defenderFirePlan: false } : {}), ...(value("--time-limit") ? { timeLimit: Number(value("--time-limit")) } : {}), ...(disengage ? { disengage } : {}), ...(value("--quality-off") ? { qualityOff: value("--quality-off")!.split(",") as ("gap" | "grenades" | "breakpoint")[] } : {}), ...(attackPlan || defencePlan ? { interiorPlans: { ...(attackPlan ? { attack: attackPlan } : {}), ...(defencePlan ? { defence: defencePlan } : {}) } } : {}) });
+  if (defenceOrder) {
+    const g = listing.build(first).game;
+    const att = g.attackers[0] ?? "BLUE";
+    const def = att === "BLUE" ? "RED" : "BLUE";
+    const platoons = [...new Set(g.units.filter((u) => u.side === def && u.kind !== "command").map((u) => platoonKey(u.id)))];
+    const problems = validateOrder(defenceOrder, platoons, undefined, undefined, g.units.filter((u) => u.side === att).map((u) => u.position));
+    if (problems.length) throw new Error(`--defend: the order does not play on ${id}: ${problems.map((p) => p.text).join("; ")}`);
+  }
+  const s = runScenario(listing, seeds, { ...(defenceOrder ? { defenceOrder } : {}), drill, defenderDrill, company, fire, quality, ...(loaM !== undefined ? { limitOfAdvanceM: loaM } : {}), ...(args.includes("--no-fire-support") ? { fireSupport: false } : {}), ...(args.includes("--no-counterattack-inside") ? { counterattackInside: false } : {}), ...(args.includes("--no-ammo") ? { ammunition: false } : {}), ...(args.includes("--brief-reserves") ? { briefReserves: true } : {}), ...(args.includes("--flat-suppression") ? { suppressionByVolume: false } : {}), ...(args.includes("--shell-amounts") ? { suppressionByChance: false } : {}), ...(args.includes("--no-defender-plan") ? { defenderFirePlan: false } : {}), ...(value("--time-limit") ? { timeLimit: Number(value("--time-limit")) } : {}), ...(disengage ? { disengage } : {}), ...(value("--quality-off") ? { qualityOff: value("--quality-off")!.split(",") as ("gap" | "grenades" | "breakpoint")[] } : {}), ...(attackPlan || defencePlan ? { interiorPlans: { ...(attackPlan ? { attack: attackPlan } : {}), ...(defencePlan ? { defence: defencePlan } : {}) } } : {}) });
   const pct = (x: number) => `${Math.round((100 * x) / s.battles)}%`;
   const r = (x: number) => `${Math.round(x)}%`;
   console.log(`| ${id} | ${pct(s.attackerWins)} | ${pct(s.defenderWins)} (${pct(s.outOfTime)}) | ${pct(s.draws)} | ${s.medianTurns} | ${r(s.attackerDownPct)} | ${r(s.defenderDownPct)} | ${r(s.explosivePct)} | ${s.medianDownWhileWaiting} | ${pct(s.counterattacked)} (${pct(s.retaken)}) |`);

@@ -8,6 +8,7 @@ import {
   MAX_REGISTERED_TARGETS_PER_WEAPON,
   OBSERVATION_POST_RANGE_M,
   PREPARED_POSITION_REACH_M,
+  DEPLOY_CLEAR_OF_ENEMY_M,
 } from "./data/planning.js";
 
 // Rules decision 38: what a side prepares before the battle.
@@ -213,5 +214,37 @@ describe("mission planning (decision 38)", () => {
     expect(stateDigest(again)).toBe(stateDigest(g));
     expect(again.preparedPositions).toEqual(g.preparedPositions);
     expect(again.registeredTargets).toEqual(g.registeredTargets);
+  });
+});
+
+describe("a force set in its position before the battle (the defence's order, 2026-12-24)", () => {
+  function dug() {
+    const g = new Game({ seed: 3, enforceC2: false });
+    const r = makeInfantry("R-1", "RED", "squad", { x: 0, y: 0 }, 8);
+    r.baseCover = "full";
+    r.front = 90;
+    g.addUnit(r);
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 0, y: 800 }, 8));
+    return g;
+  }
+
+  it("moves it, dug in as it was prepared, facing where it is told", () => {
+    const g = dug();
+    g.deployInPosition("R-1", { x: 120, y: 200 }, 450);
+    const r = g.getUnit("R-1");
+    expect([r.position, r.baseCover, r.cover, r.front]).toEqual([{ x: 120, y: 200 }, "full", "full", 90]);
+    // Replayed from the recording: the same game.
+    expect(stateDigest(replayGame(g.toRecording()))).toBe(stateDigest(g));
+  });
+
+  it("is planning only, keeps clear of the enemy, and sets no vehicle", () => {
+    const g = dug();
+    expect(() => g.deployInPosition("R-1", { x: 0, y: 800 - DEPLOY_CLEAR_OF_ENEMY_M + 1 }, 90)).toThrow(/from the enemy/);
+    expect(() => g.deployInPosition("R-1", { x: 0, y: Number.NaN }, 90)).toThrow();
+    expect(() => g.deployInPosition("R-1", { x: 0, y: 100 }, Number.NaN)).toThrow(/bearing/);
+    g.addUnit(makeVehicle("R-TANK", "RED", { x: 50, y: 0 }));
+    expect(() => g.deployInPosition("R-TANK", { x: 50, y: 100 }, 90)).toThrow(/vehicle/);
+    g.beginTurn();
+    expect(() => g.deployInPosition("R-1", { x: 0, y: 100 }, 90)).toThrow(/mission planning/);
   });
 });

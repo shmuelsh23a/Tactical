@@ -110,7 +110,17 @@ const isIndex = (v: unknown): boolean => Number.isInteger(v) && (v as number) >=
 function isComputerSnapshot(c: unknown): boolean {
   if (!isObject(c) || !SIDE_SET.has(c.side as string) || !isPoint(c.objective)) return false;
   if (!isStringArray(c.reserves) || !Array.isArray(c.targets) || !c.targets.every(isPoint)) return false;
+  // The defence's order's engagement area and trigger line (the author, 2026-12-24): an outline, and a line the drill can read.
+  if (c.engagementArea !== undefined && !(Array.isArray(c.engagementArea) && c.engagementArea.length >= 3 && c.engagementArea.every(isPoint))) return false;
+  if (c.openFireLine !== undefined && !isLimitLine(c.openFireLine)) return false;
   return isDrillSnapshot(c.drill);
+}
+
+/** A line the drill reads a side of (`LimitOfAdvance`): where it is, the way past it, and a drawn line's points and side. */
+function isLimitLine(l: unknown): boolean {
+  if (!isObject(l) || !isPoint(l.at) || !isPoint(l.beyond) || !Number.isFinite(l.halfWidth)) return false;
+  if (l.line !== undefined && !(Array.isArray(l.line) && l.line.length >= 2 && l.line.every(isPoint))) return false;
+  return l.side === undefined || l.side === 1 || l.side === -1;
 }
 
 /** The drill's memory, every field `DrillState.restore` reads. */

@@ -90,6 +90,7 @@ export type RecordedAction =
   | { kind: "removeCache"; side: Side; cacheId: string }
   | { kind: "designateAmmoBearers"; unitId: string; on: boolean }
   | { kind: "prepareAlternatePosition"; unitId: string; at: Point }
+  | { kind: "deployInPosition"; unitId: string; at: Point; front: number }
   /**
    * A commander made a fire team out of part of a force (rules decision
    * 89). The new force's id is recorded rather than derived, so a replay
@@ -888,6 +889,10 @@ export function replayWithOutcomes(
         break;
       case "prepareAlternatePosition":
         game.prepareAlternatePosition(action.unitId, action.at);
+        outcome = { kind: "setup" };
+        break;
+      case "deployInPosition":
+        game.deployInPosition(action.unitId, action.at, action.front);
         outcome = { kind: "setup" };
         break;
       case "moveUnit":

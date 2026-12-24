@@ -776,6 +776,8 @@ export function describeAction(action: RecordedAction, names: Map<string, string
       return action.on ? `${who(action.unitId)} נקבע ככיתת הפריצה של המחלקה` : `${who(action.unitId)} אינו עוד כיתת הפריצה`;
     case "prepareAlternatePosition":
       return `${who(action.unitId)}: הוכנה עמדה חלופית ${at(action.at)}`;
+    case "deployInPosition":
+      return `${who(action.unitId)} הוצב בעמדתו ${at(action.at)}`;
     case "placeCache":
       return `${action.side}: מטמון תחמושת ${at(action.at)}${action.forUnitId ? ` ל${who(action.forUnitId)}` : ""}`;
     case "removeCache":
@@ -1389,7 +1391,9 @@ export function orderProblemHe(p: OrderProblem): string {
           ? `${kind}: קו היציאה שהתרחיש נותן, או קו משורטט במפת הקרב`
           : p.kind === "pointOfDeparture"
             ? `${kind}: רק נקודה משורטטת שניתנה לה מחלקה, על קו היציאה אם שורטט`
-            : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
+            : p.kind === "triggerLine"
+              ? `${kind} בהגנה: בינתיים רק קו לכל הנשקים ולכל המחלקות — היכן שהפלוגה פותחת באש`
+              : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
     onlyOneCheckpoint: () => "נקודת ציון אחת שהמשחק מציע, או נקודות משורטטות כמסלול — לא שתיהן",
     oneObjective: () => "יעד אחד לפלוגה, לעת עתה",
     oneAssaultPosition: () => "עמדת הסתערות אחת לפלוגה",
@@ -1419,6 +1423,7 @@ export function orderProblemHe(p: OrderProblem): string {
     supportNotTasked: () => `מחלקה ${p.name} בעמדת חיפוי באש, אך לא קיבלה משימת חיפוי`,
     attackByFireNotTasked: () => `מחלקה ${p.name} בעמדת תקיפה באש, אך לא קיבלה משימת תקיפה באש`,
     attackByFireNoPosition: () => `מחלקה ${p.name}: לתקיפה באש צריך לשרטט את עמדת התקיפה באש שלה במפת הקרב`,
+    battlePositionForward: () => `${MEASURE_HE.battlePosition} "${p.name}": אין בה שטח במרחק ${p.n} מ' לפחות מהאויב — עמדה מוכנה מאחורי הקווים שלנו`,
   };
   return words[p.code]();
 }
