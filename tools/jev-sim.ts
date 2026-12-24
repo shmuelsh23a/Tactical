@@ -115,6 +115,10 @@
  * objective and to its left (300 and 0 unless given), in place of any
  * support-by-fire position of its (decision 134, step 4):
  *   npm run jev-sim -- --opord ref:D --abf BLUE-1:300 --tally --seed 1000 --n 200
+ * `--trp <m past the objective>:<m left>[,…]` draws target reference points
+ * there, each registered for every tube beside the plan's own (decision 134,
+ * step 4):
+ *   npm run jev-sim -- --opord ref:A --trp 150:0,0:250 --tally --seed 1000 --n 200
  * `--pld <metres>` draws a probable line of deployment that far short of the
  * objective, square to the line of attack (ATP 3-21.10 para 2-166):
  *   npm run jev-sim -- --opord ref:B --pld 300 --tally --seed 1000 --n 200
@@ -317,8 +321,13 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   const [abfPlatoon, abfShort = "300", abfLeft = "0"] = abfArg?.split(":") ?? [];
   if (abfArg !== undefined && (!opordArg || !abfPlatoon || !Number.isFinite(Number(abfShort)) || !Number.isFinite(Number(abfLeft))))
     throw new Error("--abf: <platoon>[:<m short of the objective>[:<m left>]], with --opord");
+  // `--trp <m past>:<m left>[,…]`: target reference points, measured from the objective along the attack.
+  const trpArg = value("--trp");
+  const trpAt = (trpArg ?? "").split(",").filter(Boolean).map((p) => p.split(":").map(Number));
+  if (trpArg !== undefined && (!opordArg || !trpAt.length || trpAt.some((p) => p.length !== 2 || !p.every(Number.isFinite))))
+    throw new Error("--trp: <m past the objective>:<m left>[,…], with --opord");
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
-    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined) return o;
+    if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined) return o;
     const choices = choicesOf(o);
     if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf: the order is not one the order form writes");
     const built = listing.build(s);
@@ -364,6 +373,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
       ...axes(),
       ...(pldM !== undefined ? [{ id: "pld", kind: "probableLineOfDeployment" as const, name: "PLD", points: [at(d - pldM, 450), at(d - pldM, -450)] }] : []),
       ...abf(),
+      ...trpAt.map(([past, left], i) => ({ id: `trp${i}`, kind: "targetReferencePoint" as const, name: `TRP ${i + 1}`, points: [at(d + past!, left!)] })),
     ];
     const tasks = abfPlatoon ? { ...choices.tasks, [abfPlatoon]: "attackByFire" as const } : choices.tasks;
     return orderOf({ ...choices, tasks, chart }, o.scenario, o.side, o.mission.byTurn);
@@ -407,6 +417,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
     if (pldM !== undefined) framing += `, a probable line of deployment ${pldM} m short of the objective`;
+    if (trpArg !== undefined) framing += `, target reference points at ${trpAt.map(([p, l]) => `${p} m past and ${l} m left of the objective`).join("; ")}`;
     if (abfPlatoon) framing += `, ${abfPlatoon} attacking by fire from ${abfShort} m short of the objective, ${abfLeft} m left`;
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {

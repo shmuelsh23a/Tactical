@@ -28,7 +28,7 @@ import {
 } from "./drill.js";
 import type { CompanyOrder } from "./order.js";
 import { orderDecider, type IntentNote } from "./orderCommander.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask } from "./orderTask.js";
 import { briefedObjective } from "./planning.js";
 
 /**
@@ -166,7 +166,8 @@ export class OrderedAttacker {
     // and a decider that throws here leaves nothing journaled (no targets registered twice on a second try).
     this.asked = new AskedAttacker(g, side, objective, startLine, plan, companyGround, decide, brief, {}, restoreWith?.asked);
     if (!restoreWith) {
-      for (const w of tubesOf(g, side)) for (const t of plan.planned) g.registerTarget(side, w, t);
+      // The order's target reference points beside the plan's own (decision 134, step 4).
+      for (const w of tubesOf(g, side)) for (const t of [...plan.planned, ...orderTargetReferencePoints(order)]) g.registerTarget(side, w, t);
       placeCaches(g, side);
       designateBreachSquads(g, side, drill, (u) => this.asked.company.isScout(u));
     }

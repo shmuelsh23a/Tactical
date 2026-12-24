@@ -5490,8 +5490,9 @@ on the stated reasoning, still awaiting the author's word.
         last platoon that can fight, it is not asked (`go.platoon` is asked
         only with more than one), and it assaults by default, as a support
         platoon does.
-    - **An older save or recording** with this position drawn is now
-      refused, as with the measures before it: until now the position was
+    - **An older save** with this position drawn is now
+      refused (a recording still reads: its order is read for shape, not
+      checked), as with the measures before it: until now the position was
       drawn only, whatever the platoon's task, and now an order with it but
       without the task is refused (`attackByFireNotTasked`), so the save
       ends as one that does not replay.
@@ -5499,6 +5500,46 @@ on the stated reasoning, still awaiting the author's word.
       squad still goes to a house in reach and lays its charge, and there
       goes on to assault. That predates this measure, and changing it
       changes every battle with houses: a decision of its own.
+    **Step 4, the target reference point** (built 2026-12-24). Doctrine: "a
+    predetermined point of reference … used to initiate, distribute, and
+    control fires"; "Once approved by the echelon fire support officer, TRPs
+    can be designated as indirect fire targets" (FM 3-90 (2023) para A-84);
+    "Once designated, TRPs may also constitute indirect fire targets" (ATP
+    3-21.10 (2026) para 3-59).
+    - **What it does:** each drawn point is **registered before the battle
+      for every tube the side has**, beside the plan's own points (the
+      objective and 90 m to either side, `attackerPlan`). A mission within
+      100 m of it (`ADJUSTMENT_RADIUS_M`) fires for effect at once, with no
+      adjusting: the same rule as any registered target (decisions 32, 38).
+    - **How many:** a tube holds 6 registered targets
+      (`MAX_REGISTERED_TARGETS_PER_WEAPON`) and the plan takes 3, so the
+      first **3** drawn are registered (`TRPS_A_COMPANY`, tied to both by a
+      test); any more are drawn only, and the card says why.
+    - **Built** in `order.ts` (in force as a point; the count),
+      `orderTask.ts` `orderTargetReferencePoints`, registered in
+      `orderedAttacker.ts` (the browser) and `scenarioBattle.ts` (the
+      harness). `jev-sim --trp <m past the objective>:<m left>[,…]`.
+    - **Measured** (docs/balance.md, *The target reference point*): plans
+      A and D, one TRP 200 m past the objective on the reinforcement's
+      way, or that and one 150 m to either flank: no difference (A 72.5%
+      → 72.3% and 72.0%; D 47.0% → 47.5% and 47.5%; ±6.9). A trace says
+      why: of 688 calls for fire in 40 battles of plan D, 636 fall within
+      100 m of the plan's own points, which already cover the flank TRPs;
+      9 fall near the one in depth. In this battle the plan already
+      registers where the company calls fire: a TRP counts where it does
+      not.
+    - **⚠️ Ours:**
+      - **Every tube** registers each one, as the plan's points are: the
+        order says nothing of which weapon, and doctrine leaves the
+        approval to the fire support officer.
+      - **Direct fire is not shaped by it:** A-84's TRPs also "define unit
+        or individual sectors of fire", which the sector of fire does here
+        (step 2). The TRP does not.
+      - **Numbering** ("two letters and four numbers" for an indirect fire
+        target) is not asked for: the name is the player's.
+      - **The defender's TRPs** (A-84: "usually within an engagement
+        area") wait for the defence's order (decision 128).
+
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

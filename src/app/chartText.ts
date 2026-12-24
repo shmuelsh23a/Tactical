@@ -2,7 +2,8 @@ import type { BypassSize } from "./axisOfAdvance.js";
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
 import { REFERENCE_DRILL } from "./drill.js";
-import { PD_OFF_LINE_M, type FscmType, type HoldRelease } from "./order.js";
+import { PD_OFF_LINE_M, TRPS_A_COMPANY, type FscmType, type HoldRelease } from "./order.js";
+import { ADJUSTMENT_RADIUS_M } from "../engine/index.js";
 
 /**
  * The battle chart's words (decision 134), Hebrew only for now. The measures'
@@ -71,6 +72,7 @@ export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצ
 export const DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
   lineOfDeparture: "קו יציאה אחד לפלוגה: הראשון שמשורטט בתוקף",
   probableLineOfDeployment: "קו פריסה משוער אחד לפלוגה: הראשון שמשורטט בתוקף",
+  targetReferencePoint: `עד ${TRPS_A_COMPANY} נקודות ייחוס לפלוגה: הראשונות שמשורטטות בתוקף`,
   axisOfAdvance: "ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה: זה לא בתוקף, והכוחות אינם פועלים לפיו",
   directionOfAttack: "ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה: זה לא בתוקף, והכוחות אינם פועלים לפיו",
   pointOfDeparture: `נקודת יציאה בתוקף רק כשניתנה לה מחלקה, אחת לכל מחלקה, ועל קו היציאה המשורטט — עד ${PD_OFF_LINE_M} מ' ממנו`,
@@ -123,6 +125,7 @@ export const DRAWN_MEANING_HE: Partial<Record<ChartKind, string>> = {
   probableLineOfDeployment:
     "הכוחות המסתערים אינם חוצים את הקו עד שהכוחות המסייעים ערוכים לירי מעמדותיהם, או עד שחלפו 6 תורות של המתנה. ערוכים — ממשיכים בלי לעצור. מי שנעצר לפניו — בעמדת ההסתערות, או 200 מ' מהאויב — נעצר שם.",
   supportByFirePosition: "המחלקה המסייעת נכנסת לעמדה ונשארת בתוכה, כל כיתה בנקודה שרואה את האויב הכי טוב. למחלקה במשימת סיוע בלבד.",
+  targetReferencePoint: `נרשמת לפני הקרב כמטרה מתוכננת לכל המרגמות, כמו נקודות התוכנית: אש עד ${ADJUSTMENT_RADIUS_M} מ' ממנה נופלת מיד לאפקט, בלי תיקון. עד ${TRPS_A_COMPANY} לפלוגה.`,
   attackByFirePosition:
     `המחלקה נכנסת לעמדה ויורה ממנה על האויב עד סוף הקרב, כל כיתה בנקודה שרואה אותו הכי טוב — אינה מסתערת ואינה עולה ליעד ואינה פורצת לבית. אינה מחפה על ההסתערות, וההסתערות אינה ממתינה לה. הכיתות יורות עד ${REFERENCE_DRILL.attackFireRange} מ' מהאויב, המקלעים עד ${REFERENCE_DRILL.machineGuns?.range ?? REFERENCE_DRILL.attackFireRange} מ'. למחלקה במשימת תקיפה באש בלבד.`,
   axisOfAdvance:

@@ -23,6 +23,17 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
   return undefined;
 }
 
+/**
+ * The points the order's target reference points stand at (decision 134,
+ * step 4; FM 3-90 (2023) para A-84): registered before the battle for every
+ * tube the side has, as the plan's own points are, so a mission within
+ * reach of one fires for effect at once. The first {@link TRPS_A_COMPANY}
+ * drawn: the rest are drawn only.
+ */
+export function orderTargetReferencePoints(order: CompanyOrder): Point[] {
+  return measuresInForce(order).flatMap((m) => (m.kind === "targetReferencePoint" && "at" in m.at ? [{ x: m.at.at.x, y: m.at.at.y }] : []));
+}
+
 /** The parts of the drill's task the order's measures make. */
 export type MeasuresTask = Pick<
   DrillTask,

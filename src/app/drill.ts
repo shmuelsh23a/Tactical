@@ -1872,12 +1872,6 @@ function farFlankOnly(game: Game, u: Unit, task: DrillTask, enemies: Unit[], cle
 }
 
 /**
- * The platoon a force is in by its company's orders. A fire team split off
- * a squad (decision 89) is in its squad's platoon: the company's map was
- * drawn before the team existed, and without this the team fell to the
- * default task, "assault", whatever its squad was doing (drill audit, A3).
- */
-/**
  * Whether `id` is of a platoon on the attack-by-fire task (decision 134, step
  * 4): it fires from its position "without closing with the enemy" (FM 3-90
  * (2023) para B-3), so nothing of the drill sends it on, its breach squad
@@ -1888,6 +1882,12 @@ function attacksByFire(company: CompanyOrders | undefined, id: string): boolean 
   return k !== undefined && company?.platoonTasks?.get(k) === "attackByFire";
 }
 
+/**
+ * The platoon a force is in by its company's orders. A fire team split off
+ * a squad (decision 89) is in its squad's platoon: the company's map was
+ * drawn before the team existed, and without this the team fell to the
+ * default task, "assault", whatever its squad was doing (drill audit, A3).
+ */
 export function platoonIn(company: CompanyOrders | undefined, id: string): string | undefined {
   for (let k: string | undefined = id; k !== undefined; ) {
     const p = company?.platoonOf?.get(k);

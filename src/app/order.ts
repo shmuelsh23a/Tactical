@@ -1,4 +1,4 @@
-import type { Point, Side } from "../engine/index.js";
+import { MAX_REGISTERED_TARGETS_PER_WEAPON, type Point, type Side } from "../engine/index.js";
 import { BYPASS_SIZES, directionWidthM, lineWithin, type BypassSize } from "./axisOfAdvance.js";
 import type { SectorHalf } from "./drill.js";
 import { hasGround, hasLength } from "./polyline.js";
@@ -365,6 +365,15 @@ export type OrderProblemCode =
 const problem = (code: OrderProblemCode, text: string, more: Omit<OrderProblem, "code" | "text"> = {}): OrderProblem => ({ code, text, ...more });
 
 /**
+ * Target reference points a company's order registers (decision 134, step
+ * 4): a tube holds {@link MAX_REGISTERED_TARGETS_PER_WEAPON} registered
+ * targets, and the attacker's plan registers three of its own
+ * (`attackerPlan`), so the first three drawn are registered and any more
+ * drawn only. A test holds the two together.
+ */
+export const TRPS_A_COMPANY = MAX_REGISTERED_TARGETS_PER_WEAPON - 3;
+
+/**
  * The measures the engine carries out today, and in what form. Grows a
  * measure at a time (decision 128's order of work); everything else is
  * refused, so an order never plays as if a line of it had been read.
@@ -386,6 +395,7 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
   supportByFirePosition: (m) =>
     m.kind === "supportByFirePosition" && (isSuggested(m.at, "smallArmsReach") || isForm(m.at, "area")) ? undefined : "only where the base-of-fire drill stops, or an outline drawn",
   attackByFirePosition: (m) => (m.kind === "attackByFirePosition" && isForm(m.at, "area") ? undefined : "only an outline drawn"),
+  targetReferencePoint: (m) => (m.kind === "targetReferencePoint" && isForm(m.at, "at") ? undefined : "only a point drawn"),
   limitOfAdvance: (m) =>
     m.kind === "limitOfAdvance" && (m.line || (Number.isInteger(m.beyondM) && m.beyondM! >= LOA_RANGE_M.min && m.beyondM! <= LOA_RANGE_M.max))
       ? undefined
@@ -468,12 +478,14 @@ function axesInForce(measures: readonly ControlMeasure[]): Set<number> {
  * ignored): a second assault position, limit of advance, final coordination
  * line or boundary; a platoon's second support-by-fire position or sector;
  * a unit's second axis of advance or direction of attack, or one outside its
- * superior's;
+ * superior's; every target reference point past the first
+ * {@link TRPS_A_COMPANY};
  * and every drawn objective but the first the mission names. Checkpoints are
  * all carried out, as a route in the order drawn.
  */
 export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjective: string): boolean[] {
   const seen = new Set<string>();
+  let trps = 0;
   // The line of departure drawn and in force — the first drawn — that a drawn point of departure must lie on (the author, 2026-12-09).
   const ld = measures.find((m): m is Extract<ControlMeasure, { kind: "lineOfDeparture" }> => !!m && typeof m === "object" && m.kind === "lineOfDeparture" && !!m.at && typeof m.at === "object" && "points" in m.at && carriedOut(m));
   const ldPoints = ld && "points" in ld.at ? ld.at.points : undefined;
@@ -485,6 +497,8 @@ export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjec
     // A point of departure off the drawn line is not where the platoon crosses it (ADP 3-90: "the point where the unit crosses the
     // line of departure"; the author, 2026-12-09): drawn only. With no line drawn, any point stands in for one (ATP 3-21.10 2-164).
     if (m.kind === "pointOfDeparture" && ldPoints && "at" in m.at && distanceToLine(ldPoints, m.at.at) > PD_OFF_LINE_M) return true;
+    // Registered for every tube beside the plan's own points, as many as a tube may hold (decision 134, step 4).
+    if (m.kind === "targetReferencePoint") return ++trps > TRPS_A_COMPANY;
     const one =
       m.kind === "objective"
         ? m.name === missionObjective

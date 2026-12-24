@@ -57,7 +57,7 @@ import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
 import type { CompanyOrder } from "../app/order.js";
 import type { TraceContext } from "./battleTrace.js";
-import { orderDeploymentLine, orderHoldLine, orderObjective, orderTask } from "../app/orderTask.js";
+import { orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderTask } from "../app/orderTask.js";
 export { askAttackerFire, notInSight } from "../app/askedCompany.js";
 import type { InteriorPlan } from "../engine/index.js";
 
@@ -365,7 +365,9 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   // Every tube a side has registers the same points (decision 93: a side may
   // have its own 60 mm and the battalion's 81 mm).
   if (opts.fire.register) {
-    for (const w of tubesOf(g, attacker)) for (const t of planned) g.registerTarget(attacker, w, t);
+    // The order's target reference points beside the plan's own (decision 134, step 4).
+    const trps = opts.order ? orderTargetReferencePoints(opts.order) : [];
+    for (const w of tubesOf(g, attacker)) for (const t of [...planned, ...trps]) g.registerTarget(attacker, w, t);
   }
   const legacyFire = opts.fire.legacyFirePlan ?? false;
   const defenderTargets =
