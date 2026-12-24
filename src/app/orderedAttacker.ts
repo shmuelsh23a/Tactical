@@ -77,7 +77,6 @@ export interface OrderGround {
   weapons?: TriggerWeapon[];
 }
 
-
 const centre = (us: readonly Unit[]): Point => ({
   x: us.reduce((t, u) => t + u.position.x, 0) / us.length,
   y: us.reduce((t, u) => t + u.position.y, 0) / us.length,

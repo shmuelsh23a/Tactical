@@ -152,7 +152,7 @@ import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
 import { TRIGGER_WEAPONS, TRPS_A_COMPANY, type TriggerWeapon, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
-import { platoonKey } from "../src/app/company.js";
+import { platoonKey, triggerWeaponsOf } from "../src/app/company.js";
 import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
 import { BYPASS_SIZES, type BypassSize } from "../src/app/axisOfAdvance.js";
@@ -250,7 +250,7 @@ if (opordArg === "parity") {
     let first: string | undefined;
     for (let s = seed; s < seed + n; s++) {
       const rule = ruleDecide(new Set(r.rule));
-      const order = orderDecider(r.order, platoonsOf(s));
+      const order = orderDecider(r.order, platoonsOf(s), undefined, weaponsOf(s));
       runScenarioBattle(listing, s, {
         drill, fire: DEFAULT_FIRE_CHOICES, ...engine,
         decide: (q) => {
@@ -270,6 +270,12 @@ if (opordArg === "parity") {
 }
 
 /** The side's platoons, as the order names them. */
+/** The weapons the attacker's trigger lines may lift (`triggerWeaponsOf`), as the browser's order check reads them. */
+function weaponsOf(s: number): TriggerWeapon[] {
+  const g = listing!.build(s).game;
+  return triggerWeaponsOf(g, g.attackers[0] ?? "BLUE");
+}
+
 function platoonsOf(s: number): string[] {
   const g = listing!.build(s).game;
   const side = g.attackers[0] ?? "BLUE";
@@ -431,8 +437,10 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     const attacking = listing.build(seed).game.attackers[0] ?? "BLUE";
     if (o.side !== attacking) throw new Error(`--opord: the order is ${o.side}'s, and ${attacking} attacks in ${id}`);
     const platoons = platoonsOf(seed);
+    const weapons = weaponsOf(seed);
     commander = (s) => {
-      const d = orderDecider((s !== undefined && orderAt(s)) || o, platoons);
+      // Checked as the browser checks it: a trigger line lifting a weapon the side was not given is refused, not measured as no line.
+      const d = orderDecider((s !== undefined && orderAt(s)) || o, platoons, undefined, weapons);
       return { ask: async (q) => ({ answer: d(q), confidence: 1, model: "order" }), notes: () => d.notes };
     };
     framing = `order:${ref ? ref.key : opordArg}`;
@@ -582,7 +590,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
         fire: DEFAULT_FIRE_CHOICES,
         ...engine,
         order: o,
-        decide: orderDecider(o, platoonsOf(s)),
+        decide: orderDecider(o, platoonsOf(s), undefined, weaponsOf(s)),
         ...(tracer ? { onTurn: (g, turn, ctx) => { for (const line of tracer(g, turn, ctx)) console.log(line); } } : {}),
       });
       if (tracer)

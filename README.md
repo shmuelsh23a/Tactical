@@ -5617,8 +5617,9 @@ on the stated reasoning, still awaiting the author's word.
         nothing: the order is refused (`noSuchWeapon`, as a platoon it
         lacks is), and the card offers only the side's own
         (`triggerWeaponsOf`: its allotment, or the 81 mm alone with none).
-        An order checked without the side's weapons (the harness) is
-        played with such a line not read (`crossTriggerLines`).
+        `jev-sim` checks its orders the same way and refuses such a line;
+        an order checked without the side's weapons (the harness called
+        directly) is played with it not read (`crossTriggerLines`).
       - **The engine's own scripted fire** (`callAttackerFire`, the
         computer with no order) does not read it: an order's battle is
         always commanded by the asked commander, which does.
@@ -5628,8 +5629,10 @@ on the stated reasoning, still awaiting the author's word.
         באש", is that use's; the card says what it does in the attack.
       - **A save from the first hours of the line** (8f01b02) whose line
         names a weapon the side lacks is refused (`doesNotReplay`): its
-        order no longer plays. One whose places predate the side's weapons
-        is not checked for them.
+        order no longer plays: the restore checks every save's order against
+        the side's weapons in the game. Only the form of such a save (its
+        problem list, the card's choices), whose places predate the side's
+        weapons, goes without them; the battle does not.
       - **An older save** with a trigger line drawn resumes: then it was
         drawn only, so nothing was crossed, and the line is read from the
         next targeting phase on, crossed at once if the assault is already
