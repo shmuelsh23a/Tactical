@@ -32,7 +32,8 @@ export interface Axis extends AxisBounds {
   /**
    * A direction of attack, not an axis (FM 3-90 para A-51): "a specific direction or assigned route a force uses and does not
    * deviate from when attacking", whose unit "is not normally allowed to bypass the enemy". No enemy is gone by, and the
-   * route is left only for one within {@link AXIS_CLOSE_M}, on it or off it.
+   * route is left only for one within {@link AXIS_CLOSE_M}, on it or off it. Also set on an axis inside a direction of attack
+   * (`orderTask`): its width is its own, its enemies taken as the direction's.
    */
   direct?: true;
 }

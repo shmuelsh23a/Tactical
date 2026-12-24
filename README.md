@@ -5307,6 +5307,12 @@ on the stated reasoning, still awaiting the author's word.
       - **A squad that divides in contact leaves its base of fire where it
         stands**, and a base of fire may take its position off the axis, as
         with none drawn.
+      - **A force that leaves its axis for an enemy goes at him** (fixed
+        2026-12-24, on the review of the direction of attack): it used to go
+        on at whichever enemy the drill would aim at from there, further on
+        and nearer the line of attack, and pass the one it had left the
+        axis for. With an axis that bypasses everyone outside it, rarely
+        anyone is left to be confused with.
 
     **Step 4, the rest: doctrine decides** (✅ the author, 2026-12-24: "you
     can go ahead and implement all items on our plan. Test, commit and merge
@@ -5326,15 +5332,18 @@ on the stated reasoning, still awaiting the author's word.
       inside its superior's; **one or the other**, the first drawn. The force
       goes to its tail, then along it to the tip. **It bypasses nobody**: it
       leaves the route only for an enemy within 150 m, attacks him, and
-      comes back to it.
+      comes back to it — on the way to a drawn assault position too, where
+      an axis goes by whoever is close. **It binds the units under it**: an
+      axis of a platoon's or a squad's own inside it bypasses nobody either.
     - **Built** as an axis with `direct` set (`axisOfAdvance.ts`,
       `orderTask.ts`; `order.ts` `isWayOfAdvance`): the unit is chosen on the
       selected arrow. No width or bypass size is offered: doctrine gives it
       neither. `jev-sim --axis <m> --direction [--axis-of …]`.
     - **Measured** (docs/balance.md, *The direction of attack*): it costs,
-      as the more restrictive measure should. Plan A 72.5% with none, 49.0%
-      with the whole company on one straight route; each platoon on its own
-      side by side 74.8%, no measured difference.
+      as the more restrictive measure should. Plan A 72.5% with none, 47.3%
+      with the whole company on one straight route; plan C 71.3% and 54.3%.
+      Each platoon on its own, side by side: plan A 74.8%, no measured
+      difference; plan C 62.8%, some 9 points lost.
     - **⚠️ Ours:**
       - **How wide a route is:** 150 m for the company, 60 m for a platoon,
         40 m for a squad — about the unit in formation, and narrower than
@@ -5346,8 +5355,19 @@ on the stated reasoning, still awaiting the author's word.
       - **A PD at its beginning** ("commanders designate a PD at the
         beginning", A-51) is not demanded: with none drawn the tail is
         where the force joins it, after H-hour.
+      - **An axis inside a direction of attack** keeps its own line and
+        width, and takes its enemies as the direction does: nobody gone by,
+        left for one within 150 m. Its bypass size is not read. A-51 says
+        only that the direction's unit may not bypass; that its units may
+        not either is ours.
       - All the axis's ⚠️ above hold for it: who is on it, side by side
         across it, the checkpoints beside it, its superior's bounds.
+      - **An order's battle saved before this with a direction drawn**, which
+        nothing obeyed then, obeys it when resumed, and one drawn before an
+        axis for the same unit puts that axis out of force. One whose order
+        form gave a flank axis and whose chart draws the company's direction
+        no longer makes the order it was given, and is refused as one that
+        does not replay.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

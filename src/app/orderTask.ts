@@ -103,7 +103,13 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   if (Object.keys(support).length) out.supportPositions = support;
   if (Object.keys(departures).length) out.pointsOfDeparture = departures;
   // Each axis bounded by those of the units above its own (FM 3-90 para A-49).
-  if (axes.length) out.axes = axes.map((a) => ({ ...a, within: chainOf(a.unit).slice(1).flatMap((k) => axes.filter((b) => b.unit === k).map(({ line, halfWidth }) => ({ line, halfWidth }))) }));
+  // One inside a direction of attack goes by nobody either: its unit's superior "is not normally allowed to bypass the enemy" (A-51; ⚠️ ours).
+  if (axes.length)
+    out.axes = axes.map((a) => {
+      const above = chainOf(a.unit).slice(1).flatMap((k) => axes.filter((b) => b.unit === k));
+      const { bypassUpTo: _size, ...rest } = a;
+      return { ...(above.some((b) => b.direct) ? { ...rest, direct: true as const } : a), within: above.map(({ line, halfWidth }) => ({ line, halfWidth })) };
+    });
   if (phaseLines.length) {
     out.phaseLines = phaseLines;
     out.orderedTasks = { ...order.execution.tasks };

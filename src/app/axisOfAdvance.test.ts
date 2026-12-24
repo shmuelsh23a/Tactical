@@ -720,6 +720,25 @@ describe("a direction of attack", () => {
     return march(g, us, taskOf(us, [a]), turns)["BLUE-1-1"]!;
   };
 
+  it("goes at the enemy it left the route for, not at another further on and nearer the line of attack (as an axis does)", () => {
+    // The far one is the nearer the line of attack, and the drill's choice of a target from where the route is left.
+    const near = { x: 120, y: 400 };
+    const far = { x: 40, y: 560 };
+    const ways = [axis({ line: straight, halfWidth: 30, direct: true }), axis({ line: straight, halfWidth: 40, bypassUpTo: "team" })].map((a) => {
+      const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [near, far]);
+      return march(g, us, taskOf(us, [a]), 14)["BLUE-1-1"]!;
+    });
+    for (const way of ways) expect(closest(way, near)).toBeLessThan(35);
+  });
+
+  it("goes by no enemy beside it on its way to a drawn assault position either", () => {
+    const foe = { x: 90, y: 400 };
+    const assaultPosition = [{ x: -60, y: 650 }, { x: 60, y: 650 }, { x: 60, y: 720 }, { x: -60, y: 720 }];
+    const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [foe]);
+    const way = march(g, us, taskOf(us, [axis({ line: straight, halfWidth: 30, direct: true })], { assaultPosition }), 14)["BLUE-1-1"]!;
+    expect(closest(way, foe)).toBeLessThan(35);
+  });
+
   it("goes by no enemy near it: he is attacked where an axis would go by him", () => {
     const foe = { x: 90, y: 400 };
     const a = axis({ line: straight, halfWidth: 20 });
@@ -779,6 +798,18 @@ describe("a direction of attack", () => {
     expect(codes({ unit: "BLUE-9" })).toEqual(["noSuchPlatoon"]);
     expect(codes({ unit: 3 })).toEqual(["shape"]);
     expect(codes({ via: "x" })).toEqual(["measureNoPlace"]);
+  });
+
+  it("binds the units under it: an axis of their own inside it goes by nobody either", () => {
+    const axes = orderTask(withM(route(), wide({ unit: "BLUE-1", widthM: 60, bypass: "team" })), start, objective).axes!;
+    expect(axes.map((a) => [a.unit, !!a.direct])).toEqual([
+      ["", true],
+      ["BLUE-1", true],
+    ]);
+    expect(axes[1]!.halfWidth).toBe(30);
+    const foe = { x: 100, y: 400 };
+    const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [foe]);
+    expect(closest(march(g, us, taskOf(us, [...axes]), 14)["BLUE-1-1"]!, foe)).toBeLessThan(35);
   });
 
   it("goes round the chart and back, stands in for the form's own axis, and is told in the order's words", () => {

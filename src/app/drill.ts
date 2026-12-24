@@ -3295,6 +3295,8 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     const step = inContact ? drill.bound.metres : 100;
     // By its axis of advance (decision 134, step 4; the author, 2026-12-23), before any checkpoint and in place of the company's axis:
     // to the drawn assault position's place along it first, where one is still to go by, and then to its tip.
+    // The enemy it leaves its axis for, if any: gone at, not another the drill would aim at from here.
+    let leftFor: Unit | undefined;
     if (axes.length) {
       const ap = job !== "assault" || inherited(u.id, (id) => state.passedAssaultPosition.has(id) || undefined) ? undefined : task.assaultPosition;
       let through = ap ? assaultPostFor(game, task, state, u, ap, enemies.map((e) => e.position)) : undefined;
@@ -3303,8 +3305,10 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
         state.passedAssaultPosition.add(u.id);
         through = undefined;
       }
-      // Close to an enemy it does not go by, it leaves the axis for him; not on its way to the assault position, whoever is close (as by a checkpoint).
-      const foe = through ? undefined : enemies.filter((e) => byAxis.closesOn(u, e, axes[0])).sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0];
+      // Close to an enemy it does not go by, it leaves the axis for him; not on its way to the assault position, whoever is close (as by a
+      // checkpoint) — but by a direction of attack, which bypasses nobody (FM 3-90 para A-51).
+      const foe = through && !axes[0]!.direct ? undefined : enemies.filter((e) => byAxis.closesOn(u, e, axes[0])).sort((a, b) => distance(u.position, a.position) - distance(u.position, b.position))[0];
+      leftFor = foe;
       if (!foe) {
         // Undefined once at the last tip, or abreast of the assault position: into it, below.
         const way = nextByAxis(game, task, state, axes, u, step, through);
@@ -3358,7 +3362,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     const toPost = post && !state.passedAssaultPosition.has(u.id) ? post : undefined; // `post` is undefined once it, or its squad, has gone by
     const goal = byVia ? via! : (toPost ?? task.objective);
     // On the way to the axis point it keeps to the axis, unless the enemy is close; to the assault position, whatever is close.
-    const aim = toPost && !byVia ? toPost : nearest && (!byVia || distance(u.position, nearest.position) < 250) ? nearest.position : goal;
+    const aim = leftFor ? leftFor.position : toPost && !byVia ? toPost : nearest && (!byVia || distance(u.position, nearest.position) < 250) ? nearest.position : goal;
     // By covered ground where it has some (ours, forty-fifth round): out of
     // sight of the enemy the side knows of, until it is close.
     const covered =
