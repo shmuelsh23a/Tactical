@@ -1,5 +1,5 @@
 import { distance, type Echelon, type Point, type Unit } from "../engine/index.js";
-import { chainOf } from "./unitTree.js";
+import { ORDERED_UNIT, chainOf, superiorOf } from "./unitTree.js";
 
 /**
  * The drawn axis of advance (rules decision 134, step 4; the author,
@@ -29,7 +29,21 @@ export interface Axis extends AxisBounds {
   bypassUpTo?: BypassSize;
   /** Its superiors' axes, which bound it as its own width does. */
   within: readonly AxisBounds[];
+  /**
+   * A direction of attack, not an axis (FM 3-90 para A-51): "a specific direction or assigned route a force uses and does not
+   * deviate from when attacking", whose unit "is not normally allowed to bypass the enemy". No enemy is gone by, and the
+   * route is left only for one within {@link AXIS_CLOSE_M}, on it or off it.
+   */
+  direct?: true;
 }
+
+/**
+ * How wide a direction of attack's route is, in metres: no wider than its unit in formation, which is what makes it "a more
+ * restrictive control measure than axis of advance" (FM 3-90 para A-51). The company's, a platoon's, a squad's (⚠️ ours).
+ */
+export const DIRECTION_WIDTH_M = { company: 150, platoon: 60, squad: 40 } as const;
+export const directionWidthM = (unit: string = ORDERED_UNIT): number =>
+  unit === ORDERED_UNIT ? DIRECTION_WIDTH_M.company : superiorOf(unit) === ORDERED_UNIT ? DIRECTION_WIDTH_M.platoon : DIRECTION_WIDTH_M.squad;
 
 /** An axis is done with this near its tip, metres along it (ours). */
 export const AXIS_END_M = 10;
@@ -169,10 +183,12 @@ const teamsIn = (u: Unit): number => (u.kind === "command" ? 1 : TEAMS[u.echelon
  * Which of the enemies a side knows of a force on `axis` goes by (FM 3-90
  * paras A-49 and 12-27; the author, 2026-12-23: the size is set on the axis):
  * those outside it and not on the objective, whose force — everyone within
- * {@link ONE_FORCE_M} of the next — is no larger than the axis lets by.
+ * {@link ONE_FORCE_M} of the next — is no larger than the axis lets by. On a
+ * direction of attack, none (FM 3-90 para A-51).
  */
 export function bypassedBy(axis: Axis, enemies: readonly Unit[], onObjective: (p: Point) => boolean): Set<string> {
   const out = new Set<string>();
+  if (axis.direct) return out;
   const seen = new Set<string>();
   for (const first of enemies) {
     if (seen.has(first.id)) continue;

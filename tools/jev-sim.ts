@@ -108,6 +108,8 @@
  * `--axis-spread <0 to 1>`, end that share of their distance apart at the
  * start (1: side by side all the way):
  *   npm run jev-sim -- --opord ref:A --axis 0 --axis-of platoon --axis-spread 1 --tally --seed 1000 --n 200
+ * `--direction` draws the same lines as directions of attack, not axes: a route
+ * its unit's own width, and nobody gone by (FM 3-90 para A-51).
  *
  * `--trace` (with `--opord`) plays each battle once, as `--tally` does, and
  * prints it turn by turn (`src/sim/battleTrace.ts`): the defender's real
@@ -294,6 +296,9 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   if (value("--axis-spread") !== undefined && (axisOf === undefined || !(axisSpread >= 0 && axisSpread <= 1))) throw new Error("--axis-spread: 0 to 1, with --axis-of");
   const axisWidth = Number(value("--axis-width") ?? (axisOf === "platoon" ? PLATOON_AXIS_WIDTH_M : axisOf === "squad" ? SQUAD_AXIS_WIDTH_M : axisWidthM({ unit: axisOf })));
   const bypass = value("--bypass");
+  // `--direction`: the same line drawn as a direction of attack, not an axis; its width is its unit's own.
+  const direction = args.includes("--direction");
+  if (direction && (axisM === undefined || bypass !== undefined || value("--axis-width") !== undefined)) throw new Error("--direction: with --axis, and no --axis-width or --bypass");
   if (axisM !== undefined && (!opordArg || !Number.isFinite(axisM) || !(axisWidth > 0))) throw new Error("--axis: a distance in metres, with --opord");
   if (bypass !== undefined && (axisM === undefined || !(BYPASS_SIZES as readonly string[]).includes(bypass))) throw new Error(`--bypass: ${BYPASS_SIZES.join(" or ")}, with --axis`);
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
@@ -312,10 +317,10 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     const at = (metres: number, left: number) => ({ x: ground.startLine.x + along.x * metres + along.y * left, y: ground.startLine.y + along.y * metres - along.x * left });
     const axis = (from: number, left: number, tip: number, unit?: string): ChartMeasure => ({
       id: `ax${unit ?? ""}`,
-      kind: "axisOfAdvance",
+      kind: direction ? "directionOfAttack" : "axisOfAdvance",
       name: `AXIS${unit ? ` ${unit}` : ""}`,
       points: [at(from, left), ...(axisM ? [at((from + d) / 2, (left + tip) / 2 + axisM)] : []), at(d, tip)],
-      widthM: axisWidth,
+      ...(direction ? {} : { widthM: axisWidth }),
       ...(unit ? { unit } : {}),
       ...(bypass ? { bypass: bypass as BypassSize } : {}),
     });
@@ -377,7 +382,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     framing = `order:${ref ? ref.key : opordArg}`;
     if (ldM !== undefined) framing += `, a line of departure ${ldM} m ahead`;
     if (plM !== undefined) framing += `, a phase line ${plM} m ahead${holdArg !== undefined ? ` held until ${holdArg}` : ""}`;
-    if (axisM !== undefined) framing += `, an axis of advance${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""} ${axisWidth} m wide bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
+    if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";
       orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);

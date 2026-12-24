@@ -134,7 +134,7 @@ export function replacedByChart(chart: readonly ChartMeasure[] | undefined): Rep
     finalCoordinationLine: has("finalCoordinationLine"),
     limitOfAdvance: has("limitOfAdvance"),
     boundary: has("boundary"),
-    checkpoint: has("checkpoint") || drawn.some((m) => m.kind === "axisOfAdvance" && !m.unit),
+    checkpoint: has("checkpoint") || drawn.some((m) => (m.kind === "axisOfAdvance" || m.kind === "directionOfAttack") && !m.unit),
     support: given("supportByFirePosition"),
     sectors: given("sectorOfFire"),
   };

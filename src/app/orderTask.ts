@@ -1,7 +1,7 @@
 import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type PhaseLine, type SectorHalf } from "./drill.js";
-import { measuresInForce, type CompanyOrder } from "./order.js";
+import { halfWidthOf, measuresInForce, type CompanyOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
@@ -57,11 +57,12 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
         phaseLines.push({ name: m.line.name, limit: phaseLineAlong(m.line.points, startLine, objective), ...(m.holdUntil ? { holdUntil: { ...m.holdUntil } } : {}) });
         break;
       case "axisOfAdvance":
+      case "directionOfAttack":
         axes.push({
           unit: m.unit ?? ORDERED_UNIT,
           line: m.via.flatMap((p) => ("at" in p ? [{ x: p.at.x, y: p.at.y }] : [])),
-          halfWidth: m.widthM / 2,
-          ...(m.bypass ? { bypassUpTo: m.bypass } : {}),
+          halfWidth: halfWidthOf(m),
+          ...(m.kind === "directionOfAttack" ? { direct: true as const } : m.bypass ? { bypassUpTo: m.bypass } : {}),
           within: [],
         });
         break;

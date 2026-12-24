@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game, makeInfantry, makeMachineGunTeam, type MapObject, type Point, type Unit } from "../engine/index.js";
-import { axisStep, bypassedBy, insideAxis, lineWithin, pointAlong, whereAlong, type Axis } from "./axisOfAdvance.js";
+import { axisStep, bypassedBy, directionWidthM, insideAxis, lineWithin, pointAlong, whereAlong, type Axis } from "./axisOfAdvance.js";
 import { chartMeasure, chartOf, isChart, type ChartMeasure } from "./chart.js";
 import type { CompanyOrders } from "./company.js";
 import { DOCTRINAL_DRILL, DrillState, designateBreachSquads, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
@@ -703,5 +703,96 @@ describe("the axis in the order", () => {
     const lines = orderParagraphsHe(orderOf({ ...defaultChoices(REFERENCE_ORDERS), chart }, listing.id, "BLUE")).flatMap((p) => p.lines).filter((l) => l.includes("JAN"));
     expect(lines).toHaveLength(1);
     for (const word of ["כל הפלוגה", "80", "עוקפים עד כיתה"]) expect(lines[0]).toContain(word);
+  });
+});
+
+/**
+ * A direction of attack (FM 3-90 (2023) para A-51): "a specific direction or
+ * assigned route a force uses and does not deviate from when attacking", on
+ * which it is "not normally allowed to bypass the enemy". The axis's
+ * machinery, narrower, and with nobody gone by.
+ */
+describe("a direction of attack", () => {
+  const straight = [{ x: 0, y: 100 }, { x: 0, y: 800 }];
+  const closest = (way: readonly Point[], p: Point) => Math.min(...way.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+  const by = (a: Axis, foe: Point, turns = 14) => {
+    const { g, us } = field({ "BLUE-1-1": { x: 0, y: 130 } }, [foe]);
+    return march(g, us, taskOf(us, [a]), turns)["BLUE-1-1"]!;
+  };
+
+  it("goes by no enemy near it: he is attacked where an axis would go by him", () => {
+    const foe = { x: 90, y: 400 };
+    const a = axis({ line: straight, halfWidth: 20 });
+    expect(closest(by(a, foe), foe)).toBeGreaterThan(80);
+    expect(closest(by({ ...a, direct: true }, foe), foe)).toBeLessThan(35);
+  });
+
+  it("is not left for an enemy further off, where an axis turns aside for one too large to go by", () => {
+    const foe = { x: 200, y: 400 };
+    const a = axis({ line: straight, halfWidth: 20 });
+    expect(by({ ...a, bypassUpTo: "team" }, foe).some((p) => !insideAxis(a, p))).toBe(true);
+    const way = by({ ...a, direct: true }, foe);
+    expect(way.filter((p) => !insideAxis(a, p))).toEqual([]);
+    expect(way[way.length - 1]!.y).toBeGreaterThan(450);
+  });
+
+  it("may be assaulted from: an enemy beside it is not gone by", () => {
+    const { g, us } = field({ "BLUE-1-1": { x: 0, y: 200 } }, [{ x: 20, y: 200 }]);
+    const did: string[] = [];
+    g.advanceToPhase("combat");
+    drillCombat(g, taskOf(us, [axis({ line: straight, halfWidth: 10, direct: true })]), trained, new DrillState(), { fired: () => did.push("fired"), assaulted: () => did.push("assaulted") });
+    expect(did[0]).toBe("assaulted");
+  });
+
+  const A = REFERENCE_ORDERS.find((r) => r.key === "A")!.order;
+  const route = (m: Partial<Extract<ControlMeasure, { kind: "directionOfAttack" }>> = {}, line: readonly Point[] = straight): ControlMeasure => ({ kind: "directionOfAttack", name: "JOAN", via: line.map((at) => ({ at })), ...m });
+  const wide = (m: Partial<Extract<ControlMeasure, { kind: "axisOfAdvance" }>> = {}, line: readonly Point[] = straight): ControlMeasure => ({ kind: "axisOfAdvance", name: "JAN", via: line.map((at) => ({ at })), widthM: 200, ...m });
+  const withM = (...ms: ControlMeasure[]): CompanyOrder => ({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, ...ms] } });
+
+  it("is in force in place of an axis, one of the two a unit, the first drawn", () => {
+    const [direction, ax] = [route(), wide()];
+    expect(drawnOnlyMeasures(withM(direction, ax))).toEqual([ax]);
+    expect(drawnOnlyMeasures(withM(ax, direction))).toEqual([direction]);
+    // A platoon's lies inside its company's, of either kind; a route is no wider than its unit.
+    const beside = straight.map((p) => ({ x: p.x + 90, y: p.y }));
+    expect(drawnOnlyMeasures(withM(ax, route({ unit: "BLUE-1" }, beside)))).toEqual([]);
+    const outside = wide({ unit: "BLUE-1" }, beside);
+    expect(drawnOnlyMeasures(withM(direction, outside))).toEqual([outside]);
+  });
+
+  it("reaches the drill as a route its unit's own width, narrower than an axis", () => {
+    expect(orderTask(withM(route({ unit: "BLUE-1" }), wide()), start, objective).axes).toEqual([
+      { unit: "BLUE-1", line: straight, halfWidth: directionWidthM("BLUE-1") / 2, direct: true, within: [{ line: straight, halfWidth: 100 }] },
+      { unit: "", line: straight, halfWidth: 100, within: [] },
+    ]);
+    const widths = ["", "BLUE-1", "BLUE-1-1"].map((unit) => directionWidthM(unit));
+    expect(widths).toEqual([150, 60, 40]);
+    ["", "BLUE-1", "BLUE-1-1"].forEach((unit, i) => {
+      const m = chartMeasure({ id: "m1", kind: "axisOfAdvance", name: "", points: straight, ...(unit ? { unit } : {}) }) as { widthM: number };
+      expect(widths[i]).toBeLessThan(m.widthM);
+    });
+  });
+
+  it("is refused where it names no unit of the side, or is written wrong", () => {
+    const codes = (m: object) => validateOrder(withM({ ...route(), ...m } as ControlMeasure), ["BLUE-1", "BLUE-2"], ["BLUE-1-1", "BLUE-2-1"]).map((p) => p.code);
+    expect(codes({ unit: "BLUE-1-1" })).toEqual([]);
+    expect(codes({ unit: "BLUE-9" })).toEqual(["noSuchPlatoon"]);
+    expect(codes({ unit: 3 })).toEqual(["shape"]);
+    expect(codes({ via: "x" })).toEqual(["measureNoPlace"]);
+  });
+
+  it("goes round the chart and back, stands in for the form's own axis, and is told in the order's words", () => {
+    const m: ChartMeasure = { id: "m1", kind: "directionOfAttack", name: "JOAN", points: straight, unit: "BLUE-1" };
+    expect(chartOf([chartMeasure(m)])).toEqual([m]);
+    expect(isChart([m])).toBe(true);
+    expect(isChart([{ ...m, unit: 1 }])).toBe(false);
+    const { unit: _unit, ...companys } = m;
+    const choices = { ...defaultChoices(REFERENCE_ORDERS), axis: "west" as const };
+    expect(formInForce({ ...choices, chart: [companys] }).axis).toBe("straight");
+    expect(formInForce({ ...choices, chart: [m] }).axis).toBe("west");
+    const lines = (chart: ChartMeasure[]) => orderParagraphsHe(orderOf({ ...choices, chart }, listing.id, "BLUE")).flatMap((p) => p.lines).filter((l) => l.includes("JOAN"));
+    expect(lines([m])[0]).toContain("BLUE-1");
+    expect(lines([companys])[0]).toContain("כל הפלוגה");
+    expect(lines([m])[0]).not.toContain("משורטט בלבד");
   });
 });

@@ -72,6 +72,8 @@ function everyMeasure(): ChartMeasure[] {
       ...(needsPlatoon(m.kind) ? { platoon: "BLUE-2" } : {}),
       // A boundary's two sides, each given a platoon (decision 134, step 2).
       ...(m.kind === "boundary" ? { left: ["BLUE-1"], right: ["BLUE-3"] } : {}),
+      // A platoon's direction of attack, along the company's axis: a unit has one or the other (decision 134, step 4).
+      ...(m.kind === "directionOfAttack" ? { unit: "BLUE-1" } : {}),
       // A point of departure on the line of departure, where the platoon crosses it (decision 134, step 4).
       ...(m.kind === "pointOfDeparture" ? { points: [{ ...POINTS.line[1]! }] } : {}),
     });
@@ -152,9 +154,9 @@ describe("the battle chart in the order (decision 134)", () => {
     const chart = everyMeasure();
     const o = order(withChart(chart));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line and axis of advance — and
+    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance and direction of attack — and
     // on every other still.
-    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
+    const acted = ["lineOfDeparture", "phaseLine", "boundary", "finalCoordinationLine", "limitOfAdvance", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "objective", "assaultPosition", "supportByFirePosition", "sectorOfFire"];
     expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
     expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
     // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.
@@ -252,7 +254,7 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(shape({ kind: "directionOfAttack", via: [{ area: POINTS.area, at: {} }, pin] })).toEqual(["shape"]);
     expect(shape({ kind: "checkpoint", name: "CP 1", at: { suggested: "flank", side: "west", at: { x: 300, y: 300 } } })).toEqual(["shape"]);
     // A route through the engine's suggested places is not a drawing: decision 128's refusal stands for it.
-    expect(shape({ kind: "directionOfAttack", via: [{ suggested: "flank" }] })).toEqual(["notCarriedOut"]);
+    expect(shape({ kind: "directionOfAttack", via: [{ suggested: "flank" }] })).toEqual(["formNotYet"]);
     // A name or a count past what a save may carry.
     expect(shape({ kind: "phaseLine", line: { name: "x".repeat(81), points: POINTS.line } })).toEqual(["shape"]);
     const many: CompanyOrder = { ...A, execution: { ...A.execution, measures: [...A.execution.measures, ...Array.from({ length: MAX_MEASURES }, () => chartMeasure(everyMeasure()[1]!))] } };

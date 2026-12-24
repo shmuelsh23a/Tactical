@@ -5308,6 +5308,47 @@ on the stated reasoning, still awaiting the author's word.
         stands**, and a base of fire may take its position off the axis, as
         with none drawn.
 
+    **Step 4, the rest: doctrine decides** (✅ the author, 2026-12-24: "you
+    can go ahead and implement all items on our plan. Test, commit and merge
+    at your discretion. Whenever something isn't clear, use doctrine. If it
+    is still not clear, ask me"). The measures below have no ruling by card:
+    what doctrine says is quoted, and what it leaves open is marked ⚠️ ours.
+
+    **Step 4, the direction of attack** (built 2026-12-24). Doctrine: "a
+    specific direction or assigned route a force uses and does not deviate
+    from when attacking", which "requires a subordinate unit to attack as
+    indicated and is not normally allowed to bypass the enemy"; "a more
+    restrictive control measure than axis of advance and units are not free
+    to maneuver off the assigned route" (FM 3-90 (2023) para A-51). A
+    commander "can use either an axis of advance or a direction of attack"
+    (ATP 3-21.10 (2026) para 2-134).
+    - **What it does:** any unit down to a squad may have one, as an axis,
+      inside its superior's; **one or the other**, the first drawn. The force
+      goes to its tail, then along it to the tip. **It bypasses nobody**: it
+      leaves the route only for an enemy within 150 m, attacks him, and
+      comes back to it.
+    - **Built** as an axis with `direct` set (`axisOfAdvance.ts`,
+      `orderTask.ts`; `order.ts` `isWayOfAdvance`): the unit is chosen on the
+      selected arrow. No width or bypass size is offered: doctrine gives it
+      neither. `jev-sim --axis <m> --direction [--axis-of …]`.
+    - **Measured** (docs/balance.md, *The direction of attack*): it costs,
+      as the more restrictive measure should. Plan A 72.5% with none, 49.0%
+      with the whole company on one straight route; each platoon on its own
+      side by side 74.8%, no measured difference.
+    - **⚠️ Ours:**
+      - **How wide a route is:** 150 m for the company, 60 m for a platoon,
+        40 m for a squad — about the unit in formation, and narrower than
+        its axis. Covered ground is used inside it only.
+      - **150 m** is the distance at which the drill goes straight in on an
+        enemy. One further off is fired on in reach and not gone after, so
+        a force can pass him at more than that: "does not deviate" wins
+        over "not … bypass" there.
+      - **A PD at its beginning** ("commanders designate a PD at the
+        beginning", A-51) is not demanded: with none drawn the tail is
+        where the force joins it, after H-hour.
+      - All the axis's ⚠️ above hold for it: who is on it, side by side
+        across it, the checkpoints beside it, its superior's bounds.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.

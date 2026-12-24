@@ -96,7 +96,7 @@ describe("a company order (decisions 126 and 128)", () => {
     expect(validateOrder(twice, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
     // A route through places the engine suggests is no drawing: it is refused as before, not taken as drawn only.
     const route: ControlMeasure = { kind: "directionOfAttack", via: [{ suggested: "flank" }] };
-    expect(texts(validateOrder(withMeasures(A, [...A.execution.measures, route])))).toContain("directionOfAttack: not yet carried out");
+    expect(texts(validateOrder(withMeasures(A, [...A.execution.measures, route])))).toContain("directionOfAttack: only a direction drawn");
     // A pinned objective is drawn only, so it places nothing: an order with no other objective has none.
     const pinned = withMeasures(A, [A.execution.measures[0]!, { kind: "objective", name: "SHOULDER", at: { at: { x: 1, y: 1 } } }]);
     expect(texts(validateOrder(pinned)).some((p) => /no objective/.test(p))).toBe(true);

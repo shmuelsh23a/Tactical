@@ -6628,6 +6628,37 @@ back, grenades on; cleared / attackers out a fight / minutes):
   take time.
 
 
+## The direction of attack, built and measured, 2026-12-24 (decision 134, step 4)
+
+FM 3-90 (2023) para A-51: a route not deviated from, nobody bypassed (README
+decision 134, *Step 4, the direction of attack*). `jev-sim --scenario
+telAzekaAssault --opord ref:<plan> --axis <m bent left> --direction [--axis-of
+platoon [--axis-spread 1]] --tally --n 200`, seeds 1000–1199 and 2000–2199:
+400 battles a cell, a cell's ±5. The axis rows are those of the tables below,
+the same seeds.
+
+| Drawn | Plan A | Plan C |
+|---|---|---|
+| nothing | 72.5% | 71.3% |
+| the company's direction, straight | **49.0%** | **53.5%** |
+| the company's direction, bent 250 m left | 68.3% | |
+| each platoon's direction, meeting at the objective | 65.8% | 61.3% |
+| each platoon's direction, side by side | 74.8% | 62.3% |
+| *for comparison:* the company's axis, 400 m | 72.3% | 81.3% |
+| each platoon's axis, 200 m, meeting | 77.0% | 79.8% |
+| each platoon's axis, 200 m, side by side | 84.3% | 80.5% |
+
+- **It is the more restrictive measure, and it costs**: on one straight route
+  a company wins 23.5 points less than with nothing drawn on plan A (±6.6)
+  and 17.8 less on plan C. Platoons' directions win 10 to 19 points less than
+  the same platoons' 200 m axes (each ±6).
+- **Side by side on plan A it costs nothing measurable** (+2.3 ±6.1 against
+  none); on plan C it does (−9.0 ±6.5).
+- **Bending the company's route off the straight line wins 19 points back**
+  (plan A, ±6.7). Not traced.
+- What doctrine keeps it for — counterattacks, night, infiltration,
+  obscuration (A-51) — the scenario has none of. Not measured there.
+
 ## The axis of advance, built and measured, 2026-12-23 (decision 134, step 4)
 
 The author's rulings (cards, 2026-12-23; README decision 134, *Step 4, the

@@ -8,7 +8,7 @@ import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type Phase
 import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
 import { chartOf, drawnOnlyIds, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
-import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
+import { AXIS_COMPANY_HE, DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   MAX_DRAWN_POINTS,
   drawnOnlyMeasures,
@@ -191,7 +191,7 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
     const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
-    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m)})` : "";
+    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m)})` : m.kind === "directionOfAttack" ? ` (${m.unit ?? AXIS_COMPANY_HE})` : "";
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
     return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
   });

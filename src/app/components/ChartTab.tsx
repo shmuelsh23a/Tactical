@@ -743,7 +743,7 @@ export function ChartTab(props: ChartTabProps) {
                 />
               </label>
             )}
-            {selected.kind === "axisOfAdvance" && (
+            {(selected.kind === "axisOfAdvance" || selected.kind === "directionOfAttack") && (
               <label>
                 {AXIS_UNIT_HE}
                 <select

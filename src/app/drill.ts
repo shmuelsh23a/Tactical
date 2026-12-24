@@ -637,7 +637,7 @@ export interface DrillTask {
   phaseLines?: readonly PhaseLine[];
   /**
    * The order's drawn axes of advance (decision 134, step 4; the author,
-   * 2026-12-23), one a unit at most: once the company goes, or moves up, each
+   * 2026-12-23) and directions of attack (`Axis.direct`), one a unit at most: once the company goes, or moves up, each
    * assaulting or supporting force moves by its own unit's, inside its
    * superiors', else by the nearest above it, until it closes on an enemy it
    * does not go by or reaches the tip. In place of the checkpoints beside it
@@ -2067,7 +2067,8 @@ class AxisEnemies {
   closesOn(u: Unit, e: Unit, axis = axesNow(this.task, this.state, u)[0]): boolean {
     if (!axis) return true;
     if (this.goesBy(u, e.id, axis)) return false;
-    const inItsWay = insideAxis(axis, e.position) || this.onObjective(e.position);
+    // A direction of attack is not deviated from for an enemy further off, whoever he is (FM 3-90 para A-51).
+    const inItsWay = !!axis.direct || insideAxis(axis, e.position) || this.onObjective(e.position);
     return distance(u.position, e.position) <= (inItsWay ? AXIS_CLOSE_M : AXIS_TURN_ASIDE_M);
   }
 }
