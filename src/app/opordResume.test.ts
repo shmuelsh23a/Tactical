@@ -350,6 +350,35 @@ describe("an OPORD battle, saved and resumed", () => {
     expect(back.g.toRecording()).toEqual(straight.g.toRecording());
   }, 120_000);
 
+  describe("with target reference points drawn (decision 134, step 4)", () => {
+    const trp = { id: "m1", kind: "targetReferencePoint" as const, name: "נקודת ייחוס 1", points: [{ x: 450, y: 250 }] };
+    const withTrp: OrderChoices = { ...defaultChoices(REFERENCE_ORDERS), chart: [trp] };
+
+    it("goes on from the save the same, each point still registered", () => {
+      const END = 6 * 30;
+      const straight = start(SEED, withTrp);
+      steps(straight, 0, END);
+      const before = start(SEED, withTrp);
+      steps(before, 0, 6 * 12);
+      const back = resume(save(before, withTrp), withTrp);
+      expect(back.g.registeredTargets.filter((t) => t.side === "BLUE" && t.at.x === 450 && t.at.y === 250).length).toBeGreaterThan(0);
+      steps(back, 6 * 12, END);
+      expect(back.g.toRecording()).toEqual(straight.g.toRecording());
+    }, 120_000);
+
+    it("refuses a save from before they were registered: its battle has none of them", () => {
+      // Played while the point was drawn only: nothing registered there, though the order and the form name it.
+      const plain: OrderChoices = { ...withTrp, chart: [] };
+      const before = start(SEED, plain);
+      steps(before, 0, 6 * 12);
+      const old = JSON.parse(save(before, withTrp)) as Session;
+      old.opord!.attacker = { ...old.opord!.attacker, order: orderOf(withTrp, listing.id, "BLUE", before.g.timeLimit) };
+      expect(() => resumeBattle(parseSession(JSON.stringify(old)), listing)).toThrow(SessionError);
+      // The same save with the order it was played under goes on.
+      expect(() => resumeBattle(parseSession(save(before, plain)), listing)).not.toThrow();
+    }, 120_000);
+  });
+
   it("keeps a request waiting on the commander through the save", () => {
     // Played to a turn's close with a request still unanswered: the save must not lose it.
     const b = start(SEED);

@@ -5529,8 +5529,14 @@ on the stated reasoning, still awaiting the author's word.
       registers where the company calls fire: a TRP counts where it does
       not.
     - **⚠️ Ours:**
-      - **Every tube** registers each one, as the plan's points are: the
-        order says nothing of which weapon, and doctrine leaves the
+      - **Every drawn TRP is taken as approved as an indirect fire
+        target**: A-84 says TRPs "can be" designated so, and one that is not
+        "is designated using numeric marking only" (a direct-fire TRP, as
+        TRP 032). The two are not told apart here; the numbering could
+        later be the way.
+      - **Every tube** registers each one, as the plan's points are, the
+        battalion's guns too where the side has them (`telAzekaAssault2`):
+        the order says nothing of which weapon, and doctrine leaves the
         approval to the fire support officer.
       - **Direct fire is not shaped by it:** A-84's TRPs also "define unit
         or individual sectors of fire", which the sector of fire does here
@@ -5539,6 +5545,11 @@ on the stated reasoning, still awaiting the author's word.
         target) is not asked for: the name is the player's.
       - **The defender's TRPs** (A-84: "usually within an engagement
         area") wait for the defence's order (decision 128).
+    - **An older save** with a TRP drawn is refused: then it was drawn only,
+      so its battle has nothing registered there, and resuming it under the
+      order that now registers it would play a battle other than the one
+      the chart shows (`OrderedAttacker`, on restore; `doesNotReplay`). A
+      recording still replays, from its own journal.
 
 
 Still modelled by reasonable assumption (flag if you want them changed):

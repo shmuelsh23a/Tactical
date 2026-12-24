@@ -6636,14 +6636,15 @@ reference point*). `jev-sim --scenario telAzekaAssault --opord ref:<plan>
 --trp <m past the objective>:<m left>[,…] --tally --n 200`, seeds
 1000–1199 and 2000–2199: 400 battles a cell, a difference's ±6.9.
 
-| TRPs | Plan A | Plan D | Out of time, A / D (of 400) |
-|---|---|---|---|
-| none, as written | 72.5% | 47.0% | 1 / 3 |
-| one, 200 m past the objective | 72.3% | 47.5% | 1 / 2 |
-| that, and 150 m to either side of the objective | 72.0% | 47.5% | 1 / 2 |
+| TRPs | Plan A | Plan D | Out of time, A / D (of 400) | Men down a battle, attacker–defender: A / D |
+|---|---|---|---|---|
+| none, as written | 72.5% | 47.0% | 1 / 3 | 11.6–10.5 / 12.2–8.9 |
+| one, 200 m past the objective | 72.3% | 47.5% | 1 / 2 | 11.6–10.4 / 12.1–8.9 |
+| that, and 150 m to either side of the objective | 72.0% | 47.5% | 1 / 2 | 11.7–10.4 / 12.1–8.8 |
 
-- **No difference.** A trace (`tr_trp.ts`, plan D, the three TRPs, seeds
-  1000–1039) says why: of 688 BLUE calls for fire, 636 fall within 100 m
+- **No difference**, in men down and out of time as in wins. A trace
+  (`npx vite-node tools/trp-trace.ts -- D 1000 40`: plan D, the three
+  TRPs, seeds 1000–1039) says why: of 688 BLUE calls for fire, 636 fall within 100 m
   of the plan's own registered points (the objective, and 90 m to either
   side), and so do the flank TRPs, 60 m from those. Only 9 fall within
   100 m of the one in depth, where an enemy came within 100 m in 19 of the

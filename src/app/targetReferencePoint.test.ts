@@ -29,6 +29,14 @@ describe("the target reference point: in the order", () => {
     expect(orderTargetReferencePoints(o)).toEqual(drawn.slice(0, TRPS_A_COMPANY).map((m) => ("at" in m && "at" in m.at ? m.at.at : undefined)));
   });
 
+  it("is in force as a point only: an outline is drawn only, and registers nothing", () => {
+    const outline = { kind: "targetReferencePoint", name: "TRP", at: { area: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] } } as ControlMeasure;
+    const o = withM(outline);
+    expect(measuresInForce(o)).not.toContainEqual(outline);
+    expect(drawnOnlyMeasures(o)).toEqual([outline]);
+    expect(orderTargetReferencePoints(o)).toEqual([]);
+  });
+
   it("is refused with no place", () => {
     expect(validateOrder(withM({ kind: "targetReferencePoint", name: "TRP" } as unknown as ControlMeasure)).map((p) => p.code)).toEqual(["measureNoPlace"]);
   });

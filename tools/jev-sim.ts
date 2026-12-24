@@ -146,7 +146,7 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { TRPS_A_COMPANY, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey } from "../src/app/company.js";
 import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
@@ -323,13 +323,15 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     throw new Error("--abf: <platoon>[:<m short of the objective>[:<m left>]], with --opord");
   // `--trp <m past>:<m left>[,…]`: target reference points, measured from the objective along the attack.
   const trpArg = value("--trp");
-  const trpAt = (trpArg ?? "").split(",").filter(Boolean).map((p) => p.split(":").map(Number));
-  if (trpArg !== undefined && (!opordArg || !trpAt.length || trpAt.some((p) => p.length !== 2 || !p.every(Number.isFinite))))
-    throw new Error("--trp: <m past the objective>:<m left>[,…], with --opord");
+  const trpParts = (trpArg ?? "").split(",").filter(Boolean).map((p) => p.split(":"));
+  // An empty part is no figure (`Number("")` is 0), and a point past the company's registered ones is drawn only: refused, not run as another battle.
+  if (trpArg !== undefined && (!opordArg || !trpParts.length || trpParts.length > TRPS_A_COMPANY || trpParts.some((p) => p.length !== 2 || p.some((x) => x.trim() === "" || !Number.isFinite(Number(x))))))
+    throw new Error(`--trp: <m past the objective>:<m left>[,…], at most ${TRPS_A_COMPANY}, with --opord`);
+  const trpAt = trpParts.map((p) => p.map(Number));
   const withLines = (o: CompanyOrder, s: number): CompanyOrder => {
     if (ldM === undefined && plM === undefined && axisM === undefined && pldM === undefined && abfArg === undefined && trpArg === undefined) return o;
     const choices = choicesOf(o);
-    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf: the order is not one the order form writes");
+    if (!choices) throw new Error("--ld, --pl, --axis, --pld, --abf, --trp: the order is not one the order form writes");
     const built = listing.build(s);
     const ground = orderGround(built.game, o.side, built, built.reserves ?? []);
     const d = Math.hypot(ground.objective.x - ground.startLine.x, ground.objective.y - ground.startLine.y) || 1;

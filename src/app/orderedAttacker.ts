@@ -165,6 +165,14 @@ export class OrderedAttacker {
     // The planning questions first: they read the ground and the side's forces, not its fire plan or caches,
     // and a decider that throws here leaves nothing journaled (no targets registered twice on a second try).
     this.asked = new AskedAttacker(g, side, objective, startLine, plan, companyGround, decide, brief, {}, restoreWith?.asked);
+    if (restoreWith) {
+      // A save from before the order's target reference points were registered (they were drawn only):
+      // its battle has none of them, so it is a battle under other rules, refused (`doesNotReplay`).
+      for (const w of tubesOf(g, side))
+        for (const t of orderTargetReferencePoints(order))
+          if (!g.registeredTargets.some((r) => r.side === side && r.weapon === w && r.at.x === t.x && r.at.y === t.y))
+            throw new Error(`target reference point (${t.x}, ${t.y}) is not registered for ${w}: a save from before it was`);
+    }
     if (!restoreWith) {
       // The order's target reference points beside the plan's own (decision 134, step 4).
       for (const w of tubesOf(g, side)) for (const t of [...plan.planned, ...orderTargetReferencePoints(order)]) g.registerTarget(side, w, t);
