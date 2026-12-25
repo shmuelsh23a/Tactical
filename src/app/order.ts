@@ -944,8 +944,11 @@ export function battlePositionSpots(area: readonly Point[], enemy: readonly Poin
 /** What is wrong with the defence's order (the author, 2026-12-24); empty when it plays. */
 function defenceProblems(order: DefenceOrder, platoons?: readonly string[], enemy?: readonly Point[]): OrderProblem[] {
   const out = versionProblems(order);
-  // In force only: a measure the defence does not carry out, or not in the form drawn, is drawn only (`drawnOnlyInDefence`), never refused.
-  for (const m of measuresInForce(order)) {
+  const measures = measuresInForce(order);
+  // A drawn measure the defence does not carry out is drawn only (`drawnOnlyInDefence`); one with no drawing is in force, and refused
+  // here (decision 128: nothing in an order is ignored). Every form of the three the defence carries out is drawn, so none is refused for its form.
+  for (const m of measures) if (!CARRIED_OUT_IN_DEFENCE[m.kind]) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out in the defence`, { kind: m.kind }));
+  for (const m of measures) {
     if (m.kind !== "battlePosition") continue;
     if (platoons && !platoons.includes(m.platoon)) out.push(problem("noSuchPlatoon", `battlePosition: the side has no platoon ${m.platoon}`, { name: m.platoon }));
     // A position is prepared behind one's own lines: one drawn onto the enemy's leaves its platoon nowhere to be set.

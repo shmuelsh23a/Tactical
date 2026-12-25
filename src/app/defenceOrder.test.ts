@@ -49,6 +49,15 @@ describe("the defence's order: what it carries out", () => {
     expect(validateOrder(defence([BP()]), ["RED-A"], undefined, undefined, [{ x: 555, y: 700 }]).map((p) => p.code)).toEqual(["battlePositionForward"]);
   });
 
+  it("refuses a measure with no drawing that the defence does not carry out: nothing in an order is ignored", () => {
+    for (const extra of [
+      { kind: "objective", name: "OBJ", at: { suggested: "brief" } },
+      { kind: "checkpoint", name: "CP1", at: { suggested: "flank" } },
+      { kind: "limitOfAdvance", beyondM: 200 },
+    ] as unknown as ControlMeasure[])
+      expect(validateOrder(defence([BP(), extra]), ["RED-A"]).map((p) => p.code), extra.kind).toEqual(["notCarriedOut"]);
+  });
+
   it("marks drawn only what the defence does not carry out yet, and a second of what it carries out one of", () => {
     const objective: ControlMeasure = { kind: "objective", name: "OBJ", at: { area: square(0, 0, 100, 100) } };
     const forWeapon: ControlMeasure = { kind: "triggerLine", weapon: "mortar", line: { name: "TL2", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
