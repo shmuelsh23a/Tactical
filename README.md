@@ -6156,10 +6156,11 @@ Still modelled by reasonable assumption (flag if you want them changed):
   screen at squad and platoon level and headless at company and up.
   [docs/urban-design.md](docs/urban-design.md) has the design and the
   order of work; [docs/urban-doctrine.md](docs/urban-doctrine.md) has the
-  evidence. Built since, in that order of work (decisions 97–103, 106 and
-  117): the floor-plan generator, the interior resolver, its coupling with
-  the map (fire through windows, joining a fight, plans inside), morale
-  inside the house, the breach, and the fight cleared as doctrine has it
+  evidence. Built since, in that order of work (decisions 98–104, 106, 117
+  and 124–125): the floor-plan generator, the interior resolver, its
+  coupling with the map (fire through windows, joining a fight, plans
+  inside), morale and the counterattack inside the house, the fight
+  cleared as doctrine has it, and the breach
   (`src/engine/interior/`, `npm run interior-sim`). The list below is what
   it set out to settle.
 
