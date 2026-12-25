@@ -13,6 +13,7 @@ import {
   type DrillStateSnapshot,
   type DrillTask,
   type LimitOfAdvance,
+  type SectorsOfFire,
   type SquadDrill,
   phaseLineAlong,
 } from "./drill.js";
@@ -179,7 +180,7 @@ export function firingOnUs(g: Game, side: Side): Set<string> {
 }
 
 /** Registered targets the defending company plans (decision 38 allows six a weapon). */
-const DEFENDER_TARGETS = 6;
+export const DEFENDER_TARGETS = 6;
 /**
  * The same under doctrine (rules decision 93): "not more than three to five
  * targets" (ATP 3-21.10, 2026, note at D-20) — the first its final protective
@@ -687,6 +688,7 @@ export class ComputerDefender {
       drill: this.state.snapshot(),
       ...(this.task.engagementArea ? { engagementArea: this.task.engagementArea.map((p) => ({ ...p })) } : {}),
       ...(this.task.openFireLine ? { openFireLine: structuredClone(this.task.openFireLine) } : {}),
+      ...(this.task.sectors?.areas ? { sectors: structuredClone(this.task.sectors.areas) as Record<string, Point[]> } : {}),
     };
   }
 
@@ -698,6 +700,7 @@ export class ComputerDefender {
     ai.state = DrillState.restore(snap.drill);
     if (snap.engagementArea) ai.task.engagementArea = snap.engagementArea.map((p) => ({ ...p }));
     if (snap.openFireLine) ai.task.openFireLine = structuredClone(snap.openFireLine);
+    if (snap.sectors) ai.task.sectors = defenceSectors(ai.task.objective, snap.sectors);
     return ai;
   }
 
@@ -714,17 +717,21 @@ export class ComputerDefender {
     prepareAlternatePositions(g, this.side, this.task.objective, this.drill, [...(this.task.reserves ?? [])], this.task.extent);
     const tubes = tubesOf(g, this.side);
     if (!tubes.length) return [];
-    this.targets = planDefenderFires(
-      g,
-      this.side,
-      this.task.objective,
-      this.ground.mapWidth,
-      this.ground.mapHeight,
-      "deadGround",
+    this.targets = withTargetReferencePoints(
+      planDefenderFires(
+        g,
+        this.side,
+        this.task.objective,
+        this.ground.mapWidth,
+        this.ground.mapHeight,
+        "deadGround",
+        DOCTRINAL_DEFENDER_TARGETS,
+        !!this.drill.fireInDepth,
+        [...(this.task.reserves ?? [])],
+        this.task.engagementArea,
+      ),
+      this.measures?.targetReferencePoints,
       DOCTRINAL_DEFENDER_TARGETS,
-      !!this.drill.fireInDepth,
-      [...(this.task.reserves ?? [])],
-      this.task.engagementArea,
     );
     for (const w of tubes) for (const t of this.targets) g.registerTarget(this.side, w, t);
     return this.targets;
@@ -749,7 +756,9 @@ export class ComputerDefender {
  * by the browser's defender and the harness alike: its platoons set in their
  * battle positions (`deployBattlePositions`), and `task` given its engagement
  * area and trigger line, the line's far side the enemy's as the positions
- * stand once set. `task.objective` is where the attack comes from.
+ * stand once set, and its platoons' drawn sectors of fire (2026-12-25), read
+ * by the drill as the attack's are (`sectorOf`). `task.objective` is where
+ * the attack comes from.
  */
 export function setDefence(g: Game, task: DrillTask, measures: DefenceMeasures, drill: SquadDrill): void {
   const extent = task.extent;
@@ -761,6 +770,25 @@ export function setDefence(g: Game, task: DrillTask, measures: DefenceMeasures, 
   if (measures.engagementArea) task.engagementArea = measures.engagementArea.map((p) => ({ ...p }));
   const own = g.units.filter((u) => u.side === task.side && u.kind !== "command");
   if (measures.openFireLine && own.length) task.openFireLine = phaseLineAlong(measures.openFireLine, task.objective, mean(own));
+  if (measures.sectors && Object.keys(measures.sectors).length) task.sectors = defenceSectors(task.objective, measures.sectors);
+}
+
+/** The defence's drawn sectors as the drill reads them: outlines only, no halves (`SectorsOfFire.areas`). */
+function defenceSectors(attackFrom: Point, areas: Readonly<Record<string, readonly Point[]>>): SectorsOfFire {
+  return { objective: { ...attackFrom }, west: { x: -1, y: 0 }, byPlatoon: {}, areas: Object.fromEntries(Object.entries(areas).map(([k, a]) => [k, a.map((p) => ({ ...p }))])) };
+}
+
+/**
+ * The defender's targets with the order's target reference points (the
+ * author, 2026-12-25): its final protective fire and priority target first,
+ * as its plan chose them, then the points drawn, in the order drawn, then the
+ * plan's own — no more than the plan had room for (`count`; "not more than
+ * three to five targets", ATP 3-21.10 (2026) note at D-20). Without points,
+ * the plan as it was.
+ */
+export function withTargetReferencePoints(plan: readonly Point[], trps: readonly Point[] | undefined, count: number): Point[] {
+  if (!trps?.length) return [...plan];
+  return [...plan.slice(0, 2), ...trps, ...plan.slice(2)].slice(0, count).map((p) => ({ ...p }));
 }
 
 /** {@link ComputerDefender} as plain data, for a saved battle. */
@@ -773,6 +801,8 @@ export interface ComputerSnapshot {
   /** The defence's order's engagement area and trigger line, as its drill reads them; absent without one. */
   engagementArea?: Point[];
   openFireLine?: LimitOfAdvance;
+  /** The defence's order's sectors of fire, each platoon's outline (2026-12-25); absent without one. */
+  sectors?: Record<string, Point[]>;
 }
 
 /**

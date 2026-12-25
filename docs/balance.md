@@ -6757,7 +6757,7 @@ are the runs on the brief:
   defender's mortars and alternate positions on the true start line, while
   the browser's defender planned them on the brief: the rows with an
   engagement area did not move, since every target is inside the area; the
-  three without one moved by a point or two (47.5, 35.5, 35.5). The table
+  three without one moved by half a point to a point and a half (47.5, 35.5, 35.5). The table
   is the run with the two planned alike (0d78314).
 - The direction is read through the whole of the defender's drill, not
   one rule: where its squads face (`axisOf`), which way a force
@@ -7003,6 +7003,36 @@ A cell's ±7.
   --n 20`, 8 of 8 the same.
 - Only plan A was measured here, and only the company's axis; the platoons'
   and the squads' are below.
+
+### Target reference points and a sector of fire in the defence, 2026-12-25
+
+The defence's order now carries out up to three drawn target reference
+points (registered for every tube after the plan's final protective fire
+and priority target; the plan keeps five) and a drawn sector of fire a
+platoon (README decision 134, step 4). Measured with
+`scenario-sim --browser-attack --defend`, Tel Azeka, 400 battles a cell
+(seeds 1000 and 2000, 200 each), the battle position on the reverse slope
+as the base. The three points at (600, 820), (480, 860), (720, 860), down
+the approach below the engagement area; the sector is RED-A's, over the
+engagement area:
+
+| Defence order | Defender won | Out of time | Attacker won | Men down, attacker / defender |
+|---|---|---|---|---|
+| battle position on the reverse slope | 37.0% | 12 | 61.0% | 10.0% / 24.0% |
+| … with three target reference points | 37.5% | 6 | 61.0% | 10.5% / 24.0% |
+| … and an engagement area below it | 47.0% | 10 | 52.0% | 10.0% / 24.0% |
+| … and the area, with three target reference points | 44.0% | 14 | 53.5% | 10.5% / 24.5% |
+| … and the area, with RED-A's sector over it | 45.0% | 10 | 53.5% | 10.0% / 24.0% |
+
+- None of them moves the defender past the noise (±6.9 points at 400).
+  Three points in place of the plan's own targets 3–5 (dead ground in
+  the area, by `planDefenderFires`) cost 3 points, inside the noise: the
+  plan's targets are at least as good as these hand-placed ones. A
+  player's points pay where they know the ground better than the plan,
+  which this cell does not test.
+- A sector over the area changes little. Not probed why; a likely
+  reason is that RED-A's squads on the reverse slope see little outside
+  it, so the primary is mostly what they would have fired on anyway.
 
 ### A platoon's and a squad's axis, measured 2026-12-23
 

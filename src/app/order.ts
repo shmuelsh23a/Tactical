@@ -467,14 +467,30 @@ const CARRIED_OUT: Partial<Record<MeasureKind, (m: ControlMeasure) => string | u
 /**
  * The measures the defence carries out (the author, 2026-12-24): a battle
  * position a platoon, the company's engagement area, and a trigger line that
- * opens the direct fire. A trigger line for one weapon or one platoon is the
- * attack's form (decision 134, step 4), not built for the defence yet.
+ * opens the direct fire; and (2026-12-25) target reference points and a
+ * platoon's sector of fire, drawn. A trigger line for one weapon or one
+ * platoon is the attack's form (decision 134, step 4), not built for the
+ * defence yet.
  */
 const CARRIED_OUT_IN_DEFENCE: Partial<Record<MeasureKind, (m: ControlMeasure) => string | undefined>> = {
   battlePosition: () => undefined,
   engagementArea: () => undefined,
   triggerLine: (m) => (m.kind === "triggerLine" && m.weapon === undefined && m.platoon === undefined ? undefined : "in the defence, only a line for every weapon and platoon: where the company's fire opens"),
+  // The author, 2026-12-25: carried out in the defence before the drawn-only rule goes. A point drawn, registered for every tube
+  // (ATP 3-09.23 para 7-104: "to control fires, and for use of indirect fires"), up to {@link TRPS_IN_DEFENCE}.
+  targetReferencePoint: (m) => (m.kind === "targetReferencePoint" && isForm(m.at, "at") ? undefined : "in the defence, only a point drawn"),
+  // A platoon's primary sector, an outline drawn (ATP 3-21.10 para 3-37: "Rifle platoons orient on their respective sectors of fire").
+  sectorOfFire: (m) => (m.kind === "sectorOfFire" && m.area !== undefined ? undefined : "in the defence, only a sector drawn"),
 };
+
+/**
+ * Target reference points a defence's order registers: the defender's plan
+ * holds "not more than three to five targets" (ATP 3-21.10 (2026), note at
+ * D-20; `DOCTRINAL_DEFENDER_TARGETS`), the first two its final protective
+ * fire and its priority target, and the points drawn take the places after
+ * them, ahead of the plan's own. A test holds the two together.
+ */
+export const TRPS_IN_DEFENCE = 3;
 
 /** An order's task, as the readers of its measures take it. */
 export type OrderTaskKind = AnyOrder["mission"]["task"];
@@ -604,10 +620,13 @@ export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjec
  */
 function drawnOnlyInDefence(measures: readonly ControlMeasure[]): boolean[] {
   const seen = new Set<string>();
+  let trps = 0;
   return measures.map((m) => {
     if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
     if (!carriedOut(m, "defend")) return true;
-    const one = m.kind === "battlePosition" ? `battlePosition:${m.platoon}` : m.kind;
+    // Registered up to the defence's own count, each one (decision 134, step 4).
+    if (m.kind === "targetReferencePoint") return ++trps > TRPS_IN_DEFENCE;
+    const one = m.kind === "battlePosition" || m.kind === "sectorOfFire" ? `${m.kind}:${m.platoon}` : m.kind;
     if (seen.has(one)) return true;
     seen.add(one);
     return false;
@@ -945,10 +964,18 @@ export function battlePositionSpots(area: readonly Point[], enemy: readonly Poin
 function defenceProblems(order: DefenceOrder, platoons?: readonly string[], enemy?: readonly Point[]): OrderProblem[] {
   const out = versionProblems(order);
   const measures = measuresInForce(order);
-  // A drawn measure the defence does not carry out is drawn only (`drawnOnlyInDefence`); one with no drawing is in force, and refused
-  // here (decision 128: nothing in an order is ignored). Every form of the three the defence carries out is drawn, so none is refused for its form.
-  for (const m of measures) if (!CARRIED_OUT_IN_DEFENCE[m.kind]) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out in the defence`, { kind: m.kind }));
+  // A drawn measure the defence does not carry out, or not in the form drawn, is drawn only (`drawnOnlyInDefence`); one with no
+  // drawing is in force, and refused here (decision 128: nothing in an order is ignored): a kind the defence does not carry out, or
+  // an undrawn form of one it does (a target reference point the engine would place, a sector of fire by halves).
   for (const m of measures) {
+    const check = CARRIED_OUT_IN_DEFENCE[m.kind];
+    const why = check ? check(m) : undefined;
+    if (!check) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out in the defence`, { kind: m.kind }));
+    else if (why) out.push(problem("formNotYet", `${m.kind}: ${why}`, { kind: m.kind }));
+  }
+  for (const m of measures) {
+    if (m.kind === "sectorOfFire" && platoons && !platoons.includes(m.platoon))
+      out.push(problem("noSuchPlatoon", `sectorOfFire: the side has no platoon ${m.platoon}`, { name: m.platoon }));
     if (m.kind !== "battlePosition") continue;
     if (platoons && !platoons.includes(m.platoon)) out.push(problem("noSuchPlatoon", `battlePosition: the side has no platoon ${m.platoon}`, { name: m.platoon }));
     // A position is prepared behind one's own lines: one drawn onto the enemy's leaves its platoon nowhere to be set.

@@ -34,7 +34,7 @@ import {
   axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
-import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DEFENCE_MEANING_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAWN_ONLY_WHY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DEFENCE_MEANING_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, drawnOnlyWhyHe, kindHe, kindsByShape } from "../chartText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
 import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "../order.js";
@@ -881,7 +881,7 @@ export function ChartTab(props: ChartTabProps) {
                 ))}
               </div>
             )}
-            {ignored.has(selected.id) ? <p className="hint warn">{(defence ? undefined : DRAWN_ONLY_WHY_HE[selected.kind]) ?? DRAWN_ONLY_HE}</p> : meaning && (
+            {ignored.has(selected.id) ? <p className="hint warn">{drawnOnlyWhyHe(selected.kind, props.task) ?? DRAWN_ONLY_HE}</p> : meaning && (
                   <p className="hint">{meaning}</p>
                 )}
             <div className="chart-tool-row">

@@ -2,7 +2,7 @@ import type { BypassSize } from "./axisOfAdvance.js";
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
 import { REFERENCE_DRILL } from "./drill.js";
-import { PD_OFF_LINE_M, TRPS_A_COMPANY, type FscmType, type HoldRelease, type TriggerWeapon } from "./order.js";
+import { PD_OFF_LINE_M, TRPS_A_COMPANY, TRPS_IN_DEFENCE, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "./order.js";
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { ADJUSTMENT_RADIUS_M } from "../engine/index.js";
 
@@ -163,7 +163,22 @@ export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
     "המחלקה מוצבת בעמדה לפני הקרב, חפורה. כוח שעמדתו המוכנה כבר בתוכה נשאר בה; המקלעים והכיתות — על הקרקע הצופה אל שטח ההשמדה, העתודה ומפקדת המחלקה — מאחור. עמדה אחת לכל מחלקה.",
   engagementArea: `המטרות הרשומות של המרגמות בתוכו. הפלוגה מחזיקה באש — כל כוח יורה רק על אויב עד ${REFERENCE_DRILL.openFireRange} מ' ממנו — עד שאויב שנראה נמצא בתוכו, ואז כל המחלקות פותחות באש יחד, כל נשק עד טווחו. אחד לפלוגה.`,
   triggerLine: "אויב שנראה חוצה את הקו — כל המחלקות פותחות באש יחד, כמו בכניסה לשטח ההשמדה. קו אחד לפלוגה, בלי אמצעי ובלי מחלקה.",
+  targetReferencePoint: `נרשמת לפני הקרב כמטרה מתוכננת לכל אמצעי הירי העקיף, אחרי אש ההגנה הסופית והמטרה בעדיפות: אש עד ${ADJUSTMENT_RADIUS_M} מ' ממנה נופלת מיד לאפקט, בלי תיקון. עד ${TRPS_IN_DEFENCE} לפלוגה.`,
+  sectorOfFire: "גזרת האש הראשית של המחלקה היא קו המתאר: כל עוד יש בה אויב בטווח, המחלקה יורה עליו קודם; כל השאר — משנית. אחת לכל מחלקה.",
 };
+
+/** Why a drawn measure the defence carries out is drawn only: the one of it in force is the first drawn (2026-12-24/25). */
+const DEFENCE_DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
+  battlePosition: "עמדת קרב אחת לכל מחלקה: הראשונה שמשורטטת בתוקף",
+  engagementArea: "שטח השמדה אחד לפלוגה: הראשון שמשורטט בתוקף",
+  sectorOfFire: "גזרת אש אחת לכל מחלקה: הראשונה שמשורטטת בתוקף",
+  targetReferencePoint: `עד ${TRPS_IN_DEFENCE} נקודות ייחוס לפלוגה בהגנה: הראשונות שמשורטטות בתוקף`,
+};
+
+/** Why `kind` is drawn only in an order of `task`, where it is carried out and only its first is in force; undefined: not carried out yet. */
+export function drawnOnlyWhyHe(kind: ChartKind, task: OrderTaskKind = "attack"): string | undefined {
+  return task === "defend" ? DEFENCE_DRAWN_ONLY_WHY_HE[kind] : DRAWN_ONLY_WHY_HE[kind];
+}
 
 /** The drawn-only measures of an order just given, told to its side once. */
 export function drawnOnlyNoticeHe(names: readonly string[]): string {

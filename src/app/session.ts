@@ -128,6 +128,8 @@ function isComputerSnapshot(c: unknown): boolean {
   // The defence's order's engagement area and trigger line (the author, 2026-12-24): an outline, and a line the drill can read.
   if (c.engagementArea !== undefined && !(Array.isArray(c.engagementArea) && c.engagementArea.length >= 3 && c.engagementArea.every(isPoint))) return false;
   if (c.openFireLine !== undefined && !isLimitLine(c.openFireLine)) return false;
+  // Its sectors of fire (2026-12-25): an outline a platoon.
+  if (c.sectors !== undefined && !(isObject(c.sectors) && Object.values(c.sectors).every((a) => Array.isArray(a) && a.length >= 3 && a.every(isPoint)))) return false;
   return isDrillSnapshot(c.drill);
 }
 

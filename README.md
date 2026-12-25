@@ -5762,15 +5762,40 @@ on the stated reasoning, still awaiting the author's word.
       of either): mission `defend` with its purpose, and paragraph 3's
       intent and drawn measures, nothing of the attack's (a file with
       them is refused). In force: a battle position a platoon, the
-      company's engagement area, its trigger line; a second of each, a
-      trigger line for one weapon or platoon, and every attack measure
-      drawn on it are drawn only (the temporary rule, `drawnOnlyInDefence`);
-      in an attack order the two stay drawn only, as before. Refused: a
-      measure with no drawing that the defence does not carry out (an
-      objective, a checkpoint, a limit of advance by distance, engagement
-      criteria; decision 128), a battle position for a platoon the side
-      lacks, and — headless only, see the brief below — one with no ground
-      300 m clear of the enemy (`battlePositionForward`).
+      company's engagement area, its trigger line, up to three target
+      reference points and a sector of fire a platoon (below); a second of
+      each, a fourth point, a trigger line for one weapon or platoon, and
+      every attack measure drawn on it are drawn only (the temporary rule,
+      `drawnOnlyInDefence`); in an attack order the two stay drawn only,
+      as before. Refused: a measure with no drawing that the defence does
+      not carry out (an objective, a checkpoint, a limit of advance by
+      distance, engagement criteria; decision 128), an undrawn form of one
+      it does (a point the engine would place, a sector by halves:
+      `formNotYet`), a battle position or sector for a platoon the side
+      lacks, and — headless only, see the brief below — a battle position
+      with no ground 300 m clear of the enemy (`battlePositionForward`).
+    - **✅ Target reference points and sectors of fire in the defence (the
+      author, 2026-12-25: "Build TRP + sector first", before the drawn-only
+      rule goes).** "The company and subordinate units may designate TRPs
+      to define unit or individual sectors of fire and observation, usually
+      within the EA" (ATP 3-21.10 (2026) paras 3-58–3-59); "Emplace or
+      select target reference points to control fires, and for use of
+      indirect fires" (ATP 3-09.23 para 7-104). As in the attack (decision
+      134, step 4), a point drawn is registered for every tube before the
+      battle and called on as a planned target (`withTargetReferencePoints`):
+      after the plan's final protective fire and priority target, ahead of
+      its own others, the plan's five kept ("not more than three to five
+      targets", ATP 3-21.10 note at D-20), so three points
+      (`TRPS_IN_DEFENCE`). A sector drawn is its platoon's primary sector,
+      read by the drill as the attack's drawn sector is (`sectorOf`): an
+      enemy in it in reach is fired on first, and the rest is its
+      secondary ("Rifle platoons orient on their respective sectors of
+      fire", ATP 3-21.10 para 3-37). Both are carried by a saved battle
+      (`ComputerSnapshot.targets`, `.sectors`) and planned alike by the
+      browser's defender and the harness (`setDefence`) Measured (docs/balance.md,
+      2026-12-25; 400 battles a cell) on the reverse slope's cells: three
+      points 37.5% (37% without), 44% with the engagement area (47%
+      without), a sector over it 45%: none past the noise.
     - **A battle position** (`deployBattlePositions`, in planning before
       anything else): a force whose prepared post is inside its platoon's
       outline keeps it — the platoon occupies the positions it prepared —
@@ -5850,9 +5875,8 @@ on the stated reasoning, still awaiting the author's word.
         unopposed; a force that fires inside it opens its platoon's fire,
         as the drill's massed opening does.
       - **Not read yet**: engagement criteria and priorities (refused, as
-        before), a trigger line for one weapon, the defence's FSCMs,
-        sectors of fire and TRPs, the reserve's task (the scenario's
-        reserves stay its reserves).
+        before), a trigger line for one weapon, the defence's FSCMs, the
+        reserve's task (the scenario's reserves stay its reserves).
     - **✅ What the defender's brief gives (the author, 2026-12-25):
       "Direction only"** — the likely avenue of approach, never where the
       enemy stands. "Identify likely enemy avenues of approach" is the first

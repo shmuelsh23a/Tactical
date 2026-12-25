@@ -62,10 +62,23 @@ describe("the defence's order, in a battle", () => {
       registered: registered.mock.calls.filter(([side]) => side === "RED").map((c) => [...c]),
       alternates: alternates.mock.calls.filter(([id]) => String(id).startsWith("RED")).map((c) => [...c]),
     });
+    // Target reference points and a sector of fire (2026-12-25): registered and read alike.
+    const fires: DefenceOrder = {
+      ...order,
+      execution: {
+        ...order.execution,
+        measures: [
+          ...order.execution.measures,
+          { kind: "targetReferencePoint", name: "T1", at: { at: { x: 520, y: 640 } } },
+          { kind: "targetReferencePoint", name: "T2", at: { at: { x: 640, y: 700 } } },
+          { kind: "sectorOfFire", name: "S1", platoon: "RED-A", area: square(400, 580, 600, 760) },
+        ],
+      },
+    };
     let altered = 0;
     // A brief that names the west edge, so far off the start line that every direction-read choice moves.
     const west = { ...listing, approach: "west" as const };
-    for (const [l, o] of [[listing, bpOnly], [listing, order], [listing, tlOnly], [west, tlOnly]] as const) {
+    for (const [l, o] of [[listing, bpOnly], [listing, order], [listing, tlOnly], [west, tlOnly], [listing, fires]] as const) {
       for (const spy of [set, registered, alternates]) spy.mockClear();
       runScenarioBattle(l, 1000, { drill: REFERENCE_DRILL, fire: BROWSER_ATTACK_FIRE, company: BROWSER_ATTACK_PLAN, defenceOrder: o, maxTurns: 1 });
       const harness = red();
@@ -76,6 +89,7 @@ describe("the defence's order, in a battle", () => {
       expect(harness.registered.length).toBeGreaterThan(0);
       expect(red()).toEqual(harness);
       altered += harness.alternates.length;
+      if (o === fires) for (const t of [{ x: 520, y: 640 }, { x: 640, y: 700 }]) expect(harness.registered.some(([, , at]) => (at as Point).x === t.x && (at as Point).y === t.y)).toBe(true);
       if (o === bpOnly) {
         expect(harness.set.length).toBeGreaterThan(0);
         for (const [, at, facing] of harness.set) expect(facing).toBeCloseTo(bearingDegrees(at as Point, approach), 6);

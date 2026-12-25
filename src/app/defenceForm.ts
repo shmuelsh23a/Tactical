@@ -7,7 +7,8 @@ import { ORDER_VERSION, validateOrder, type DefenceOrder, type OrderProblem } fr
  * The defence's order as the browser writes it (the author, 2026-12-24: "Tel
  * Azeka, roles swapped"): the commander's intent in words, and the measures
  * drawn on the battle chart. The battle carries out a battle position a
- * platoon, the engagement area and its trigger line (README decision 134,
+ * platoon, the engagement area and its trigger line, up to three target
+ * reference points and a sector of fire a platoon (README decision 134,
  * step 4, *the defence's order*); the rest is drawn only, and marked so.
  */
 export interface DefenceChoices {

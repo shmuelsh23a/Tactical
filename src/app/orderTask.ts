@@ -203,12 +203,17 @@ const atLine = (line: LimitOfAdvance, p: Point): boolean => {
 /**
  * The defence's order as the defender reads it (the author, 2026-12-24): each
  * platoon's drawn battle position, the company's engagement area and the line
- * that opens its fire, as drawn. Measures in force only.
+ * that opens its fire, as drawn; its target reference points and the
+ * platoons' sectors of fire (2026-12-25). Measures in force only.
  */
 export interface DefenceMeasures {
   battlePositions: Record<string, Point[]>;
   engagementArea?: Point[];
   openFireLine?: Point[];
+  /** Where its target reference points stand (the author, 2026-12-25): registered beside the plan's own fires, in the order drawn. */
+  targetReferencePoints?: Point[];
+  /** Each platoon's drawn sector of fire, its primary (ATP 3-21.10 para 3-37). */
+  sectors?: Record<string, Point[]>;
 }
 
 export function defenceMeasures(order: DefenceOrder): DefenceMeasures {
@@ -217,6 +222,8 @@ export function defenceMeasures(order: DefenceOrder): DefenceMeasures {
     if (m.kind === "battlePosition") out.battlePositions[m.platoon] = m.area.map((p) => ({ x: p.x, y: p.y }));
     else if (m.kind === "engagementArea") out.engagementArea = m.area.map((p) => ({ x: p.x, y: p.y }));
     else if (m.kind === "triggerLine") out.openFireLine = m.line.points.map((p) => ({ x: p.x, y: p.y }));
+    else if (m.kind === "targetReferencePoint" && "at" in m.at) (out.targetReferencePoints ??= []).push({ x: m.at.at.x, y: m.at.at.y });
+    else if (m.kind === "sectorOfFire" && m.area) (out.sectors ??= {})[m.platoon] = m.area.map((p) => ({ x: p.x, y: p.y }));
   }
   return out;
 }

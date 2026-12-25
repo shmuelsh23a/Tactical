@@ -42,8 +42,10 @@ import {
   callDefenderFire,
   setDefence,
   tubesOf,
+  DEFENDER_TARGETS,
   DOCTRINAL_DEFENDER_TARGETS,
   planDefenderFires,
+  withTargetReferencePoints,
   placeCaches,
   prepareAlternatePositions,
   type AttackerFireTally,
@@ -387,20 +389,25 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
     for (const w of tubesOf(g, attacker)) for (const t of [...planned, ...trps]) g.registerTarget(attacker, w, t);
   }
   const legacyFire = opts.fire.legacyFirePlan ?? false;
+  // The defence's order's target reference points among them, as the browser's defender takes them (`withTargetReferencePoints`).
   const defenderTargets =
     opts.defenderFirePlan !== false && tubesOf(g, defender).length
-      ? planDefenderFires(
-          g,
-          defender,
-          // Where the defence takes the attack to come from: the start line, or under its order the brief's edge (`defenderTask`).
-          defenderTask.objective,
-          mapWidth,
-          mapHeight,
-          opts.defenderFirePlan === "open" ? "open" : "deadGround",
-          legacyFire ? undefined : DOCTRINAL_DEFENDER_TARGETS,
-          !legacyFire && !!defenderDrill.fireInDepth,
-          reserves ?? [],
-          defenderTask.engagementArea,
+      ? withTargetReferencePoints(
+          planDefenderFires(
+            g,
+            defender,
+            // Where the defence takes the attack to come from: the start line, or under its order the brief's edge (`defenderTask`).
+            defenderTask.objective,
+            mapWidth,
+            mapHeight,
+            opts.defenderFirePlan === "open" ? "open" : "deadGround",
+            legacyFire ? undefined : DOCTRINAL_DEFENDER_TARGETS,
+            !legacyFire && !!defenderDrill.fireInDepth,
+            reserves ?? [],
+            defenderTask.engagementArea,
+          ),
+          defending?.targetReferencePoints,
+          legacyFire ? DEFENDER_TARGETS : DOCTRINAL_DEFENDER_TARGETS,
         )
       : [];
   for (const w of tubesOf(g, defender)) for (const t of defenderTargets) g.registerTarget(defender, w, t);
