@@ -180,7 +180,9 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .boundary-request { border: 1px solid var(--blue); padding: 6px 8px; margin-top: 8px; }
 .order-objective circle { stroke: var(--red); }
 .order-objective text { fill: var(--red); }
-.order-form fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; padding: 6px 10px; }
+.order-form fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; padding: 6px 10px; min-width: 0; }
+/* A select as wide as its longest choice would widen its fieldset past a narrow screen (a fieldset's min-width is its content's). */
+.order-form select { max-width: 100%; }
 .order-form legend { font-weight: 700; padding: 0 4px; }
 .order-form label { display: block; margin: 4px 0; }
 .order-form textarea { width: 100%; min-height: 3em; }
@@ -495,3 +497,23 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .map .contour { stroke-width: calc(0.6px * var(--k, 1)); }
 .map .contour-index { stroke-width: calc(1.1px * var(--k, 1)); }
 .map .obs-sector.selected, .map .smoke, .map .assault-range, .map .order-line line, .map .aim-point .aim-footprint { stroke-width: calc(1.5px * var(--k, 1)); }
+
+/* A narrow screen, a phone's (the UX pass, 2026-12-25): the map across the whole width and the panel under it, the
+   page scrolling, where side by side the panel left the map a sliver; the order's tabs one column. */
+@media (max-width: 760px) {
+  .app { height: auto; min-height: 100vh; }
+  .topbar { flex-wrap: wrap; row-gap: 0.4rem; padding: 0.5rem 0.75rem; }
+  .topbar h1 { flex-basis: 100%; font-size: 1rem; }
+  .topbar .btn-ghost:first-of-type { margin-inline-start: auto; }
+  .main { flex-direction: column; flex: none; }
+  .map-wrap { flex: none; height: min(92vw, 75vh); padding: 0.25rem; }
+  .sidebar { width: auto; border-inline-start: none; border-top: 1px solid var(--line); }
+  .log { overflow-y: visible; }
+  .order-tab { flex-direction: column; overflow: visible; padding: 0.5rem; gap: 0.5rem; }
+  .order-tab > .panel { overflow-y: visible; }
+  .order-tab-chart { min-width: 0; }
+  .order-tab-form .order-form { columns: auto; }
+  .chart-tab { flex-direction: column; flex: none; }
+  .chart-map { flex: none; height: min(92vw, 75vh); }
+  .chart-palette { width: auto; border-inline-start: none; border-top: 1px solid var(--line); }
+}
