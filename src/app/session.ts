@@ -558,6 +558,51 @@ export function loadOrderDraft(scenarioId: string, side: Side, places: OrderGrou
   }
 }
 
+/**
+ * Where the browser keeps the defence's order being written (decision 134, step 4), until it is given: apart from the
+ * attack's, so writing one never loses the other.
+ */
+export const DEFENCE_DRAFT_KEY = "tactical.defenceDraft";
+/** The defence draft's own version, raised as `ORDER_DRAFT_VERSION` is: whenever the defence form gains or changes a field. */
+export const DEFENCE_DRAFT_VERSION = 1;
+
+/** Keep the defence's order being written and its battle chart, as the attack's is kept; false when it could not be kept. */
+export function storeDefenceDraft(scenarioId: string, choices: DefenceChoices): boolean {
+  try {
+    window.localStorage.setItem(DEFENCE_DRAFT_KEY, JSON.stringify({ version: DEFENCE_DRAFT_VERSION, scenarioId, choices }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The defence draft kept for `scenarioId`, read as untrusted input as the
+ * attack's is: its shape checked, and the order and its check built from it
+ * once here, so a draft the screen cannot build from is dropped, never a
+ * planning screen that fails on every reload.
+ */
+export function loadDefenceDraft(scenarioId: string, side: Side, platoons: readonly string[]): DefenceChoices | null {
+  try {
+    const text = window.localStorage.getItem(DEFENCE_DRAFT_KEY);
+    const raw: unknown = text ? JSON.parse(text) : null;
+    if (!isObject(raw) || raw.version !== DEFENCE_DRAFT_VERSION || raw.scenarioId !== scenarioId || !isDefenceChoices(raw.choices)) return null;
+    const choices = raw.choices;
+    defencePlanningProblems(defenceOrderOf(choices, scenarioId, side), platoons);
+    return choices;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDefenceDraft(): void {
+  try {
+    window.localStorage.removeItem(DEFENCE_DRAFT_KEY);
+  } catch {
+    // Nothing to clear, or nowhere to clear it from.
+  }
+}
+
 export function clearOrderDraft(): void {
   try {
     window.localStorage.removeItem(ORDER_DRAFT_KEY);

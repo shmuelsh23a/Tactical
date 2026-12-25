@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MeasureGraphic, brokenAtMiddle, designation } from "./components/ChartGraphics.js";
 import { recordedOrder } from "./orderText.js";
-import { ORDER_DRAFT_KEY, ORDER_DRAFT_VERSION, clearOrderDraft, loadOrderDraft, storeOrderDraft } from "./session.js";
+import { DEFENCE_DRAFT_KEY, DEFENCE_DRAFT_VERSION, ORDER_DRAFT_KEY, ORDER_DRAFT_VERSION, clearDefenceDraft, clearOrderDraft, loadDefenceDraft, loadOrderDraft, storeDefenceDraft, storeOrderDraft } from "./session.js";
 import { orderGround } from "./orderedAttacker.js";
 import {
   CHART_KINDS,
@@ -470,5 +470,53 @@ describe("the order being written, kept until it is given (decision 134)", () =>
     expect(load()).toBeNull();
     kept.set(ORDER_DRAFT_KEY, "{not json");
     expect(load()).toBeNull();
+  });
+
+  describe("the defence's (decision 134, step 4)", () => {
+    const ID = telAzekaAssaultListing.id;
+    const PLATOONS = ["RED-A", "RED-B"];
+    const square = (x0: number, y0: number, x1: number, y1: number) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    const written = {
+      intent: { purpose: "להחזיק בכתף", endState: "ההתקפה נשברת לפניה" },
+      chart: [
+        { id: "m1", kind: "battlePosition" as const, name: "עמדת קרב 1", platoon: "RED-A", points: square(430, 440, 680, 540) },
+        { id: "m2", kind: "engagementArea" as const, name: "שטח השמדה 1", points: square(400, 580, 750, 760) },
+      ],
+    };
+
+    it("comes back as it was written, for its own scenario only, and never takes the attack's place", () => {
+      storage();
+      expect(loadDefenceDraft(ID, "RED", PLATOONS)).toBeNull();
+      expect(storeOrderDraft(ID, withChart(everyMeasure()))).toBe(true);
+      expect(storeDefenceDraft(ID, written)).toBe(true);
+      expect(loadDefenceDraft(ID, "RED", PLATOONS)).toEqual(written);
+      expect(loadOrderDraft(ID, "BLUE", places)).toEqual(withChart(everyMeasure()));
+      expect(loadDefenceDraft("telAzekaAssault2", "RED", PLATOONS)).toBeNull();
+      clearDefenceDraft();
+      expect(loadDefenceDraft(ID, "RED", PLATOONS)).toBeNull();
+      expect(loadOrderDraft(ID, "BLUE", places)).not.toBeNull();
+    });
+
+    it("is dropped when it is not a form the screen can build from", () => {
+      const kept = storage();
+      const put = (choices: unknown, version: unknown = DEFENCE_DRAFT_VERSION) => kept.set(DEFENCE_DRAFT_KEY, JSON.stringify({ version, scenarioId: ID, choices }));
+      const load = () => loadDefenceDraft(ID, "RED", PLATOONS);
+      put(written);
+      expect(load()).toEqual(written);
+      for (const broken of [
+        { ...written, intent: { purpose: "x" } },
+        { ...written, intent: null },
+        { ...written, chart: [{ ...written.chart[0]!, points: [{ x: 1, y: "2" }] }] },
+        { ...written, chart: "yes" },
+        "yes",
+      ]) {
+        put(broken);
+        expect(load()).toBeNull();
+      }
+      put(written, DEFENCE_DRAFT_VERSION + 1);
+      expect(load()).toBeNull();
+      kept.set(DEFENCE_DRAFT_KEY, "{not json");
+      expect(load()).toBeNull();
+    });
   });
 });

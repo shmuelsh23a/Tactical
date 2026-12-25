@@ -110,7 +110,7 @@ import { MapView, orderOverlay } from "./components/MapView.js";
 import { REFERENCE_DRILL, SQUAD_GRENADIERS, fireGrenadiers, type DrillReport } from "./drill.js";
 import { ComputerAttacker, ComputerDefender, battlePositionsWithoutRoom } from "./computerSide.js";
 import { briefedApproach, briefedObjective } from "./planning.js";
-import { SESSION_FORMAT, SESSION_VERSION, clearOrderDraft, clearStoredSession, loadOrderDraft, storeOrderDraft, storeSession, type ResumedBattle } from "./session.js";
+import { SESSION_FORMAT, SESSION_VERSION, clearDefenceDraft, clearOrderDraft, clearStoredSession, loadDefenceDraft, loadOrderDraft, storeDefenceDraft, storeOrderDraft, storeSession, type ResumedBattle } from "./session.js";
 import { Debrief } from "./Debrief.js";
 import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
@@ -389,7 +389,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }, [drawnKey]);
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
   // ---- The defence's order (the author, 2026-12-24) ----
-  const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(() => resume?.opordDefence?.choices ?? defaultDefenceChoices());
+  // The draft kept while it was written (decision 134, step 4), as the attack's is: a battle resumed carries its own.
+  const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(
+    () => resume?.opordDefence?.choices ?? (defenceMode ? loadDefenceDraft(scenario.id, defenceSide, defencePlatoons(game, defenceSide)) : null) ?? defaultDefenceChoices(),
+  );
   /**
    * The defending side's platoons, and where its brief says the attack comes from (the author, 2026-12-25): the
    * direction only, never where the enemy stands, so neither the order's check nor the chart tells the player that.
@@ -407,6 +410,26 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
   const defenceProblems =
     defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
+  // Kept as it changes, until it is given, the way the attack's draft is: not on opening, once the player pauses, and
+  // what is still waiting on leaving.
+  const defenceDraftTouched = useRef(false);
+  const defenceDraftWaiting = useRef<DefenceChoices | null>(null);
+  const writeDefenceDraft = () => {
+    const waiting = defenceDraftWaiting.current;
+    defenceDraftWaiting.current = null;
+    if (waiting && !defending.current) storeDefenceDraft(scenario.id, waiting);
+  };
+  useEffect(() => {
+    if (!defenceDraftTouched.current) {
+      defenceDraftTouched.current = true;
+      return;
+    }
+    if (!(defenceMode && !defending.current && stage === "planning")) return;
+    defenceDraftWaiting.current = defenceChoices;
+    const t = setTimeout(writeDefenceDraft, DRAFT_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [defenceChoices]);
+  useEffect(() => writeDefenceDraft, []);
   const defenceChart = defenceChoices.chart;
   const setDefenceChart = (next: ChartMeasure[]) => setDefenceChoices((c) => ({ ...c, chart: next }));
   const [autoplay, setAutoplay] = useState(false);
@@ -924,6 +947,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     attacker.plan(game);
     initRef.current.ai = attacker;
     setPlanned(true);
+    // Given: the battle's own save carries it from here.
+    defenceDraftWaiting.current = null;
+    clearDefenceDraft();
     pushLog("הפקודה הוצאה — הפלוגה ערוכה לפיה", "info", onlyFor(defenceSide));
     for (const key of noRoom) pushLog(battlePositionNoRoomHe(key, DEPLOY_CLEAR_OF_ENEMY_M), "info", onlyFor(defenceSide));
     handleEndPlanning();
