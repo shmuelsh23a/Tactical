@@ -188,6 +188,19 @@ export function MapView(props: MapViewProps) {
   const dragged = useRef(false);
   const zoomAbout = (at: Point, factor: number) => setView((v) => zoomedView(v, at, factor, width, height));
   const centre = (): Point => ({ x: view.x + view.w / 2, y: view.y + view.h / 2 });
+  // The wheel zooms the map about the pointer, and only that: React's own wheel listener is passive, so the page
+  // under it (which scrolls on a narrow screen) would scroll as well.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = clientToMap(svg, e.clientX, e.clientY);
+      if (p) setView((v) => zoomedView(v, p, e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP, width, height));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, [width, height]);
 
   const selected = units.find((u) => u.id === selectedId) ?? null;
   // Which forces keep their name and strength beside the symbol (`labelledForces`): the selected one first, then the
@@ -283,11 +296,6 @@ export function MapView(props: MapViewProps) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (drag.current = null)}
-        onWheel={(e) => {
-          const svg = svgRef.current;
-          const p = svg ? clientToMap(svg, e.clientX, e.clientY) : null;
-          if (p) zoomAbout(p, e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
-        }}
       >
         <rect x={0} y={0} width={width} height={height} className="map-bg" />
         {/* The ground itself (rules decision 15): shaded relief and contours
