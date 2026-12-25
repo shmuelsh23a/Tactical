@@ -676,19 +676,7 @@ export class ComputerDefender {
    * enemy is in the area or across its trigger line (`DrillTask.engagementArea`).
    */
   plan(g: Game): readonly Point[] {
-    const m = this.measures;
-    if (m) {
-      const extent = this.task.extent;
-      deployBattlePositions(g, this.side, m.battlePositions, this.task.objective, this.drill, {
-        reserves: [...(this.task.reserves ?? [])],
-        ...(m.engagementArea ? { engagementArea: m.engagementArea } : {}),
-        ...(extent ? { extent } : {}),
-      });
-      if (m.engagementArea) this.task.engagementArea = m.engagementArea.map((p) => ({ ...p }));
-      // Its side of the line is the positions' (as set now): the enemy is across it once on that side.
-      const own = g.units.filter((u) => u.side === this.side && u.kind !== "command");
-      if (m.openFireLine && own.length) this.task.openFireLine = phaseLineAlong(m.openFireLine, this.task.objective, mean(own));
-    }
+    if (this.measures) setDefence(g, this.task, this.measures, this.drill);
     // Its alternate positions, where its drill moves to them (decision 120).
     prepareAlternatePositions(g, this.side, this.task.objective, this.drill, [...(this.task.reserves ?? [])], this.task.extent);
     const tubes = tubesOf(g, this.side);
@@ -721,6 +709,25 @@ export class ComputerDefender {
   combat(g: Game, report?: DrillReport): void {
     drillCombat(g, this.task, this.drill, this.state, report);
   }
+}
+
+/**
+ * The defence's order carried out before the battle (the author, 2026-12-24),
+ * by the browser's defender and the harness alike: its platoons set in their
+ * battle positions (`deployBattlePositions`), and `task` given its engagement
+ * area and trigger line, the line's far side the enemy's as the positions
+ * stand once set. `task.objective` is where the attack comes from.
+ */
+export function setDefence(g: Game, task: DrillTask, measures: DefenceMeasures, drill: SquadDrill): void {
+  const extent = task.extent;
+  deployBattlePositions(g, task.side, measures.battlePositions, task.objective, drill, {
+    reserves: [...(task.reserves ?? [])],
+    ...(measures.engagementArea ? { engagementArea: measures.engagementArea } : {}),
+    ...(extent ? { extent } : {}),
+  });
+  if (measures.engagementArea) task.engagementArea = measures.engagementArea.map((p) => ({ ...p }));
+  const own = g.units.filter((u) => u.side === task.side && u.kind !== "command");
+  if (measures.openFireLine && own.length) task.openFireLine = phaseLineAlong(measures.openFireLine, task.objective, mean(own));
 }
 
 /** {@link ComputerDefender} as plain data, for a saved battle. */

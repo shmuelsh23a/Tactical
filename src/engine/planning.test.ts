@@ -3,6 +3,7 @@ import { Game, type GameOptions } from "./game.js";
 import { makeCommandGroup, makeInfantry, makeVehicle } from "./units.js";
 import { detectionChance } from "./combat/detection.js";
 import { replayGame } from "./recording.js";
+import type { MapObject } from "./terrain.js";
 import { stateDigest } from "./digest.js";
 import {
   MAX_REGISTERED_TARGETS_PER_WEAPON,
@@ -237,9 +238,23 @@ describe("a force set in its position before the battle (the defence's order, 20
     expect(stateDigest(replayGame(g.toRecording()))).toBe(stateDigest(g));
   });
 
-  it("is planning only, keeps clear of the enemy, and sets no vehicle", () => {
+  it("takes the cover of a building it is set in, and leaves it behind when set out of one", () => {
+    const house: MapObject = { id: "house", kind: "building", footprint: { shape: "circle", center: { x: 200, y: 0 }, radius: 6 } };
+    const g = new Game({ seed: 3, enforceC2: false, terrain: { objects: [house] } });
+    const r = makeInfantry("R-1", "RED", "squad", { x: 0, y: 0 }, 8);
+    r.baseCover = "partial";
+    g.addUnit(r);
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 0, y: 800 }, 8));
+    g.deployInPosition("R-1", { x: 200, y: 0 }, 0);
+    expect(g.getUnit("R-1").cover).toBe("full");
+    g.deployInPosition("R-1", { x: 0, y: 100 }, 0);
+    expect(g.getUnit("R-1").cover).toBe("partial");
+    expect(stateDigest(replayGame(g.toRecording()))).toBe(stateDigest(g));
+  });
+
+  it("is planning only, keeps clear of the enemy without naming it, and sets no vehicle", () => {
     const g = dug();
-    expect(() => g.deployInPosition("R-1", { x: 0, y: 800 - DEPLOY_CLEAR_OF_ENEMY_M + 1 }, 90)).toThrow(/from the enemy/);
+    expect(() => g.deployInPosition("R-1", { x: 0, y: 800 - DEPLOY_CLEAR_OF_ENEMY_M + 1 }, 90)).toThrow(/from the enemy$/);
     expect(() => g.deployInPosition("R-1", { x: 0, y: Number.NaN }, 90)).toThrow();
     expect(() => g.deployInPosition("R-1", { x: 0, y: 100 }, Number.NaN)).toThrow(/bearing/);
     g.addUnit(makeVehicle("R-TANK", "RED", { x: 50, y: 0 }));

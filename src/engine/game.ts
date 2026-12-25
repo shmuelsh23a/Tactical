@@ -2237,11 +2237,13 @@ export class Game {
     if (unit.kind === "vehicle") throw new Error(`${unitId} is a vehicle: it is not dug in`);
     if (!Number.isFinite(at?.x) || !Number.isFinite(at?.y)) throw new Error(`cannot set ${unitId} at ${JSON.stringify(at)}`);
     if (!Number.isFinite(front)) throw new Error(`${unitId}: its position must face a bearing`);
-    const near = this.units.find((u) => u.side !== unit.side && distance(u.position, at) < DEPLOY_CLEAR_OF_ENEMY_M);
-    if (near) throw new Error(`${unitId}'s position must be at least ${DEPLOY_CLEAR_OF_ENEMY_M} m from the enemy (${near.id})`);
+    // Not which enemy force: a caller may show the message to a side that has not seen it.
+    if (this.units.some((u) => u.side !== unit.side && distance(u.position, at) < DEPLOY_CLEAR_OF_ENEMY_M))
+      throw new Error(`${unitId}'s position must be at least ${DEPLOY_CLEAR_OF_ENEMY_M} m from the enemy`);
     unit.position = { x: at.x, y: at.y };
     unit.front = ((front % 360) + 360) % 360;
-    unit.cover = unit.baseCover;
+    // Its own preparation, or the ground's where that is better (a building), as `placeUnit` gives it.
+    unit.cover = betterCover(unit.baseCover, coverFromObjects(this.terrain, unit.position));
     this.journal({ kind: "deployInPosition", unitId, at: { x: at.x, y: at.y }, front: unit.front });
   }
 

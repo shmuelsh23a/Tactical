@@ -5816,11 +5816,12 @@ on the stated reasoning, still awaiting the author's word.
     - **Measured** (docs/balance.md, *The defence's order*; the browser's
       attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
       the defender won 42.5% with no order. A battle position round its
-      own posts 48.5% (only the command group, outside the outline, moves);
+      own posts 48.5% (only the command group, outside the outline, moves;
+      inside the noise of none);
       on the reverse slope behind the shoulder 42%, and with an engagement
       area on the forward slope below it **55.5%**. An engagement area
       alone on that slope 34%, with the battle position round its posts
-      37.5%, a trigger line alone 36%: the hold costs where the positions
+      37.5%, a trigger line alone 36% (inside the noise): the hold costs where the positions
       look straight down the slope, since the machine guns no longer reach
       out to 800 m at the attacker's scouts, and pays where the positions
       are back from the crest. The order's choices move the battle both
@@ -5839,6 +5840,14 @@ on the stated reasoning, still awaiting the author's word.
         position is prepared behind one's own lines; doctrine gives no
         figure. The check reads where the enemy stands, which the player
         does not see; it says only that the outline is too far forward.
+        **Open (review of f03f3c6):** that is still a leak in the browser —
+        small outlines drawn and checked one by one would find the enemy's
+        start to within 300 m — and the chart's arrows point at the
+        enemy's true centre, as `ComputerDefender` takes the brief's
+        tasking. Doctrine plans a defence on the enemy's likely avenue of
+        approach, not on its positions; reading the scenario's briefed
+        approach instead waits for the author's word on what the brief
+        gives.
       - **The hold at 200 m** is the drill's own, kept as self-defence, so
         an enemy coming another way is not let into the position
         unopposed; a force that fires inside it opens its platoon's fire,

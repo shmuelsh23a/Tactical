@@ -9,7 +9,6 @@ import {
   designateBreachSquads,
   drillCombat,
   drillMovement,
-  phaseLineAlong,
   phaseLinesOnOrder,
   releasePhaseLine,
   type PhaseLineEvent,
@@ -41,7 +40,7 @@ import {
   attackerPlan,
   callAttackerFire,
   callDefenderFire,
-  deployBattlePositions,
+  setDefence,
   tubesOf,
   DOCTRINAL_DEFENDER_TARGETS,
   planDefenderFires,
@@ -356,16 +355,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   // The defence's order first: where it sets its platoons is where the attacker is tasked to (`defenceOrder`).
   const defending = opts.defenceOrder ? defenceMeasures(opts.defenceOrder) : undefined;
   const defenderTask: DrillTask = { side: defender, attacking: false, objective: mean(g.units.filter((u) => u.side === attacker && u.kind !== "command")), reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } };
-  if (defending) {
-    deployBattlePositions(g, defender, defending.battlePositions, defenderTask.objective, defenderDrill, {
-      reserves: reserves ?? [],
-      ...(defending.engagementArea ? { engagementArea: defending.engagementArea } : {}),
-      extent: { width: mapWidth, height: mapHeight },
-    });
-    if (defending.engagementArea) defenderTask.engagementArea = defending.engagementArea;
-    const held = g.units.filter((u) => u.side === defender && u.kind !== "command");
-    if (defending.openFireLine && held.length) defenderTask.openFireLine = phaseLineAlong(defending.openFireLine, defenderTask.objective, mean(held));
-  }
+  if (defending) setDefence(g, defenderTask, defending, defenderDrill);
 
   // The tasking: where the defence is, spoilt by an observer's error from the
   // start line — drawn exactly as the browser tool draws it, so a seed puts

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, makeCommandGroup, makeInfantry, makeMachineGunTeam, pointInPolygon, replayGame, stateDigest, type Point } from "../engine/index.js";
+import { DEPLOY_CLEAR_OF_ENEMY_M, EYE_HEIGHT, Game, distance, makeCommandGroup, makeInfantry, makeMachineGunTeam, pointInPolygon, replayGame, stateDigest, type MapObject, type Point, type Terrain } from "../engine/index.js";
+import { isDeadGround } from "./deadGround.js";
 import { BATTLE_POSITION, ComputerDefender, deployBattlePositions, planDefenderFires } from "./computerSide.js";
 import { DOCTRINAL_DRILL, DrillState, drillCombat, drillMovement, phaseLineAlong, type DrillTask } from "./drill.js";
 import { ORDER_VERSION, battlePositionSpots, drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type DefenceOrder } from "./order.js";
@@ -65,8 +66,8 @@ describe("the defence's order: what it carries out", () => {
 });
 
 /** A platoon of two squads, a gun and its command group, and an enemy 600 m south. */
-function platoon() {
-  const g = new Game({ seed: 3, trackIntel: false, enforceC2: false });
+function platoon(terrain?: Terrain) {
+  const g = new Game({ seed: 3, trackIntel: false, enforceC2: false, ...(terrain ? { terrain } : {}) });
   for (const [id, x] of [["RED-A-1", 0], ["RED-A-2", 100]] as const) {
     const u = makeInfantry(id, "RED", "squad", { x, y: 0 }, 8);
     u.baseCover = "full";
@@ -119,6 +120,28 @@ describe("a battle position: its platoon set in it before the battle, dug in", (
     expect(pointInPolygon(g.getUnit("RED-A-2").position, area)).toBe(true);
   });
 
+  it("moves a force whose post is inside the outline but within 300 m of the enemy, to ground clear of it", () => {
+    const g = platoon();
+    const near = { x: 0, y: 280 };
+    g.addUnit(makeInfantry("BLUE-1-2", "BLUE", "squad", near, 8));
+    const set = deployBattlePositions(g, "RED", { "RED-A": square(-60, -60, 60, 60) }, { x: 50, y: 600 }, DOCTRINAL_DRILL);
+    // The first squad (280 m off) and the gun (284 m) are moved; the command group (333 m) and the far squad stay.
+    expect([...set.keys()].sort()).toEqual(["RED-A-1", "RED-A-2", "RED-A-MG1"]);
+    for (const at of set.values()) expect(distance(at, near)).toBeGreaterThanOrEqual(DEPLOY_CLEAR_OF_ENEMY_M);
+  });
+
+  it("sets no force off the map, and none in a house while the outline has open ground", () => {
+    const g = platoon();
+    const area = square(-200, 100, 40, 250);
+    deployBattlePositions(g, "RED", { "RED-A": area }, { x: 50, y: 600 }, DOCTRINAL_DRILL, { extent: { width: 1000, height: 1000 } });
+    for (const id of ["RED-A-1", "RED-A-2", "RED-A-MG1", "RED-A-HQ"]) expect(g.getUnit(id).position.x, id).toBeGreaterThanOrEqual(0);
+    const house: MapObject = { id: "house", kind: "building", footprint: { shape: "polygon", points: square(-100, 90, 100, 250) } };
+    const built = platoon({ objects: [house] });
+    const set = deployBattlePositions(built, "RED", { "RED-A": square(-100, 100, 100, 300) }, { x: 50, y: 600 }, DOCTRINAL_DRILL);
+    expect(set.size).toBe(4);
+    for (const at of set.values()) expect(pointInPolygon(at, house.footprint.shape === "polygon" ? house.footprint.points : [])).toBe(false);
+  });
+
   it("puts the registered mortar targets in the engagement area, the nearest the positions first", () => {
     const g = new Game({ seed: 3, enforceC2: false, terrain: SCENARIOS.find((s) => s.id === "telAzekaAssault")!.build(1000).game.terrain });
     g.addUnit(makeInfantry("RED-A-1", "RED", "squad", { x: 570, y: 480 }, 8));
@@ -126,6 +149,17 @@ describe("a battle position: its platoon set in it before the battle, dug in", (
     const targets = planDefenderFires(g, "RED", { x: 640, y: 940 }, 1200, 1000, "deadGround", 5, true, [], ea);
     expect(targets.length).toBe(5);
     for (const t of targets) expect(pointInPolygon(t, ea)).toBe(true);
+    // Dead ground first, as without the area: the targets the positions cannot see come before those they can.
+    const query = { terrain: g.terrain, watchers: [{ x: 570, y: 480 }], watcherEye: EYE_HEIGHT.fullCover, reach: Infinity };
+    const dead = targets.map((t) => isDeadGround(query, t));
+    expect(dead.some(Boolean) && dead.some((d) => !d)).toBe(true);
+    expect(dead).toEqual([...dead].sort((a, b) => Number(b) - Number(a)));
+    // And the nearest the positions first among each.
+    const from = (t: Point) => distance(t, { x: 570, y: 480 });
+    for (const kind of [true, false]) {
+      const d = targets.filter((_, i) => dead[i] === kind).map(from);
+      expect(d).toEqual([...d].sort((a, b) => a - b));
+    }
   });
 });
 
@@ -150,6 +184,42 @@ describe("an engagement area opens the defence's fire (ATP 3-21.10 para 3-60)", 
     expect(opened({ engagementArea: ea }, { x: 0, y: 160 })).toEqual({ rifles: DOCTRINAL_DRILL.openFireRange, gun: DOCTRINAL_DRILL.openFireRange, other: DOCTRINAL_DRILL.openFireRange, why: [] });
     // Without the order the gun opens at its own reach, as before.
     expect(opened({}, { x: 0, y: 160 }).gun).toBe(DOCTRINAL_DRILL.machineGuns!.range);
+  });
+
+  it("opens on what the side has seen this turn or last: not on a contact gone stale, nor on an enemy it has not seen", () => {
+    const g = new Game({ seed: 3, trackIntel: true, enforceC2: false });
+    g.addUnit(makeInfantry("RED-A-1", "RED", "squad", { x: 0, y: 0 }, 9));
+    const enemy = g.addUnit(makeInfantry("B", "BLUE", "squad", { x: 0, y: 120 }, 9));
+    // Out of sight, deep in an area of its own, the whole battle: never seen there.
+    g.addUnit(makeInfantry("B-far", "BLUE", "squad", { x: 0, y: 5000 }, 9));
+    const far = square(-200, 4900, 200, 5100);
+    g.beginTurn();
+    // It shows itself by firing: the side has it on its map, seen this turn.
+    g.advanceToPhase("combat");
+    g.fire("B", "RED-A-1", { weapon: "smallArms" });
+    // Into turn 2: closing the turn opens the next.
+    g.advanceToPhase("initiative");
+    g.advanceToPhase("movement");
+    expect(g.turn).toBe(2);
+    expect(g.contactsFor("RED").find((c) => c.unitId === "B")?.lastSeenTurn).toBe(1);
+    expect(g.contactsFor("RED").some((c) => c.unitId === "B-far")).toBe(false);
+    const why: string[] = [];
+    const task = (area: Point[]): DrillTask => ({ side: "RED", attacking: false, objective: { x: 0, y: 700 }, engagementArea: area });
+    drillMovement(g, task(far), DOCTRINAL_DRILL, new DrillState(), { fireOpened: (w) => why.push(w) });
+    expect(why).toEqual([]);
+    // Seen last turn, it is still fresh: the fire opens on it (wide: where it was seen is an estimate).
+    const area = square(-400, 40, 400, 400);
+    drillMovement(g, task(area), DOCTRINAL_DRILL, new DrillState(), { fireOpened: (w) => why.push(w) });
+    expect(why).toEqual(["engagementArea"]);
+    why.length = 0;
+    // Gone from sight, its contact left in the area: a turn later, it is no longer fresh.
+    enemy.position = { x: 0, y: 9000 };
+    g.advanceToPhase("initiative");
+    g.advanceToPhase("movement");
+    expect(g.turn).toBe(3);
+    expect(g.contactsFor("RED").find((c) => c.unitId === "B")?.lastSeenTurn).toBe(1);
+    drillMovement(g, task(area), DOCTRINAL_DRILL, new DrillState(), { fireOpened: (w) => why.push(w) });
+    expect(why).toEqual([]);
   });
 
   it("opens every platoon's fire to its weapons' reach once the enemy is in the area, or across the line", () => {

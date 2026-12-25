@@ -6713,12 +6713,14 @@ those flags.
   to 34% and 42%; and keeping a force whose post is already inside its
   outline where it is brought the posts' cell to 48.5%, the scenario's own
   layout with the platoon's command group (at y 430, outside the drawn
-  outline) moved in behind the squads.
+  outline) moved in behind the squads: +6 over none, inside the noise, so
+  the same battle as far as this measures.
 - **The hold costs on the forward slope.** Holding every weapon to 200 m
   until the enemy is in the area, the machine guns too, gives up their
   800 m reach at the attacker's scouts on the vantage points: an
-  engagement area on the slope below the positions costs 8.5, a trigger
-  line there 6.5. Behind the crest the same area pays 13.5 over the
+  engagement area on the slope below the positions costs 8.5. A trigger
+  line there, 6.5 down, is inside the noise (±6.9): it points the same way
+  and is not shown. Behind the crest the same area pays 13.5 over the
   reverse slope without it: the positions there see the area and little
   beyond it, and the fire opens all at once on an enemy already in it.
 - Read as: the order's choices move the battle both ways, which is what
