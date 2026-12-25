@@ -2467,7 +2467,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         />
       ) : (
       <div className="main">
-        <div className={`map-wrap${insideTabsNow.length && !showHandoff ? " with-tabs" : ""}`}>
+        <div className={`map-wrap${insideTabsNow.length && !showHandoff ? " with-tabs" : ""}${insideTab && !showHandoff ? " inside-open" : ""}`}>
           {/* The data terms ask for this on the map itself, not only in a file header. */}
           <div className="attribution">
             © OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)

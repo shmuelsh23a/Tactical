@@ -517,7 +517,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 /* The battle map's own box: as the map-wrap centred it before, and the column's rest under the tabs. */
 .map-holder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .map-wrap.with-tabs > .map-holder { flex: 1; min-height: 0; height: auto; }
-.inside { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.8rem; overflow-y: auto; }
+.inside { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.8rem 1.8rem; overflow-y: auto; }
+/* (Its foot is kept clear for the map's attribution, which the box carries whichever tab is shown.) */
 .inside-head { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .inside-head button { margin-inline-start: auto; }
 .inside-over { color: var(--accent); font-weight: 600; }
@@ -569,4 +570,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
   .chart-tab { flex-direction: column; flex: none; }
   .chart-map { flex: none; height: min(92vw, 75vh); }
   .chart-palette { width: auto; border-inline-start: none; border-top: 1px solid var(--line); }
+  /* A fight inside, open as a tab: the box grows with its storeys, stacked, and the page scrolls. */
+  .map-wrap.inside-open { height: auto; min-height: min(92vw, 75vh); }
+  .map-wrap.inside-open .inside { overflow-y: visible; flex: none; }
+  .inside-plan { max-height: none; }
 }

@@ -311,7 +311,8 @@ after houses.
      closes it; a side whose men had all left before that minute gets none.
      Put to the author.
    - **Playback**: the minute second by second, the storeys side by side
-     (the ground floor on the right), the men, the rooms taken, each
+     (the ground floor on the right; on a phone's narrow screen stacked,
+     the top storey uppermost), the men, the rooms taken, each
      second's shots and grenades. The engine keeps the frames only when
      asked (`InteriorBattles.playback`, the app's): they read the fight and
      draw nothing, and a battle is the same with them or without

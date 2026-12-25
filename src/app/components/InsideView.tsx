@@ -30,6 +30,19 @@ const stateHe: Record<FrameMan["state"], string> = { in: "בקרב", waiting: "�
 const woundHe: Record<InteriorWound, string> = { light: "פצוע קל", serious: "פצוע קשה", killed: "הרוג" };
 const outcomeHe: Record<InteriorOutcome, string> = { cleared: "המבנה טוהר", repulsed: "ההסתערות נהדפה", standoff: "הקרב נתקע — אין מי שימשיך" };
 
+/** Whether the screen is a phone's: the width the stylesheet's own narrow layout begins at. */
+const NARROW = "(max-width: 760px)";
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const q = window.matchMedia(NARROW);
+    const on = () => setNarrow(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
 export function InsideView(props: Omit<Parameters<typeof InsideScreen>[0], "reader"> & { reader: Side | null }) {
   // Nobody has claimed the screen (a handoff): nothing of the fight is drawn.
   return props.reader ? <InsideScreen {...props} reader={props.reader} /> : null;
@@ -80,9 +93,18 @@ function InsideScreen(props: {
   const attacking = reader === tab.attackerSide;
   const storeys = plan.storeys.length;
   const w = plan.width, h = plan.height;
-  const totalW = storeys * w + (storeys - 1) * GAP;
-  // Right to left, as the page reads: the ground floor on the right.
-  const offsetX = (level: number) => (storeys - 1 - level) * (w + GAP);
+  // A narrow screen (a phone's) stacks the storeys, the top one uppermost, as a section through the house does;
+  // side by side there, each would be a sliver of the screen's width.
+  const stacked = useNarrow();
+  /** A storey's label, under its plan, in cells. */
+  const LABEL = 2.2;
+  /** Stacked, from one storey's top to the next one's: its plan, its label, a gap. */
+  const pitch = h + LABEL + 1;
+  const totalW = stacked ? w : storeys * w + (storeys - 1) * GAP;
+  const totalH = stacked ? storeys * pitch - 1 : h + LABEL;
+  // Side by side, right to left as the page reads: the ground floor on the right.
+  const offsetX = (level: number) => (stacked ? 0 : (storeys - 1 - level) * (w + GAP));
+  const offsetY = (level: number) => (stacked ? (storeys - 1 - level) * pitch : 0);
 
   // The plan's cells, drawn again only when what is known or cleared changes, not every second of the playback.
   const knownKey = [...known].sort().join(",");
@@ -141,9 +163,9 @@ function InsideScreen(props: {
       </div>
       {props.summary && <p className="hint">{props.summary}</p>}
 
-      <svg className="inside-plan" viewBox={`-1 -1 ${totalW + 2} ${h + 3}`} preserveAspectRatio="xMidYMin meet">
+      <svg className="inside-plan" viewBox={`-1 -1 ${totalW + 2} ${totalH + 1}`} preserveAspectRatio="xMidYMin meet">
         {plan.storeys.map((s) => (
-          <g key={s.level} transform={`translate(${offsetX(s.level)} 0)`}>
+          <g key={s.level} transform={`translate(${offsetX(s.level)} ${offsetY(s.level)})`}>
             <text x={w / 2} y={h + 1.6} className="inside-storey" textAnchor="middle">
               {storeyHe(s.level)}
             </text>

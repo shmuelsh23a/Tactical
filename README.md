@@ -6114,6 +6114,23 @@ Still modelled by reasonable assumption (flag if you want them changed):
     makes: the attribution the map already draws has to survive into the
     native UI, and has to be written into every exported file.
 
+  **Begun 2026-12-25: a test APK** (the author: "After that I want to test
+  it in an Android app"). The browser build wrapped as it is in a Capacitor
+  shell (the business plan's *Connectivity* names Capacitor), `android/`,
+  package `app.tactical.wargame`, Android 8 and up. `npm run android:apk`
+  builds a debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`);
+  it needs the Android SDK (platform 37, build-tools 37) at `ANDROID_HOME`
+  or in `android/local.properties`, and JDK 21. Nothing is native yet: no
+  Bluetooth, no store build, no signing key. It runs wholly offline, as
+  the browser build does (the app makes no network call and its maps are
+  bundled; Jev is the harness's commander, in neither). In the WebView a
+  recording saved by the button is not yet written anywhere a player can
+  find (`<a download>` does nothing there); a battle saved in the app's own
+  storage should resume, which is still to be seen on a phone. The script is for a Unix shell: on Windows, run
+  `npx vite build`, `npx cap sync android`, then, in `android`,
+  `gradlew.bat assembleDebug`. The package id is a debug build's: one
+  for a store is the author's to choose, since Play never lets it change.
+
 - **Urban warfare — a design of its own, before any more code** (the
   author, 2026-10-12: "We will deal with urban warfare separately. We need
   to design a whole thing around it. It's a big chunk."). Backlog 23 is its
