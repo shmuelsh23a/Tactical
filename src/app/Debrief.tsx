@@ -28,8 +28,7 @@ import {
 } from "./debriefView.js";
 import { isGone, sideView } from "./hotseat.js";
 import { spread, whatIf, type WhatIf } from "./whatIf.js";
-import { chartOf } from "./chart.js";
-import { chartOnTurn, eventsAgainstOrder, ignoredOnTheChart, orderParagraphsHe, orderShownTo, phaseLineReports, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
+import { eventsAgainstOrder, ignoredOnTheChart, orderMapOnTurn, orderParagraphsHe, orderShownTo, phaseLineReports, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
 import { battleScore } from "./score.js";
 
 /** How many alternate battles a re-roll fights. Cheap: a battle replays in ms. */
@@ -98,18 +97,20 @@ export function Debrief({
   /** OPORD mode: the order the battle was fought by, and what was done against it (decisions 126–132). */
   const opord = useMemo(() => recordedOrder(recording), [recording]);
   /**
-   * The order's battle chart (decision 134), for whoever may read the order: its side's own plan (decision 13). The
-   * boundary as the player last redrew it by the step on screen (step 3), the step's turn.
+   * The order on the map (decision 134), for whoever may read the order: its side's own plan (decision 13). Drawn as
+   * the battle map drew it on the step's turn — the chart and the form's measures, the boundary where grants and
+   * redraws had put it by then (`orderMapOnTurn`).
    */
   const orderChart = useMemo(
     () =>
       opord && opord !== "unreadable" && orderShownTo(opord.order.side, viewpoint === "umpire" ? null : viewpoint, showTruth)
-        ? chartOnTurn(chartOf(opord.order.execution.measures), opord.boundaryRedraws, game.turn)
+        ? orderMapOnTurn(opord, game.turn)
         : [],
     [opord, viewpoint, showTruth, game.turn],
   );
-  /** Of the chart, what an old recording's order held and its battle ignored (`ignoredOnTheChart`): drawn fainter. */
-  const orderChartIgnored = useMemo(() => (opord && opord !== "unreadable" ? ignoredOnTheChart(opord.order) : new Set<string>()), [opord]);
+  /** Of the chart, what an old recording's order held and its battle ignored (`ignoredOnTheChart`): drawn fainter. A file that keeps the map is newer than that rule. */
+  const orderChartIgnored = useMemo(() => (opord && opord !== "unreadable" && !opord.map ? ignoredOnTheChart(opord.order) : new Set<string>()), [opord]);
+  const orderToward = opord && opord !== "unreadable" ? opord.map?.toward : undefined;
   /** The battle's score at its end (decision 108), from the game as the recording left it. */
   const score = useMemo(() => (index === total ? battleScore(game) : undefined), [game, index, total]);
 
@@ -221,7 +222,7 @@ export function Debrief({
             standingOrders={orderOwners.flatMap((u) =>
               orderOverlay(game.standingOrderFor(u.id), u, units),
             )}
-            {...(orderChart.length ? { chart: orderChart, chartIgnored: orderChartIgnored } : {})}
+            {...(orderChart.length ? { chart: orderChart, chartIgnored: orderChartIgnored, ...(orderToward ? { chartToward: orderToward } : {}) } : {})}
             onSelectUnit={noop}
             onFireAt={noop}
             onMoveTo={noop}

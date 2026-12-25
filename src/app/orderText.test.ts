@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { defaultChoices, orderOf } from "./orderForm.js";
 import { IGNORED_THEN_HE } from "./chartText.js";
-import { LANE_HE, POLICY_HE, SECTOR_HE, TASK_HE, chartOnTurn, eventsAgainstOrder, hHourHe, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
+import { LANE_HE, POLICY_HE, REDRAWN_BOUNDARY_NAME_HE, SECTOR_HE, TASK_HE, chartOnTurn, eventsAgainstOrder, hHourHe, orderMapOnTurn, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
 import { ORDER_VERSION, type AnyOrder, type CompanyOrder, type DefenceOrder } from "./order.js";
 
 /**
@@ -172,6 +172,51 @@ describe("the order in the debrief", () => {
     expect(chartOnTurn([drawn, other], redraws, 30)[1]).toMatchObject({ points: redraws[1]!.line, left: ["BLUE-1"], right: [] });
     // The form's boundary is no measure of the chart: the redrawn line is drawn beside the rest.
     expect(chartOnTurn([other], redraws, 9)).toHaveLength(2);
+  });
+
+  it("draws the order on the debrief's map as the battle map drew it on the step's turn: the form's measures, the boundary where it ran (decision 134)", () => {
+    const order = REFERENCE_ORDERS[0]!.order;
+    const boundary = { id: "m2", kind: "boundary" as const, name: "גבול גזרה", points: [{ x: 100, y: 0 }, { x: 100, y: 500 }], left: ["BLUE-1"], right: ["BLUE-2"] };
+    // The form's measures, which the order's own chart does not hold: its objective and limit of advance.
+    const objective = { id: "m1", kind: "objective" as const, name: "יעד", points: [{ x: 0, y: 600 }, { x: 50, y: 600 }, { x: 0, y: 650 }] };
+    const loa = { id: "m3", kind: "limitOfAdvance" as const, name: "קו הגבלה", points: [{ x: -100, y: 700 }, { x: 100, y: 700 }] };
+    const at = (x: number) => ({ line: [{ x, y: 0 }, { x, y: 500 }], left: ["BLUE-1"], right: ["BLUE-2"] });
+    const boundaries = [
+      { turn: 0, ...at(100), redrawn: false },
+      { turn: 7, ...at(140), redrawn: false },
+      { turn: 12, line: [{ x: 160, y: 0 }, { x: 200, y: 500 }], left: ["BLUE-2"], right: ["BLUE-1"], redrawn: true },
+      { turn: 15, line: [{ x: 180, y: 0 }, { x: 220, y: 500 }], left: ["BLUE-2"], right: ["BLUE-1"], redrawn: true },
+    ];
+    const map = { chart: [objective, boundary, loa], toward: { x: 25, y: 620 }, boundaries };
+    const back = recordedOrder({ opord: { order, byIntent: [], map } });
+    expect(back).toMatchObject({ order, map });
+    const recorded = back as Exclude<typeof back, "unreadable" | undefined>;
+    expect(orderMapOnTurn(recorded, 0)).toEqual([objective, boundary, loa]);
+    expect(orderMapOnTurn(recorded, 6)).toEqual([objective, boundary, loa]);
+    // Moved sideways by a grant: the same line, by the same name, where it now runs.
+    expect(orderMapOnTurn(recorded, 7)).toEqual([objective, { ...boundary, points: at(140).line }, loa]);
+    // Redrawn: named as the player redrew it, with its sides as drawn; and moved again since, the same.
+    expect(orderMapOnTurn(recorded, 12)[1]).toEqual({ ...boundary, name: REDRAWN_BOUNDARY_NAME_HE, points: boundaries[2]!.line, left: ["BLUE-2"], right: ["BLUE-1"] });
+    expect(orderMapOnTurn(recorded, 99)[1]!.points).toEqual(boundaries[3]!.line);
+    // The drawing is the debrief's own: a step's map never changes the file's.
+    orderMapOnTurn(recorded, 99)[0]!.points.push({ x: 1, y: 1 });
+    expect(recorded.map!.chart[0]).toEqual(objective);
+    // A file kept before the map was: the order's own chart, with the line the player last redrew.
+    const old = recordedOrder({ opord: { order, byIntent: [], boundaryRedraws: [{ turn: 3, ...at(50) }] } }) as typeof recorded;
+    expect(orderMapOnTurn(old, 4)).toEqual([expect.objectContaining({ kind: "boundary", name: REDRAWN_BOUNDARY_NAME_HE, points: at(50).line })]);
+    // Read as untrusted: every part of it.
+    for (const broken of [
+      { ...map, chart: [{ ...objective, points: [{ x: 0, y: 0 }] }] },
+      { ...map, chart: "yes" },
+      { ...map, toward: { x: "1", y: 2 } },
+      { ...map, boundaries: undefined },
+      { ...map, boundaries: [{ ...boundaries[0]!, redrawn: "no" }] },
+      { ...map, boundaries: [{ ...boundaries[0]!, line: [{ x: 5, y: 5 }, { x: 5, y: 5 }] }] },
+      { ...map, boundaries: [{ ...boundaries[0]!, turn: undefined }] },
+      { ...map, boundaries: [{ ...boundaries[0]!, left: [3] }] },
+      { ...map, boundaries: Array.from({ length: 1001 }, () => boundaries[0]) },
+    ])
+      expect(recordedOrder({ opord: { order, byIntent: [], map: broken } })).toBe("unreadable");
   });
 
   it("keeps the order from the enemy's blind read, and shows it to the umpire, its own side, and the enemy once the truth is up", () => {

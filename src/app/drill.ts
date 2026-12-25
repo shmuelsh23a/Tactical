@@ -2446,6 +2446,15 @@ export interface BoundaryRedrawn {
   platoon?: string;
 }
 
+/** The boundary as it ran from `turn` on, as a line with its sides (`boundaryAsDrawn`); `redrawn` once the player has redrawn it. */
+export interface BoundaryOnTurn {
+  turn: number;
+  line: Point[];
+  left: string[];
+  right: string[];
+  redrawn: boolean;
+}
+
 const copyRedrawn = (r: BoundaryRedrawn): BoundaryRedrawn => ({
   turn: r.turn,
   line: r.line.map((p) => ({ x: p.x, y: p.y })),

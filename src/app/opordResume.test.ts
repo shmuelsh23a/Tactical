@@ -248,6 +248,45 @@ describe("an OPORD battle, saved and resumed", () => {
     expect(back.ordered.boundaryLine()).toEqual(straight.ordered.boundaryLine());
   }, 300_000);
 
+  it("rebuilds the boundary as it ran on every turn, through grants and redraws, for the debrief's map (decision 134)", () => {
+    // A turn's requests granted the game's way, except on REDRAW, when each is answered by drawing the line where the
+    // game suggests; and on UNASKED the line redrawn unasked, 20 m over: the boundary changes all three ways.
+    for (const [choices, REDRAW, UNASKED] of [[CHOICES, 19, 22], [drawnBoundary(), 19, 10]] as const) {
+      const live: { turn: number; line: unknown }[] = [];
+      const mixed: Answer = ({ g, ordered }) => {
+        for (let r = ordered.pendingRequest(g); r; r = ordered.pendingRequest(g)) {
+          if (g.turn >= REDRAW && g.turn < REDRAW + 3) ordered.redraw(g, ordered.suggestedRedraw(g, r.platoon)!, r.platoon);
+          else ordered.answer(g, r.platoon, true);
+        }
+        if (g.turn === UNASKED) {
+          const s = ordered.suggestedRedraw(g)!;
+          ordered.redraw(g, { line: s.line.map((p) => ({ x: p.x + 20, y: p.y })), left: s.left, right: s.right });
+        }
+        live.push({ turn: g.turn, line: ordered.boundaryInForce() });
+      };
+      const END = 162;
+      const b = start(SEED, choices);
+      const first = b.ordered.boundaryInForce();
+      steps(b, 0, END, mixed);
+      const history = b.ordered.boundaryHistory();
+      const answers = b.ordered.boundaryAnswers;
+      // It went all three ways, or the test proves nothing.
+      expect(answers.some((a) => a.granted && !a.redrawn && a.to !== a.from)).toBe(true);
+      expect(answers.some((a) => a.redrawn)).toBe(true);
+      expect(b.ordered.boundaryRedraws.some((r) => r.platoon === undefined)).toBe(true);
+      expect(history[0]).toEqual({ turn: 0, ...first!, redrawn: false });
+      for (const l of live) {
+        const on = history.filter((h) => h.turn <= l.turn).pop()!;
+        expect({ line: on.line, left: on.left, right: on.right }, `turn ${l.turn}`).toEqual(l.line);
+      }
+      expect(history.filter((h) => h.redrawn)[0]!.turn).toBe(b.ordered.boundaryRedraws[0]!.turn);
+      // And the same from a save in the middle: what the file holds is the order and its answers, not the live line.
+      const before = start(SEED, choices);
+      steps(before, 0, UNASKED * 6 + 3, mixed);
+      expect(resume(save(before, choices), choices).ordered.boundaryHistory()).toEqual(before.ordered.boundaryHistory());
+    }
+  }, 300_000);
+
   it("brings back a boundary the player redrew, asked and unasked, and goes on the same (decision 134, step 3)", () => {
     // Every request answered by drawing the line where the game suggests it; and on turn 12 the line redrawn unasked, 20 m over.
     const UNASKED = 12;

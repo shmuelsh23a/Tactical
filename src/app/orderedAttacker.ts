@@ -18,6 +18,7 @@ import {
   redrawBoundary,
   releasePhaseLine,
   type BoundaryAnswer,
+  type BoundaryOnTurn,
   type BoundaryRedrawn,
   type BoundaryRequest,
   type DrillReport,
@@ -294,6 +295,41 @@ export class OrderedAttacker {
   /** The boundary in force as a line with its sides (`boundaryAsDrawn`): for the battle map. Undefined with none. */
   boundaryInForce(): { line: Point[]; left: string[]; right: string[] } | undefined {
     return this.task.boundary ? boundaryAsDrawn(this.task.boundary) : undefined;
+  }
+
+  /**
+   * The boundary as it ran from each turn it changed, for the debrief's map (decision 134): as the order drew it (turn 0),
+   * then after each request granted by the game's sideways move and each line the player redrew. Rebuilt from the order,
+   * the answers and the redraws, the only two ways it changes (`answerBoundaryRequest`, `redrawBoundary`). A turn's
+   * answers come as it opens, a request answered by a redraw in its place among them; a line redrawn unasked comes at a
+   * pause after them. Empty with no boundary.
+   */
+  boundaryHistory(): BoundaryOnTurn[] {
+    let b = orderTask(this.order, this.startLine, this.objective).boundary;
+    if (!b) return [];
+    const out: BoundaryOnTurn[] = [{ turn: 0, ...boundaryAsDrawn(b), redrawn: false }];
+    let redrawn = false;
+    const redraws = [...this.state.boundaryRedraws];
+    const take = (r: BoundaryRedrawn, turn: number) => {
+      redraws.splice(redraws.indexOf(r), 1);
+      b = boundaryOfRedrawn(r, this.startLine);
+      redrawn = true;
+      out.push({ turn, ...boundaryAsDrawn(b), redrawn });
+    };
+    const turns = [...new Set([...this.state.boundaryAnswers.map((a) => a.turn), ...redraws.map((r) => r.turn)])].sort((x, y) => x - y);
+    for (const turn of turns) {
+      for (const a of this.state.boundaryAnswers.filter((x) => x.turn === turn)) {
+        if (a.redrawn) {
+          const r = redraws.find((x) => x.turn === turn && x.platoon === a.platoon);
+          if (r) take(r, turn);
+        } else if (a.granted && a.to !== b.shiftWestM) {
+          b = { ...b, shiftWestM: a.to };
+          out.push({ turn, ...boundaryAsDrawn(b), redrawn });
+        }
+      }
+      for (const r of redraws.filter((x) => x.turn === turn)) take(r, turn);
+    }
+    return out;
   }
 
   /** Every boundary the player redrew, in order (decision 134, step 3). */

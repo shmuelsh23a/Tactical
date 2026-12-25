@@ -1820,11 +1820,20 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // OPORD mode: the order as written, and what was done by the intent where it said nothing (decision 126),
     // beside the actions that replay the battle; the debrief shows it (`orderText.ts`, `recordedOrder`).
     // The defence's order, once given, the same way (decision 134, step 4): it asks nothing in the battle, so it is the order alone.
-    const file = ordered.current
-      ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers, boundaryRedraws: ordered.current.boundaryRedraws, phaseLines: ordered.current.phaseLineEvents } }
-      : defending.current && defenceOrder
-        ? { ...recording, opord: { order: defenceOrder } }
-        : recording;
+    // With it, the order as the battle map drew it (decision 134): the form's measures and the chart, and the boundary
+    // as it ran from each turn it changed, so the debrief's map draws on each step what the player's map drew then.
+    const extent = { width: scn.mapWidth, height: scn.mapHeight };
+    const attack = ordered.current;
+    const file =
+      attack
+        ? (() => {
+            const boundaries = attack.boundaryHistory();
+            const map = orderPlaces ? { map: { chart: battleChart(orderPlaces, orderChoices, extent, boundaries[0]), toward: orderPlaces.objective, boundaries } } : {};
+            return { ...recording, opord: { order: attack.order, byIntent: attack.notes, boundaryRequests: attack.boundaryAnswers, boundaryRedraws: attack.boundaryRedraws, phaseLines: attack.phaseLineEvents, ...map } };
+          })()
+        : defending.current && defenceOrder
+          ? { ...recording, opord: { order: defenceOrder, map: { chart: defenceChart, toward: defending.current.snapshot().objective, boundaries: [] } } }
+          : recording;
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

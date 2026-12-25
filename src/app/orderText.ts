@@ -4,9 +4,9 @@ import {
   type Phase,
   type Side,
 } from "../engine/index.js";
-import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type PhaseLineEvent, type SectorHalf } from "./drill.js";
+import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryOnTurn, type BoundaryRedrawn, type PhaseLineEvent, type SectorHalf } from "./drill.js";
 import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
-import { chartOf, chartRefusals, underDirection, type ChartMeasure } from "./chart.js";
+import { chartOf, chartRefusals, isChart, underDirection, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
 import { AXIS_COMPANY_HE, IGNORED_THEN_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
@@ -338,7 +338,25 @@ export interface RecordedOrder {
   boundaryRedraws: BoundaryRedrawn[];
   /** What happened at the order's phase lines (decision 134, step 4); none in a battle saved before it. */
   phaseLines: PhaseLineEvent[];
+  /** The order as the battle map drew it, for the debrief's map (decision 134); absent in a battle saved before it. */
+  map?: RecordedMap;
 }
+
+/**
+ * The order as the battle map drew it once it was given (`battleChart`): the
+ * chart and the form's own measures, the boundary as the order drew it, and
+ * the boundary as it ran from each turn it changed (`boundaryHistory`), so the
+ * debrief's map draws on every step what the player's map drew on that turn.
+ */
+export interface RecordedMap {
+  chart: ChartMeasure[];
+  /** Where the chart's arrows point: the objective, as on the battle map. */
+  toward?: { x: number; y: number };
+  boundaries: BoundaryOnTurn[];
+}
+
+/** The most boundaries a file may hold: far more than a battle's turns could change it (a request at most every few turns a platoon). */
+const MAX_BOUNDARIES = 1000;
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x);
@@ -370,6 +388,16 @@ const isRedrawn = (r: unknown) =>
   isNames(r.left) &&
   isNames(r.right) &&
   (r.platoon === undefined || typeof r.platoon === "string");
+
+const isBoundaryOnTurn = (b: unknown) =>
+  isObject(b) && typeof b.redrawn === "boolean" && isRedrawn({ turn: b.turn, line: b.line, left: b.left, right: b.right });
+const isRecordedMap = (m: unknown) =>
+  isObject(m) &&
+  isChart(m.chart) &&
+  (m.toward === undefined || isPlace(m.toward)) &&
+  Array.isArray(m.boundaries) &&
+  m.boundaries.length <= MAX_BOUNDARIES &&
+  m.boundaries.every(isBoundaryOnTurn);
 
 const isText = (v: unknown) => typeof v === "string";
 const optionalText = (v: unknown) => v === undefined || isText(v);
@@ -453,6 +481,7 @@ function readRecordedOrder(
     return "unreadable";
   if (!Array.isArray(phaseLines) || !phaseLines.every(isPhaseLineEvent))
     return "unreadable";
+  if (o.map !== undefined && !isRecordedMap(o.map)) return "unreadable";
   // Worded once here, inside `recordedOrder`'s guard, so the panel's own wording cannot throw.
   orderParagraphsHe(order);
   return {
@@ -461,6 +490,7 @@ function readRecordedOrder(
     boundaryRequests: boundaryRequests as BoundaryAnswer[],
     boundaryRedraws: boundaryRedraws as BoundaryRedrawn[],
     phaseLines,
+    ...(o.map !== undefined ? { map: o.map as unknown as RecordedMap } : {}),
   };
 }
 
@@ -485,6 +515,34 @@ export function chartOnTurn(chart: readonly ChartMeasure[], redraws: readonly Bo
     right: [...last.right],
   };
   return [...chart.filter((m) => m.kind !== "boundary"), line];
+}
+
+/**
+ * The order on the debrief's map at `turn` (decision 134): as the battle map
+ * drew it then — the chart and the form's measures, with the boundary as it
+ * ran from the last change by that turn, named as the player redrew it once
+ * they have. A file saved before the map was kept draws the order's own chart
+ * alone, with the line the player last redrew (`chartOnTurn`).
+ */
+export function orderMapOnTurn(recorded: RecordedOrder, turn: number): ChartMeasure[] {
+  const map = recorded.map;
+  if (!map) return chartOnTurn(chartOf(recorded.order.execution.measures), recorded.boundaryRedraws, turn);
+  const now = map.boundaries.filter((b) => b.turn <= turn).pop();
+  if (!now) return map.chart.map((m) => ({ ...m }));
+  const at = map.chart.findIndex((m) => m.kind === "boundary");
+  const was = at >= 0 ? map.chart[at] : undefined;
+  const line: ChartMeasure = {
+    id: was?.id ?? "boundary",
+    kind: "boundary",
+    name: now.redrawn ? REDRAWN_BOUNDARY_NAME_HE : (was?.name ?? ""),
+    points: now.line.map((p) => ({ x: p.x, y: p.y })),
+    left: [...now.left],
+    right: [...now.right],
+  };
+  const out = map.chart.map((m) => ({ ...m }));
+  if (at >= 0) out.splice(at, 1, line);
+  else out.push(line);
+  return out;
 }
 
 /** One thing done against the order, for the debrief. */
