@@ -5911,22 +5911,24 @@ on the stated reasoning, still awaiting the author's word.
       ⚠️ Ours: the edge's middle, for want of a drawn avenue; the
       computer's own defence, under no order, still takes the attacker's
       start line, as the harness always has.
-135. ⚠️ **A squad that could not be told to bound goes at its next chance**
-    (ours, 2026-12-25; balance.md, *A bound missed for the order cycle*).
-    Squads in contact take turns, half bounding while half overwatch, and a
-    squad far from its headquarters takes a new order only every second or
-    third turn (the פו"ש interval). Where its chances fell on its overwatch
-    turns it was told to hold every time and refused every bound, and never
-    set off: a whole platoon sat on its start line for a battle. Now a
-    squad whose bound was refused for the order cycle bounds when it next
-    may be told, whatever the alternation says (`DrillState.missedBound`,
-    kept in a saved battle). ATP 3-21.10 (2026) para 2-20: "The unit moves
-    by bounds. One element is always halted in position to overwatch
-    another element while it moves" — a platoon whose every squad is
-    halted is no longer bounding. Doctrine says nothing of an order that
-    cannot reach the element due to bound; going at the next chance is
-    ours.
-
+135. ⚠️ **A hold a force already has is not given again** (ours,
+    2026-12-25; balance.md, *A bound missed for the order cycle*). Squads
+    in contact take turns, half bounding while half overwatch, and
+    platoons bounding by platoon take turns the same way; a squad far from
+    its headquarters takes a new order only every second or third turn
+    (the פו"ש interval). The drill told a holding squad to hold again every
+    turn, and the order spent its cycle: where its chances fell on its
+    holding turns it was told to hold every time and refused every bound,
+    and never set off — a whole platoon sat on its start line for a
+    battle. Now a hold it already has (no destination, no target, no hold
+    of fire, no withdrawal) is not given again, and its chance is left for
+    its next bound; squads on one cycle still take turns (a first fix,
+    bounding at the next chance whatever the turn, had two such squads
+    bound together with nobody in overwatch). ATP 3-21.10 (2026) para
+    2-20: "The unit moves by bounds. One element is always halted in
+    position to overwatch another element while it moves." Doctrine says
+    nothing of an order that cannot reach the element due to bound; how
+    the drill spends its orders is ours.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

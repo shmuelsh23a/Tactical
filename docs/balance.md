@@ -6634,26 +6634,31 @@ Found in a battle trace: on Tel Azeka, seed 1053, plan A, platoon 1 never
 left its start line though it was unhurt and in command. Its squads were
 400 m from their platoon headquarters, so each took a new order every
 second turn (the פו"ש interval). The drill has squads in contact take turns,
-half bounding while half overwatch, and each squad's chances fell on its
-overwatch turns: told to hold every time, refused every bound. (Not, as
-first guessed, a bound snapped back into the cover it stood in: the bound's
-end was 50 m ahead each time.) **Fixed** (⚠️ ours, decision 135): a squad
-due to bound that could not be told goes at its next chance.
+half bounding while half overwatch, and told a holding squad to hold again
+each turn; that order spent its cycle, and each squad's chances fell on its
+holding turns: told to hold every time, refused every bound. (Not, as
+first guessed, a bound snapped back into the cover it stood in: the
+bound's end was 50 m ahead each time.) **Fixed** (⚠️ ours, decision 135):
+a hold the squad already has is not given again, so its chance is left for
+its next bound. The same cures the lock between platoons bounding by
+platoon. A first fix — bound at the next chance whatever the turn — was
+reviewed out: two squads on one cycle then bounded together, nobody in
+overwatch, which none of the figures below can see; a test now holds them
+to taking turns.
 
 `jev-sim --scenario telAzekaAssault --opord ref:<plan> --tally --seed 1000
 --n 200`, before and after; a difference's ±8.6 at 200.
 
 | Plan | Won before | Won after | Men down after |
 |---|---|---|---|
-| A | 75.0% | 76.5% | 11.4–10.7 |
-| B | 48.5% | 49.5% | 12.7–9.6 |
-| D | 50.0% | 51.5% | 12.1–9.1 |
+| A | 75.0% | 77.0% | 11.4–10.7 |
+| B | 48.5% | 49.5% | 12.8–9.6 |
+| D | 50.0% | 53.0% | 12.0–9.1 |
 
-- **Inside the noise everywhere**, a point or so up on each plan.
-- **Plan A, battle by battle**: 41 of the 200 play differently (any squad
-  that misses a bound now goes a turn sooner) and 13 change hands, 8 to
-  the attacker and 5 to the defender. Seed 1053 is one of the 8 (held on
-  turn 51 → won on turn 41).
+- **Inside the noise everywhere**, one to three points up.
+- **Plan A, battle by battle**: 43 of the 200 play differently and 12
+  change hands, 7 to the attacker and 5 to the defender. Seed 1053 is one
+  of the 7 (held on turn 51 → won on turn 36).
 - **A platoon whose every squad ends within 5 m of where it began**: 1
   battle of the 200 before (seed 1053), none after.
 

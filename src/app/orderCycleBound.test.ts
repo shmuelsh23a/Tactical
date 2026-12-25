@@ -4,18 +4,25 @@ import type { CompanyOrders } from "./company.js";
 import { DOCTRINAL_DRILL, DrillState, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
 
 /**
- * A squad whose order cycle is out of step with its bounding (ours,
- * 2026-12-25). Squads in contact take turns, bounding on one turn and
- * overwatching on the next; a squad 400 m from its headquarters may be given
- * a new order only every second turn (the פו"ש interval). With its chances
- * falling on its overwatch turns it was told to hold every time and refused
- * every bound, and never set off: a whole platoon sat on its start line for
- * the battle (seed 1053 on Tel Azeka, reference order A).
+ * Squads whose order cycle is out of step with their bounding (decision 135,
+ * ours, 2026-12-25). Squads in contact take turns, bounding on one turn and
+ * holding in overwatch on the next; a squad 400 m from its headquarters may
+ * be given a new order only every second turn (the פו"ש interval). Told to
+ * hold again on its holding turns, it spent its chance on an order that
+ * changed nothing and was refused the bound that followed, every time: a
+ * whole platoon sat on its start line for the battle (seed 1053 on Tel
+ * Azeka, reference order A). A hold it already has is no longer given again.
  */
 const drill: SquadDrill = { ...DOCTRINAL_DRILL, fireTeams: undefined };
 const OBJECTIVE: Point = { x: 0, y: 600 };
-const company: CompanyOrders = { scouts: new Map(), scoutsLieUp: true, hold: false, waitAt: new Map(), fallBackTo: { x: 0, y: 0 } };
-const task: DrillTask = { side: "BLUE", attacking: true, objective: OBJECTIVE, company };
+const company = (over: Partial<CompanyOrders> = {}): CompanyOrders => ({
+  scouts: new Map(),
+  scoutsLieUp: true,
+  hold: false,
+  waitAt: new Map(),
+  fallBackTo: { x: 0, y: 0 },
+  ...over,
+});
 
 function nextMovement(g: Game) {
   g.advanceToPhase("summary");
@@ -23,30 +30,63 @@ function nextMovement(g: Game) {
   g.advanceToPhase("movement");
 }
 
-describe("a squad whose order cycle falls on its overwatch turns", () => {
-  it("bounds at its next chance, and gets forward", () => {
-    const g = new Game({ seed: 3, trackIntel: false, enforceC2: true });
-    const start: Point = { x: -30, y: 200 };
-    const us = g.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", start, 9));
-    g.addUnit(makeCommandGroup("BLUE-HQ", "BLUE", "platoon", { x: -30, y: -200 }, 3));
-    g.addUnit(makeInfantry("RED-A-1", "RED", "squad", { x: 150, y: 330 }, 9));
-    g.beginTurn();
-    nextMovement(g);
-    nextMovement(g); // turn 3: a lone squad overwatches on odd turns, and is told so
-    expect(g.turn % 2).toBe(1);
-    expect(g.canReceiveOrders(us.id)).toBe(true);
+/** Squads 400 m in front of their headquarters (one order in two turns), an enemy in sight; at turn 3's movement. */
+function field(squads: [string, Point][]) {
+  const g = new Game({ seed: 3, trackIntel: false, enforceC2: true });
+  for (const [id, at] of squads) g.addUnit(makeInfantry(id, "BLUE", "squad", at, 9));
+  g.addUnit(makeCommandGroup("BLUE-HQ", "BLUE", "platoon", { x: -20, y: -200 }, 3));
+  g.addUnit(makeInfantry("RED-A-1", "RED", "squad", { x: 150, y: 330 }, 9));
+  g.beginTurn();
+  nextMovement(g);
+  nextMovement(g);
+  return g;
+}
 
-    const state = new DrillState();
+/** Each squad's metres moved, turn by turn, over `turns` turns of the drill. */
+function play(g: Game, task: DrillTask, ids: string[], turns: number): number[][] {
+  const state = new DrillState();
+  const out: number[][] = [];
+  for (let t = 0; t < turns; t++) {
+    const before = ids.map((id) => ({ ...g.getUnit(id).position }));
+    drillMovement(g, task, drill, state);
+    out.push(ids.map((id, k) => Math.hypot(g.getUnit(id).position.x - before[k]!.x, g.getUnit(id).position.y - before[k]!.y)));
+    nextMovement(g);
+  }
+  return out;
+}
+
+describe("squads whose order cycle falls on their holding turns (decision 135)", () => {
+  it("a lone squad bounds when it may next be told, and gets forward", () => {
+    const g = field([["BLUE-1-1", { x: -30, y: 200 }]]);
+    expect(g.turn % 2).toBe(1); // a lone squad holds on odd turns
     // Turns 3 to 7: its headquarters, coming up behind, is still over 300 m back, so the cycle stays one order in two.
-    for (let t = 0; t < 5; t++) {
-      drillMovement(g, task, drill, state);
-      nextMovement(g);
-    }
-    // Every second turn it may be told something: it bounds then, rather than being told to hold again.
-    expect(Math.hypot(g.getUnit(us.id).position.x - start.x, g.getUnit(us.id).position.y - start.y)).toBeGreaterThan(50);
-    // …having missed its bounds while the cycle had not come round.
-    expect([...state.missedBound.keys()]).toEqual([us.id]);
-    // …which a saved battle keeps.
-    expect([...DrillState.restore(state.snapshot()).missedBound]).toEqual([...state.missedBound]);
+    const moved = play(g, { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company() }, ["BLUE-1-1"], 5);
+    expect(moved.reduce((n, [m]) => n + m!, 0)).toBeGreaterThan(50);
+  });
+
+  it("two squads on one cycle still take turns: never both bounding at once, and each bounds at its next chance", () => {
+    const g = field([
+      ["BLUE-1-1", { x: -30, y: 200 }],
+      ["BLUE-1-2", { x: 10, y: 200 }],
+    ]);
+    const moved = play(g, { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company() }, ["BLUE-1-1", "BLUE-1-2"], 6);
+    expect(moved.filter(([a, b]) => a! > 1 && b! > 1)).toEqual([]);
+    // Each has had its bound within four turns (two of its order turns), not only once its headquarters has come up.
+    for (const k of [0, 1]) expect(moved.slice(0, 4).reduce((n, m) => n + m[k]!, 0)).toBeGreaterThan(40);
+  });
+
+  it("two platoons bounding by turns, each one squad: never both at once, and each bounds at its next chance", () => {
+    const g = field([
+      ["BLUE-1-1", { x: -30, y: 200 }],
+      ["BLUE-2-1", { x: 10, y: 200 }],
+    ]);
+    const platoonOf = new Map([
+      ["BLUE-1-1", "BLUE-1"],
+      ["BLUE-2-1", "BLUE-2"],
+    ]);
+    const moved = play(g, { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company({ boundByPlatoon: true, platoonOf }) }, ["BLUE-1-1", "BLUE-2-1"], 6);
+    expect(moved.filter(([a, b]) => a! > 1 && b! > 1)).toEqual([]);
+    // Each has had its bound within four turns (two of its order turns), not only once its headquarters has come up.
+    for (const k of [0, 1]) expect(moved.slice(0, 4).reduce((n, m) => n + m[k]!, 0)).toBeGreaterThan(40);
   });
 });
