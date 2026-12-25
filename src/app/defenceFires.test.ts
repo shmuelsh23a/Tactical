@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game, makeInfantry, makeMachineGunTeam, replayGame, stateDigest, type Point } from "../engine/index.js";
-import { ComputerAttacker, ComputerDefender, DOCTRINAL_DEFENDER_TARGETS, setDefence, withTargetReferencePoints, type ComputerSnapshot } from "./computerSide.js";
+import { Game, makeCommandGroup, makeInfantry, makeMachineGunTeam, replayGame, stateDigest, type Point } from "../engine/index.js";
+import { ComputerAttacker, ComputerDefender, DOCTRINAL_DEFENDER_TARGETS, callDefenderFire, planRoles, setDefence, withTargetReferencePoints, type ComputerSnapshot } from "./computerSide.js";
+import { drawnOnlyWhyHe } from "./chartText.js";
 import { defaultDefenceChoices } from "./defenceForm.js";
 import { buildActivations } from "./hotseat.js";
 import { DOCTRINAL_DRILL, DrillState, drillCombat, type DrillTask } from "./drill.js";
@@ -99,6 +100,74 @@ describe("target reference points in the defender's fire plan", () => {
   });
 });
 
+describe("a target reference point never takes the plan's final protective fire or priority target", () => {
+  /** A RED squad 90 m from a foe that is firing on it: inside the lift, as the assault closes. */
+  function closing() {
+    const g = new Game({ seed: 3, trackIntel: true, enforceC2: false, fireSupport: { RED: [{ weapon: "lightMortar", missions: 8, roundsForEffect: 10, tubes: 2 }] } });
+    g.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 0, y: -400 }));
+    const own = g.addUnit(makeInfantry("RED-1-1", "RED", "squad", { x: 0, y: 160 }, 9));
+    const foe = g.addUnit(makeInfantry("B", "BLUE", "squad", { x: 0, y: 250 }, 9));
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    g.fire(foe.id, own.id, { weapon: "smallArms" });
+    g.advanceToPhase("summary");
+    g.advanceToPhase("targeting");
+    return g;
+  }
+
+  it("is held off our own men as a planned target, where the plan found only one target of its own", () => {
+    // The plan's one target far off; the player's point on the foe, beside our own squad.
+    const plan = [{ x: 900, y: 900 }];
+    const targets = withTargetReferencePoints(plan, [{ x: 0, y: 250 }], DOCTRINAL_DEFENDER_TARGETS);
+    expect(planRoles(plan)).toBe(1);
+    // Held as a planned target: the foe is fired on only as one firing on us (immediate suppression), as with no point there.
+    expect(callDefenderFire(closing(), "RED", targets, false, [], planRoles(plan))).toBe("suppress");
+    expect(callDefenderFire(closing(), "RED", plan)).toBe("suppress");
+    // Taken by its place, as before the roles were the plan's, it was the priority target, fired on with our men 90 m off.
+    expect(callDefenderFire(closing(), "RED", targets)).toBe("priority");
+    // And with no plan at all, the first point would have been the final protective fire.
+    expect(callDefenderFire(closing(), "RED", withTargetReferencePoints([], [{ x: 0, y: 250 }], 5))).toBe("fpf");
+    expect(callDefenderFire(closing(), "RED", withTargetReferencePoints([], [{ x: 0, y: 250 }], 5), false, [], 0)).toBe("suppress");
+  });
+
+  it("keeps the roles in a saved battle: a plan of one target in a small engagement area, and the points after it", () => {
+    const built = listing.build(1000);
+    const approach = briefedApproach(listing.approach!, built.mapWidth, built.mapHeight);
+    const order = defence([
+      { kind: "battlePosition", name: "BP1", platoon: "RED-A", area: square(450, 340, 680, 430) },
+      { kind: "engagementArea", name: "EA1", area: square(540, 620, 640, 700) },
+      TRP(560, 390),
+      TRP(600, 820),
+    ]);
+    const company = new ComputerDefender(built.game, "RED", { ...built, approach }, DOCTRINAL_DRILL, defenceMeasures(order));
+    const targets = company.plan(built.game);
+    expect(targets.slice(1)).toEqual([{ x: 560, y: 390 }, { x: 600, y: 820 }]);
+    const snap = company.snapshot();
+    expect(snap.roles).toBe(1);
+    expect(ComputerDefender.restore(built.game, snap, built).snapshot()).toEqual(snap);
+    // A plan of two or more: the first two are the roles, and the snapshot says nothing more.
+    const wide = new ComputerDefender(listing.build(1000).game, "RED", { ...built, approach }, DOCTRINAL_DRILL, defenceMeasures(defence([TRP(600, 820)])));
+    wide.plan(listing.build(1000).game);
+    expect(wide.snapshot().roles).toBeUndefined();
+  });
+});
+
+describe("the defence's sectors, a platoon each", () => {
+  it("takes one sector for each of two platoons", () => {
+    const two = defence([SECTOR("RED-A"), SECTOR("RED-B", square(0, 0, 100, 100))]);
+    expect(validateOrder(two, ["RED-A", "RED-B"])).toEqual([]);
+    expect(drawnOnlyMeasures(two)).toEqual([]);
+    expect(Object.keys(defenceMeasures(two).sectors ?? {})).toEqual(["RED-A", "RED-B"]);
+  });
+
+  it("says why a second point or sector is drawn only in the defence's words, not the attack's", () => {
+    expect(drawnOnlyWhyHe("targetReferencePoint", "defend")).toContain(`${TRPS_IN_DEFENCE}`);
+    expect(drawnOnlyWhyHe("targetReferencePoint", "defend")).toContain("בהגנה");
+    expect(drawnOnlyWhyHe("sectorOfFire", "defend")).toBeDefined();
+    expect(drawnOnlyWhyHe("sectorOfFire", "attack")).toBeUndefined();
+  });
+});
+
 describe("a sector of fire in the defence", () => {
   /** A defending squad of RED-A; a rifle squad to its west, a machine gun to its east, both in reach. */
   function field() {
@@ -152,5 +221,9 @@ describe("a sector of fire in the defence", () => {
     expect(parseSession(JSON.stringify(session(snap))).opordDefence?.defender.sectors).toEqual(snap.sectors);
     expect(() => parseSession(JSON.stringify(session({ ...snap, sectors: { "RED-A": [{ x: 0, y: 0 }] } })))).toThrow(SessionError);
     expect(() => parseSession(JSON.stringify(session({ ...snap, sectors: [] })))).toThrow(SessionError);
+    // Its fire roles, as a file may say them: no more than two, nor than it has targets.
+    expect(parseSession(JSON.stringify(session({ ...snap, roles: 1 }))).opordDefence?.defender.roles).toBe(1);
+    for (const roles of [3, -1, 0.5, "1"]) expect(() => parseSession(JSON.stringify(session({ ...snap, roles }))), String(roles)).toThrow(SessionError);
+    expect(() => parseSession(JSON.stringify(session({ ...snap, targets: [{ x: 1, y: 1 }], roles: 2 })))).toThrow(SessionError);
   });
 });

@@ -45,6 +45,7 @@ import {
   DEFENDER_TARGETS,
   DOCTRINAL_DEFENDER_TARGETS,
   planDefenderFires,
+  planRoles,
   withTargetReferencePoints,
   placeCaches,
   prepareAlternatePositions,
@@ -389,27 +390,28 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
     for (const w of tubesOf(g, attacker)) for (const t of [...planned, ...trps]) g.registerTarget(attacker, w, t);
   }
   const legacyFire = opts.fire.legacyFirePlan ?? false;
-  // The defence's order's target reference points among them, as the browser's defender takes them (`withTargetReferencePoints`).
-  const defenderTargets =
+  // The defence's order's target reference points among them, as the browser's defender takes them (`withTargetReferencePoints`);
+  // with no plan of its own (`defenderFirePlan: false`), the points alone: the order is never dropped.
+  const defenderPlan =
     opts.defenderFirePlan !== false && tubesOf(g, defender).length
-      ? withTargetReferencePoints(
-          planDefenderFires(
-            g,
-            defender,
-            // Where the defence takes the attack to come from: the start line, or under its order the brief's edge (`defenderTask`).
-            defenderTask.objective,
-            mapWidth,
-            mapHeight,
-            opts.defenderFirePlan === "open" ? "open" : "deadGround",
-            legacyFire ? undefined : DOCTRINAL_DEFENDER_TARGETS,
-            !legacyFire && !!defenderDrill.fireInDepth,
-            reserves ?? [],
-            defenderTask.engagementArea,
-          ),
-          defending?.targetReferencePoints,
-          legacyFire ? DEFENDER_TARGETS : DOCTRINAL_DEFENDER_TARGETS,
+      ? planDefenderFires(
+          g,
+          defender,
+          // Where the defence takes the attack to come from: the start line, or under its order the brief's edge (`defenderTask`).
+          defenderTask.objective,
+          mapWidth,
+          mapHeight,
+          opts.defenderFirePlan === "open" ? "open" : "deadGround",
+          legacyFire ? undefined : DOCTRINAL_DEFENDER_TARGETS,
+          !legacyFire && !!defenderDrill.fireInDepth,
+          reserves ?? [],
+          defenderTask.engagementArea,
         )
       : [];
+  const defenderRoles = planRoles(defenderPlan);
+  const defenderTargets = tubesOf(g, defender).length
+    ? withTargetReferencePoints(defenderPlan, defending?.targetReferencePoints, legacyFire ? DEFENDER_TARGETS : DOCTRINAL_DEFENDER_TARGETS)
+    : [];
   for (const w of tubesOf(g, defender)) for (const t of defenderTargets) g.registerTarget(defender, w, t);
   // Its alternate positions, where its drill moves to them (decision 120).
   prepareAlternatePositions(g, defender, defenderTask.objective, defenderDrill, reserves ?? [], { width: mapWidth, height: mapHeight });
@@ -530,7 +532,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       result.missions[attacker] = attackerFire.missions;
       result.smoke[attacker] = attackerFire.smoke;
     }
-    const defenderCall = callDefenderFire(g, defender, defenderTargets, legacyFire, state.movingUnderFire(g, defender));
+    const defenderCall = callDefenderFire(g, defender, defenderTargets, legacyFire, state.movingUnderFire(g, defender), defenderRoles);
     if (defenderCall) result.missions[defender]++;
     // On its plan: a registered target, the FPF and the priority target among them (decision 93).
     if (defenderCall === "plan" || defenderCall === "fpf" || defenderCall === "priority") result.defenderPlanned++;

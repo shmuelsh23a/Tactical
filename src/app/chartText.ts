@@ -5,6 +5,7 @@ import { REFERENCE_DRILL } from "./drill.js";
 import { PD_OFF_LINE_M, TRPS_A_COMPANY, TRPS_IN_DEFENCE, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "./order.js";
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { ADJUSTMENT_RADIUS_M } from "../engine/index.js";
+import { LIFT_AT_M } from "./computerSide.js";
 
 /**
  * The battle chart's words (decision 134), Hebrew only for now. The measures'
@@ -163,7 +164,7 @@ export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
     "המחלקה מוצבת בעמדה לפני הקרב, חפורה. כוח שעמדתו המוכנה כבר בתוכה נשאר בה; המקלעים והכיתות — על הקרקע הצופה אל שטח ההשמדה, העתודה ומפקדת המחלקה — מאחור. עמדה אחת לכל מחלקה.",
   engagementArea: `המטרות הרשומות של המרגמות בתוכו. הפלוגה מחזיקה באש — כל כוח יורה רק על אויב עד ${REFERENCE_DRILL.openFireRange} מ' ממנו — עד שאויב שנראה נמצא בתוכו, ואז כל המחלקות פותחות באש יחד, כל נשק עד טווחו. אחד לפלוגה.`,
   triggerLine: "אויב שנראה חוצה את הקו — כל המחלקות פותחות באש יחד, כמו בכניסה לשטח ההשמדה. קו אחד לפלוגה, בלי אמצעי ובלי מחלקה.",
-  targetReferencePoint: `נרשמת לפני הקרב כמטרה מתוכננת לכל אמצעי הירי העקיף, אחרי אש ההגנה הסופית והמטרה בעדיפות: אש עד ${ADJUSTMENT_RADIUS_M} מ' ממנה נופלת מיד לאפקט, בלי תיקון. עד ${TRPS_IN_DEFENCE} לפלוגה.`,
+  targetReferencePoint: `נרשמת לפני הקרב כמטרה מתוכננת לכל אמצעי הירי העקיף, אחרי אש ההגנה הסופית והמטרה בעדיפות, במקום המטרות האחרונות של תוכנית האש: אש עד ${ADJUSTMENT_RADIUS_M} מ' ממנה נופלת מיד לאפקט, בלי תיקון — כשכוחותינו רחוקים ממנה ${LIFT_AT_M} מ' לפחות. עד ${TRPS_IN_DEFENCE} לפלוגה.`,
   sectorOfFire: "גזרת האש הראשית של המחלקה היא קו המתאר: כל עוד יש בה אויב בטווח, המחלקה יורה עליו קודם; כל השאר — משנית. אחת לכל מחלקה.",
 };
 

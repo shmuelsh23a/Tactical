@@ -539,9 +539,11 @@ export function callDefenderFire(
   registered: readonly Point[] = [],
   legacy = false,
   moving: readonly Point[] = [],
+  /** How many of `registered`, from the first, are its final protective fire and priority target (`planRoles`). */
+  roles = planRoles(registered),
 ): DefenderCall | undefined {
   if (!mortarFree(g, side)) return undefined;
-  if (!legacy) return callDoctrinalDefenderFire(g, side, registered, moving);
+  if (!legacy) return callDoctrinalDefenderFire(g, side, registered, moving, roles);
   const tube = tubesOf(g, side).find((w) => tubeFree(g, side, w))!;
   const view = sideView(g, side);
   const own = view.units.filter((u) => u.side === side && u.kind !== "command" && !u.neutralized);
@@ -571,9 +573,12 @@ export function callDefenderFire(
   return "nearest";
 }
 
-function callDoctrinalDefenderFire(g: Game, side: Side, registered: readonly Point[], moving: readonly Point[] = []): DefenderCall | undefined {
+function callDoctrinalDefenderFire(g: Game, side: Side, registered: readonly Point[], moving: readonly Point[], roles: number): DefenderCall | undefined {
   const tubes = tubesOf(g, side);
-  const [fpf, priority, ...planned] = registered;
+  // The roles are the plan's alone: a point the player drew is a planned target, held off our own men, wherever it stands in the list.
+  const fpf = roles >= 1 ? registered[0] : undefined;
+  const priority = roles >= 2 ? registered[1] : undefined;
+  const planned = registered.slice(Math.min(roles, 2));
   // The reserves are held on its lightest tube: the company's own section.
   const reserveTube = tubes[0];
   const held = (w: string): number =>
@@ -652,6 +657,8 @@ export class ComputerDefender {
   private readonly task: DrillTask;
   private state = new DrillState();
   private targets: Point[] = [];
+  /** How many of {@link targets}, from the first, its plan made its final protective fire and priority target. */
+  private roles = 0;
 
   constructor(
     g: Game,
@@ -685,6 +692,7 @@ export class ComputerDefender {
       objective: { ...this.task.objective },
       reserves: [...(this.task.reserves ?? [])],
       targets: this.targets.map((t) => ({ ...t })),
+      ...(this.roles !== planRoles(this.targets) ? { roles: this.roles } : {}),
       drill: this.state.snapshot(),
       ...(this.task.engagementArea ? { engagementArea: this.task.engagementArea.map((p) => ({ ...p })) } : {}),
       ...(this.task.openFireLine ? { openFireLine: structuredClone(this.task.openFireLine) } : {}),
@@ -697,6 +705,7 @@ export class ComputerDefender {
     const ai = new ComputerDefender(g, snap.side, { ...ground, reserves: snap.reserves }, drill);
     ai.task.objective = { ...snap.objective };
     ai.targets = snap.targets.map((t) => ({ ...t }));
+    ai.roles = snap.roles ?? planRoles(ai.targets);
     ai.state = DrillState.restore(snap.drill);
     if (snap.engagementArea) ai.task.engagementArea = snap.engagementArea.map((p) => ({ ...p }));
     if (snap.openFireLine) ai.task.openFireLine = structuredClone(snap.openFireLine);
@@ -717,29 +726,27 @@ export class ComputerDefender {
     prepareAlternatePositions(g, this.side, this.task.objective, this.drill, [...(this.task.reserves ?? [])], this.task.extent);
     const tubes = tubesOf(g, this.side);
     if (!tubes.length) return [];
-    this.targets = withTargetReferencePoints(
-      planDefenderFires(
-        g,
-        this.side,
-        this.task.objective,
-        this.ground.mapWidth,
-        this.ground.mapHeight,
-        "deadGround",
-        DOCTRINAL_DEFENDER_TARGETS,
-        !!this.drill.fireInDepth,
-        [...(this.task.reserves ?? [])],
-        this.task.engagementArea,
-      ),
-      this.measures?.targetReferencePoints,
+    const plan = planDefenderFires(
+      g,
+      this.side,
+      this.task.objective,
+      this.ground.mapWidth,
+      this.ground.mapHeight,
+      "deadGround",
       DOCTRINAL_DEFENDER_TARGETS,
+      !!this.drill.fireInDepth,
+      [...(this.task.reserves ?? [])],
+      this.task.engagementArea,
     );
+    this.roles = planRoles(plan);
+    this.targets = withTargetReferencePoints(plan, this.measures?.targetReferencePoints, DOCTRINAL_DEFENDER_TARGETS);
     for (const w of tubes) for (const t of this.targets) g.registerTarget(this.side, w, t);
     return this.targets;
   }
 
   /** The targeting phase: a mortar mission, if it has one to call (doctrine's, decision 93). */
   targeting(g: Game): DefenderCall | undefined {
-    return callDefenderFire(g, this.side, this.targets, false, this.state.movingUnderFire(g, this.side));
+    return callDefenderFire(g, this.side, this.targets, false, this.state.movingUnderFire(g, this.side), this.roles);
   }
 
   movement(g: Game, report?: DrillReport): void {
@@ -787,8 +794,19 @@ function defenceSectors(attackFrom: Point, areas: Readonly<Record<string, readon
  * the plan as it was.
  */
 export function withTargetReferencePoints(plan: readonly Point[], trps: readonly Point[] | undefined, count: number): Point[] {
+  // The plan's final protective fire and priority target keep their places: the points go after them, never into them (`planRoles`).
   if (!trps?.length) return [...plan];
   return [...plan.slice(0, 2), ...trps, ...plan.slice(2)].slice(0, count).map((p) => ({ ...p }));
+}
+
+/**
+ * How many of a defender plan's targets, from the first, are its final
+ * protective fire and its priority target: the first two, or as many as it
+ * found. Fixed when the plan is made, so a drawn point that follows a plan
+ * of fewer is never one of them (`withTargetReferencePoints`).
+ */
+export function planRoles(plan: readonly Point[]): number {
+  return Math.min(2, plan.length);
 }
 
 /** {@link ComputerDefender} as plain data, for a saved battle. */
@@ -797,6 +815,8 @@ export interface ComputerSnapshot {
   objective: Point;
   reserves: string[];
   targets: Point[];
+  /** How many of `targets` are its final protective fire and priority target, where that is not the first two of them (`planRoles`). */
+  roles?: number;
   drill: DrillStateSnapshot;
   /** The defence's order's engagement area and trigger line, as its drill reads them; absent without one. */
   engagementArea?: Point[];

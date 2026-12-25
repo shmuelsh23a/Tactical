@@ -1394,7 +1394,7 @@ export function orderProblemHe(p: OrderProblem): string {
             : p.kind === "sectorOfFire"
               ? `${kind} בהגנה: רק גזרה משורטטת במפת הקרב`
               : p.kind === "targetReferencePoint"
-                ? `${kind} בהגנה: רק נקודה משורטטת במפת הקרב`
+                ? `${kind}: רק נקודה משורטטת במפת הקרב`
                 : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
     onlyOneCheckpoint: () => "נקודת ציון אחת שהמשחק מציע, או נקודות משורטטות כמסלול — לא שתיהן",
     oneObjective: () => "יעד אחד לפלוגה, לעת עתה",

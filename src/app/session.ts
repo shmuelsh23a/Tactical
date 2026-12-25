@@ -130,6 +130,8 @@ function isComputerSnapshot(c: unknown): boolean {
   if (c.openFireLine !== undefined && !isLimitLine(c.openFireLine)) return false;
   // Its sectors of fire (2026-12-25): an outline a platoon.
   if (c.sectors !== undefined && !(isObject(c.sectors) && Object.values(c.sectors).every((a) => Array.isArray(a) && a.length >= 3 && a.every(isPoint)))) return false;
+  // How many of its targets are its final protective fire and priority target: never more than it has, or than two.
+  if (c.roles !== undefined && !(Number.isInteger(c.roles) && (c.roles as number) >= 0 && (c.roles as number) <= Math.min(2, (c.targets as unknown[]).length))) return false;
   return isDrillSnapshot(c.drill);
 }
 

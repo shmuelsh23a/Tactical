@@ -5792,7 +5792,12 @@ on the stated reasoning, still awaiting the author's word.
       secondary ("Rifle platoons orient on their respective sectors of
       fire", ATP 3-21.10 para 3-37). Both are carried by a saved battle
       (`ComputerSnapshot.targets`, `.sectors`) and planned alike by the
-      browser's defender and the harness (`setDefence`) Measured (docs/balance.md,
+      browser's defender and the harness (`withTargetReferencePoints`,
+      `setDefence`). The final protective fire and the priority target are
+      the plan's own, whatever it found: where it found fewer than two (a
+      small engagement area), a point is still a planned target, fired on
+      only with our own men 100 m clear of it, never one of those two
+      (`planRoles`, kept in a save as `roles`). Measured (docs/balance.md,
       2026-12-25; 400 battles a cell) on the reverse slope's cells: three
       points 37.5% (37% without), 44% with the engagement area (47%
       without), a sector over it 45%: none past the noise.
