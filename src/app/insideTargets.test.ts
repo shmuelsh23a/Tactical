@@ -89,17 +89,22 @@ describe("the enemy fought inside, on the map (decision 98)", () => {
 });
 
 describe("the map's targets for the selected force, with why not (the UX pass, 2026-12-25)", () => {
-  it("marks a target its shot was refused at this turn, with the reason, for that force only and until the turn ends", () => {
+  it("marks a target its shot was just refused at, with the reason, for that force and weapon only, until anything happens", () => {
     const g = new Game({ seed: 1, enforceC2: false });
     const b1 = g.addUnit(makeInfantry("B1", "BLUE", "squad", { x: 0, y: 0 }, 8));
     const b2 = g.addUnit(makeInfantry("B2", "BLUE", "squad", { x: 50, y: 0 }, 8));
     const r1 = g.addUnit(makeInfantry("R1", "RED", "squad", { x: 0, y: 300 }, 8));
     const shots = new RefusedShots();
-    shots.record(g.turn, b1.id, r1.id, "no line of sight");
-    expect([...untargetableFor(g, b1, "fire", [r1], shots)]).toEqual([["R1", "אין קו ראייה — נבדק כבר בתור זה"]]);
-    expect(untargetableFor(g, b2, "fire", [r1], shots).size).toBe(0);
+    const now = g.recordedActions;
+    shots.record(now - 1, now, true, b1.id, "smallArms", r1.id, "no line of sight");
+    expect([...untargetableFor(g, b1, "fire", [r1], shots, "smallArms")]).toEqual([["R1", "אין קו ראייה — נבדק זה עתה"]]);
+    expect(untargetableFor(g, b2, "fire", [r1], shots, "smallArms").size).toBe(0);
+    expect(untargetableFor(g, b1, "fire", [r1], shots, "sustainedMg").size).toBe(0);
     // An assault is not a shot: it is tried for itself.
-    expect(untargetableFor(g, b1, "assault", [r1], shots).size).toBe(0);
-    expect(untargetableFor(g, b1, "fire", [r1], new RefusedShots()).size).toBe(0);
+    expect(untargetableFor(g, b1, "assault", [r1], shots, "smallArms").size).toBe(0);
+    // Anything recorded since — here a force put on the map — and it may be tried again.
+    g.addUnit(makeInfantry("B3", "BLUE", "squad", { x: 100, y: 0 }, 8));
+    expect(g.recordedActions).toBe(now + 1);
+    expect(untargetableFor(g, b1, "fire", [r1], shots, "smallArms").size).toBe(0);
   });
 });

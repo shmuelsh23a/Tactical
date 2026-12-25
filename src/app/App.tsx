@@ -286,6 +286,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [tick, force] = useReducer((x: number) => x + 1, 0);
   /** The shots the engine refused this turn, firer and target (`RefusedShots`): not offered again. */
   const refusedShots = useRef(new RefusedShots());
+  /** The weapon a click on an enemy fires with: a vehicle's main gun or its coaxial one, a squad's small arms. */
+  const shotWeapon = (u: Unit) => (u.kind !== "vehicle" ? "smallArms" : weapon === "sustainedMg" ? "sustainedMg" : "tankRound");
   const logIdRef = useRef(resume ? Math.max(0, ...resume.ui.log.map((e) => e.id)) : 0);
   const [log, setLog] = useState<LogEntry[]>(() => resume ? resume.ui.log : [
     {
@@ -1626,9 +1628,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const target = game.units.find((u) => u.id === enemyId);
     if (!target) return;
     // Tried this turn and refused: answered from what the firer was told then, not offered again (`RefusedShots`).
-    const refused = combatAction === "fire" ? refusedShots.current.why(game.turn, selectedOwn.id, target.id) : undefined;
+    const refused =
+      combatAction === "fire" ? refusedShots.current.why(game.recordedActions, selectedOwn.id, shotWeapon(selectedOwn), target.id) : undefined;
     if (refused !== undefined) {
-      pushLog(`${selectedOwn.name} → ${target.name}: ${reasonHe(refused)} (נבדק כבר בתור זה)`, "fire", onlyFor(viewingSide));
+      pushLog(`${selectedOwn.name} → ${target.name}: ${reasonHe(refused)} (נבדק זה עתה)`, "fire", onlyFor(viewingSide));
       return;
     }
 
@@ -1637,6 +1640,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       return;
     }
 
+    // Kept to say so next time, until anything else happens (`RefusedShots`).
+    const before = game.recordedActions;
+    const firer = selectedOwn;
+    const remember = (at: number, r: { reason?: string; coveringFire: readonly unknown[] }, w: string) =>
+      refusedShots.current.record(at, game.recordedActions, r.coveringFire.length === 0, firer.id, w, target.id, r.reason);
     try {
       // Line of sight is left to the engine, which checks the shot against the
       // smoke on the map.
@@ -1644,7 +1652,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       // fire small arms, the only table that is theirs (decision 25).
       if (selectedOwn.kind === "vehicle" && weapon !== "sustainedMg") {
         const round = game.fireExplosive("tankRound", selectedOwn.id, target.id);
-        if (!round.fired) refusedShots.current.record(game.turn, selectedOwn.id, target.id, round.reason);
+        if (!round.fired) remember(before, round, "tankRound");
         logTankRound(selectedOwn, target, round);
       } else {
         // Cover is the engine's business: it knows what the target is behind,
@@ -1652,7 +1660,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         const r = game.fire(selectedOwn.id, target.id, {
           weapon: selectedOwn.kind === "vehicle" ? "sustainedMg" : "smallArms",
         });
-        if (!r.fired) refusedShots.current.record(game.turn, selectedOwn.id, target.id, r.reason);
+        if (!r.fired) remember(before, r, selectedOwn.kind === "vehicle" ? "sustainedMg" : "smallArms");
         // Its grenadiers fire with its rifles (rules decision 45), as a
         // simulated squad's do — only inside the rifle grenade's reach.
         if (logFire(selectedOwn, target, r) && selectedOwn.kind === "infantry") logGrenadiers(selectedOwn, target);
@@ -2316,7 +2324,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               staleContactIds={staleIds}
               reportSpreads={spreads}
               awaitingOrderIds={awaitingOrders}
-              untargetable={enginePhase === "combat" ? untargetableFor(game, selectedOwn, combatAction, visibleUnits, refusedShots.current) : undefined}
+              untargetable={enginePhase === "combat" ? untargetableFor(game, selectedOwn, combatAction, visibleUnits, refusedShots.current, selectedOwn ? shotWeapon(selectedOwn) : "smallArms") : undefined}
               assaultReach={
                 enginePhase === "combat" && combatAction === "assault" && selectedOwn && !game.interior.inFight(selectedOwn.id)
                   ? ASSAULT_RANGE_M

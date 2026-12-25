@@ -1657,6 +1657,15 @@ export class Game {
   }
 
   /**
+   * How many actions the game has recorded: it changes with every move, shot,
+   * order and phase, refused ones included, so a caller can tell that nothing
+   * has happened since it last looked.
+   */
+  get recordedActions(): number {
+    return this.actions.length;
+  }
+
+  /**
    * Snapshot this game as a replayable recording — seed plus the action log.
    * Feed it to {@link replayGame} to reconstruct the game exactly.
    */

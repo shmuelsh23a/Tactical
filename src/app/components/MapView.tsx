@@ -89,7 +89,7 @@ interface MapViewProps {
   reportSpreads?: ReadonlyMap<string, number>;
   /** Friendly forces that cannot manoeuvre this turn for want of orders (C2). */
   awaitingOrderIds: Set<string>;
-  /** Enemies the selected force cannot fire at or assault, each with why in Hebrew: a fight inside (decision 98), or a shot refused this turn (`RefusedShots`). Not marked as targets. */
+  /** Enemies the selected force cannot fire at or assault, each with why in Hebrew: a fight inside (decision 98), or a shot just refused (`RefusedShots`). Not marked as targets. */
   untargetable?: ReadonlyMap<string, string>;
   /** Assault reach (metres) to ring the selected force with, when assaulting. */
   assaultReach: number | null;

@@ -29,7 +29,7 @@ const NONE: ReadonlySet<string> = new Set();
 /**
  * The enemies the selected force may not take on now, each with why in Hebrew,
  * for the map: those a fight inside rules out (`untargetableInside`), and,
- * firing, those its shot was refused at this turn (`RefusedShots`).
+ * firing, those its shot with `weapon` was just refused at (`RefusedShots`).
  */
 export function untargetableFor(
   game: Game,
@@ -37,9 +37,10 @@ export function untargetableFor(
   action: "fire" | "assault",
   enemies: readonly { id: string; side: Side }[],
   refused: RefusedShots,
+  weapon: string,
 ): ReadonlyMap<string, string> {
   const out = new Map<string, string>();
   for (const id of untargetableInside(game, selected, action, enemies)) out.set(id, "הכוח הנבחר נלחם בתוך מבנה");
-  if (selected && action === "fire") for (const [id, why] of refused.of(game.turn, selected.id)) if (!out.has(id)) out.set(id, `${reasonHe(why)} — נבדק כבר בתור זה`);
+  if (selected && action === "fire") for (const [id, why] of refused.of(game.recordedActions, selected.id, weapon)) if (!out.has(id)) out.set(id, `${reasonHe(why)} — נבדק זה עתה`);
   return out;
 }

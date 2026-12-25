@@ -165,7 +165,7 @@
     },
     {
       "id": "RED-MG1",
-      "name": "חולית מקלע 1",
+      "name": "חולית מקלע 1/ב'",
       "side": "RED",
       "kind": "infantry",
       "mediumMg": true,
@@ -177,7 +177,7 @@
     },
     {
       "id": "RED-MG2",
-      "name": "חולית מקלע 2",
+      "name": "חולית מקלע 2/ב'",
       "side": "RED",
       "kind": "infantry",
       "mediumMg": true,
@@ -189,7 +189,7 @@
     },
     {
       "id": "RED-HQ",
-      "name": "חפ\"ק מ\"מ",
+      "name": "חפ\"ק מ\"מ ב'",
       "side": "RED",
       "kind": "command",
       "echelon": "platoon",

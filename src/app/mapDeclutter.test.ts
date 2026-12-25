@@ -19,8 +19,8 @@ describe("which forces keep their text on the map", () => {
     expect(selected.has("a")).toBe(false);
   });
 
-  it("keeps one label in a stack of squads in a house", () => {
-    expect(labelledForces([at("a", 0, 0), at("b", 0, 12), at("c", 4, 25)]).size).toBeLessThanOrEqual(1);
+  it("labels nobody in a stack of squads in a house, each name crossing another's frame, but the selected one", () => {
+    expect(labelledForces([at("a", 0, 0), at("b", 0, 12), at("c", 4, 25)]).size).toBe(0);
     expect([...labelledForces([at("b", 0, 12), at("a", 0, 0), at("c", 4, 25)], "b")]).toEqual(["b"]);
   });
 

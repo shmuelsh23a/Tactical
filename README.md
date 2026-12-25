@@ -6354,9 +6354,12 @@ Each is intended to be an independent, toggleable module:
       new (`sameStandingOrder`); the force's card says how far it moved
       this turn.
     - ✅ **A shot refused** (out of sight, out of range) is remembered for
-      that firer and target until the turn ends: the map no longer offers
+      that firer, weapon and target until anything else happens (the next
+      recorded action: another shot, which may draw an answering one onto
+      the map, a move, an order, the phase's end): the map no longer offers
       the target (its tooltip says why) and a second click is answered from
-      memory (`RefusedShots`, `untargetableFor`). The map is not asked ahead
+      memory (`RefusedShots`, `untargetableFor`). A tank's main gun is not
+      refused because its coaxial gun was. The map is not asked ahead
       whether a mark can be seen: that would read the enemy's true place
       (rules decision 13).
     - ✅ **No two forces of the two sides share a name** (a test holds every
@@ -6364,7 +6367,9 @@ Each is intended to be an independent, toggleable module:
       carry its platoon's letter, as its larger scenarios already did
       ("חולית מקלע 1/א'", "חפ\"ק מ\"מ א'"); RED's company headquarters,
       where both sides have one, is "חפ\"ק מ\"פ (אדום)" (ours: RED's
-      company has no designation in its scenarios).
+      company has no designation in its scenarios). Set in the scenario specs
+      (`tools/scenarios/*.json`) and regenerated. A battle saved before
+      replays its own recording, old names and all.
     - ✅ **Names drawn over names on the map**: where forces stand too close
       for their symbols' text (a start line, a squad stacked in a house),
       a force's name and strength are drawn only where they cross no other

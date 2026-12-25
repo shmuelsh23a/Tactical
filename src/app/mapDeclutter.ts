@@ -4,7 +4,7 @@ import type { Point } from "../engine/index.js";
  * Which forces' symbols keep their text on the map (the UX pass, 2026-12-25:
  * names were drawn over names on a start line, and over a squad stacked in a
  * house). At the map's symbol size (`renderUnitSymbol`, 30) a symbol's name
- * runs about 120 m to the left of the force and its strength about 25 m to
+ * runs about 146 m to the left of the force and its strength about 25 m to
  * the right, on the line of its centre; its frame is about 48 m across.
  */
 export const LABEL_LEFT = 146;
