@@ -9,6 +9,7 @@ import {
   describeStandingOrder,
   reasonHe,
   recordingExtent,
+  refusedShotsHe,
   unitNames,
 } from "./debriefText.js";
 
@@ -271,5 +272,27 @@ describe("a shot in the timeline", () => {
     expect(text).not.toMatch(/[→←]/);
     const blast = { kind: "fireExplosive", attackerId: "A", targetId: "B", weaponKey: "tankRound", opts: {} } as unknown as Parameters<typeof describeAction>[0];
     expect(describeAction(blast, names)).toContain("חולית מקלע 2/1 יורה על חולית מקלע 1/א'");
+  });
+});
+
+/**
+ * The battle log's run of "אין קו ראייה" lines (handoff, 2026-12-25): a
+ * computer-played phase wrote one for every force whose shot was refused.
+ * Told once a reason, each force named once.
+ */
+describe("the shots an activation could not take", () => {
+  it("are one line a reason, naming each force once, in the order they tried", () => {
+    const lines = refusedShotsHe([
+      { name: "כיתה 1", reason: "no line of sight" },
+      { name: "מקלע 1", reason: "no line of sight" },
+      { name: "כיתה 2", reason: "out of range" },
+      { name: "כיתה 1", reason: "no line of sight" },
+      { name: "כיתה 3", reason: "no line of sight" },
+    ]);
+    expect(lines).toEqual(["כיתה 1, מקלע 1, כיתה 3: אין קו ראייה", "כיתה 2: מחוץ לטווח"]);
+  });
+  it("reads as the old line when one force alone was refused, and says nothing when none was", () => {
+    expect(refusedShotsHe([{ name: "כיתה 1", reason: "no line of sight" }])).toEqual(["כיתה 1: אין קו ראייה"]);
+    expect(refusedShotsHe([])).toEqual([]);
   });
 });

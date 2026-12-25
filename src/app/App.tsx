@@ -81,6 +81,7 @@ import {
   moraleStateHe,
   suppressionHe,
   reasonHe,
+  refusedShotsHe,
   recordingDriftNote,
   recordingLoadFailed,
   sectorWorthHe,
@@ -1700,6 +1701,23 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     force();
   }
 
+  /**
+   * A shot not taken: the firer's own bookkeeping (decisions 13, 17). While a
+   * computer activation plays, it is held and told once for the activation,
+   * one line a reason (`refusedShotsHe`), rather than a line a force.
+   */
+  const heldRefusals = useRef<{ side: Side; name: string; reason?: string }[] | null>(null);
+  function tellRefusal(firer: Unit, reason?: string) {
+    if (heldRefusals.current) heldRefusals.current.push({ side: firer.side, name: firer.name, ...(reason ? { reason } : {}) });
+    else pushLog(`${firer.name}: ${reasonHe(reason)}`, "fire", onlyFor(firer.side));
+  }
+  /** Tell what was held, and go back to holding for whoever held before (`outer`), or to telling at once. */
+  function flushRefusals(outer: typeof heldRefusals.current) {
+    const held = heldRefusals.current ?? [];
+    heldRefusals.current = outer;
+    for (const s of SIDES) for (const line of refusedShotsHe(held.filter((r) => r.side === s))) pushLog(line, "fire", onlyFor(s));
+  }
+
   /** A tank round or an RPG, worded for both sides. */
   function logTankRound(
     firer: Unit,
@@ -1711,7 +1729,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const rpg = weapon === "rpgVsArmor";
     // A shot that was never taken is the firer's own bookkeeping; a round
     // going downrange is an exchange both sides are in (decisions 13, 17).
-    if (!r.fired) pushLog(`${firer.name}: ${reasonHe(r.reason)}`, "fire", onlyFor(by));
+    if (!r.fired) tellRefusal(firer, r.reason);
     else if (!r.hit)
       pushLog(
         `${firer.name} ירה ${rpg ? "RPG" : r.rounds && r.rounds > 1 ? `${r.rounds} פגזים` : "פגז"} — החטאה`,
@@ -1739,7 +1757,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const by = firer.side;
     logCoveringFire(r.coveringFire);
     if (!r.fired) {
-      pushLog(`${firer.name}: ${reasonHe(r.reason)}`, "fire", onlyFor(by));
+      tellRefusal(firer, r.reason);
       return false;
     }
     // The two readers are told different things, and not just in tone.
@@ -2042,6 +2060,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     };
     // The order's trigger lines its targeting finds crossed (decision 134, step 4): its own side's to know.
     const crossedBefore = side === ordered.current ? ordered.current.triggerLineEvents.length : 0;
+    const outerRefusals = heldRefusals.current;
+    heldRefusals.current = [];
     try {
       if (phase === "targeting") side.targeting(game);
       else if (phase === "movement") side.movement(game, report);
@@ -2051,6 +2071,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       // activation rather than leaving the turn half-advanced.
       console.error(err);
       pushLog(`המחשב: ${(err as Error).message}`, "info", onlyFor(side.side));
+    } finally {
+      flushRefusals(outerRefusals);
     }
     if (side === ordered.current)
       for (const e of ordered.current.triggerLineEvents.slice(crossedBefore)) pushLog(triggerLineEventHe(e, LIFTED_CLEAR_M), "info", onlyFor(side.side));

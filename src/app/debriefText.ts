@@ -154,6 +154,23 @@ export function friendlyRiskHe(names: readonly string[]): string {
 }
 
 /**
+ * The shots an activation's forces could not take, one line a reason, the
+ * forces named once each in the order they tried: a computer-played phase
+ * otherwise wrote a "X: אין קו ראייה" line for every one of them (handoff,
+ * 2026-12-25). For the firer's own side only, as each line was.
+ */
+export function refusedShotsHe(refused: readonly { name: string; reason?: string }[]): string[] {
+  const byReason = new Map<string, string[]>();
+  for (const { name, reason } of refused) {
+    const said = reasonHe(reason);
+    const names = byReason.get(said) ?? [];
+    if (!names.includes(name)) names.push(name);
+    byReason.set(said, names);
+  }
+  return [...byReason].map(([said, names]) => `${names.join(", ")}: ${said}`);
+}
+
+/**
  * Why an action or an order came to nothing, in Hebrew. Shared by the live log
  * and the debrief so a refusal reads the same in both — the engine's reasons
  * are English identifiers and are never shown raw.
