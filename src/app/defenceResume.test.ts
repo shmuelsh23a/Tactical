@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { telAzekaAssaultListing as listing } from "./scenarios/telAzekaAssault.js";
 import { ComputerAttacker, ComputerDefender, battlePositionsWithoutRoom } from "./computerSide.js";
 import { REFERENCE_DRILL, type DrillReport } from "./drill.js";
@@ -6,11 +6,11 @@ import { buildActivations } from "./hotseat.js";
 import { briefedApproach, briefedObjective } from "./planning.js";
 import { defenceMeasures } from "./orderTask.js";
 import { drawnOnlyIds, type ChartMeasure } from "./chart.js";
-import { defaultDefenceChoices, defenceOrderOf, defencePlatoons, isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
+import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defencePlatoons, isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
 import { validateOrder } from "./order.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
-import { distance, stateDigest, type Game } from "../engine/index.js";
-import { SCENARIOS, findScenario } from "./scenario.js";
+import { Game, distance, stateDigest } from "../engine/index.js";
+import { SCENARIOS, findScenario, offersOrder } from "./scenario.js";
 
 /**
  * The defence's order in the browser (the author, 2026-12-24: "Tel Azeka,
@@ -168,6 +168,12 @@ describe("the defender's brief: the direction the attack comes from, not where t
     }
   });
 
+  it("is the only way the defence's order is offered: on a scenario whose brief names the edge, and only there", () => {
+    for (const s of SCENARIOS) expect(offersOrder(s, "opordDefend"), s.id).toBe(offersOrder(s, "opord") && s.approach !== undefined);
+    expect(SCENARIOS.filter((s) => offersOrder(s, "opordDefend")).map((s) => s.id)).toEqual(["telAzekaAssault", "telAzekaAssault2"]);
+    expect(offersOrder({ ...findScenario("telAzekaAssault")!, approach: undefined }, "opordDefend")).toBe(false);
+  });
+
   it("is the middle of the edge it names", () => {
     expect(briefedApproach("north", 1200, 1000)).toEqual({ x: 600, y: 0 });
     expect(briefedApproach("south", 1200, 1000)).toEqual({ x: 600, y: 1000 });
@@ -180,8 +186,11 @@ describe("the defender's brief: the direction the attack comes from, not where t
     const approach = briefedApproach(listing.approach!, built.mapWidth, built.mapHeight);
     const order = defenceOrderOf(CHOICES, listing.id, "RED");
     expect(new ComputerDefender(built.game, "RED", { ...built, approach }, REFERENCE_DRILL, defenceMeasures(order)).snapshot().objective).toEqual(approach);
+    // Its own, under no order: the attacker's start line, the brief read as the harness always read it.
+    const blue = built.game.units.filter((u) => u.side === "BLUE" && u.kind !== "command");
     const own = new ComputerDefender(built.game, "RED", { ...built, approach }, REFERENCE_DRILL).snapshot().objective;
-    expect(own).not.toEqual(approach);
+    expect(own.x).toBeCloseTo(blue.reduce((a, u) => a + u.position.x, 0) / blue.length, 9);
+    expect(own.y).toBeCloseTo(blue.reduce((a, u) => a + u.position.y, 0) / blue.length, 9);
   });
 
   it("checks the order without the enemy, and finds a position with no room only when it is given", () => {
@@ -191,8 +200,17 @@ describe("the defender's brief: the direction the attack comes from, not where t
     // RED-A's outline drawn over the attacker's start line: the check, blind to it, passes; the deployment finds no room.
     const forward = { id: "f", kind: "battlePosition", name: "עמדת קרב 1", platoon: "RED-A", points: square(560, 900, 700, 960) } as ChartMeasure;
     const order = defenceOrderOf({ ...CHOICES, chart: [forward] }, listing.id, "RED");
-    expect(validateOrder(order, defencePlatoons(g, "RED"))).toEqual([]);
+    // The planning screen's check passes it; the headless check, which may read the truth, refuses it.
+    expect(defencePlanningProblems(order, defencePlatoons(g, "RED"))).toEqual([]);
+    const enemy = g.units.filter((u) => u.side === "BLUE").map((u) => u.position);
+    expect(validateOrder(order, defencePlatoons(g, "RED"), undefined, undefined, enemy).map((p) => p.code)).toEqual(["battlePositionForward"]);
     expect(battlePositionsWithoutRoom(g, "RED", defenceMeasures(order).battlePositions, extent)).toEqual(["RED-A"]);
+    // And what it reports is what the deployment does: the platoon is not moved.
+    const set = vi.spyOn(Game.prototype, "deployInPosition");
+    const approach = briefedApproach(listing.approach!, built.mapWidth, built.mapHeight);
+    new ComputerDefender(g, "RED", { ...built, approach }, REFERENCE_DRILL, defenceMeasures(order)).plan(g);
+    expect(set.mock.calls.filter(([id]) => String(id).startsWith("RED-A"))).toEqual([]);
+    set.mockRestore();
     expect(battlePositionsWithoutRoom(g, "RED", defenceMeasures(defenceOrderOf(CHOICES, listing.id, "RED")).battlePositions, extent)).toEqual([]);
   });
 });

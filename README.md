@@ -5819,12 +5819,12 @@ on the stated reasoning, still awaiting the author's word.
     - **Measured** (docs/balance.md, *The defence's order*; the browser's
       attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
       the defender won 42.5% with no order. Planned on the brief's
-      direction (below), a battle position round its own posts 47.5% (only
+      direction (below), a battle position round its own posts 48% (only
       the command group, outside the outline, moves; inside the noise of
-      none); on the reverse slope behind the shoulder 35.5%, and with an
+      none); on the reverse slope behind the shoulder 37%, and with an
       engagement area on the forward slope below it **47%**. An engagement
       area alone on that slope 33.5%, with the battle position round its
-      posts 35.5%, a trigger line alone 35.5% (inside the noise): the hold
+      posts 35.5%, a trigger line alone 36.5% (inside the noise): the hold
       costs where the positions look straight down the slope, since the
       machine guns no longer reach out to 800 m at the attacker's scouts.
       Planned on the attacker's true start line, as first built, the
@@ -5865,7 +5865,10 @@ on the stated reasoning, still awaiting the author's word.
       reads no enemy, so no outline drawn and checked tells the player
       where the enemy is; a battle position with no ground 300 m clear of
       the enemy is found out once, when the order is given, and told: its
-      platoon stays in its posts (`battlePositionsWithoutRoom`). The
+      platoon stays in its posts (`battlePositionsWithoutRoom`). That, and
+      where the forces of an outline partly too far forward land (only on
+      ground 300 m clear), is what the order tells of the enemy, once it is
+      given and the battle about to show it anyway. The
       headless order (`scenario-sim --defend`) is still refused for it
       (`battlePositionForward`): no player there to keep from the truth.
       ⚠️ Ours: the edge's middle, for want of a drawn avenue; the

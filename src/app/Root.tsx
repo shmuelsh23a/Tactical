@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import type { GameRecording } from "../engine/index.js";
-import { App, OPORD_SCENARIOS, type ComputerRole } from "./App.js";
+import { App, type ComputerRole } from "./App.js";
 import { Debrief } from "./Debrief.js";
 import { recordingLoadFailed, sessionProblemHe } from "./debriefText.js";
 import { readRecording } from "./recordingFile.js";
 import { ScenarioPicker } from "./components/ScenarioPicker.js";
-import { findScenario, SCENARIOS, type ScenarioListing } from "./scenario.js";
+import { findScenario, offersOrder, SCENARIOS, type ScenarioListing } from "./scenario.js";
 import {
   SESSION_KEY,
   SessionError,
@@ -138,7 +138,7 @@ export function Root() {
     if (!listing) return { picked: null, notice: null };
     const asked = VS_ROLE[params.get(VS) ?? ""];
     // OPORD mode only where it is offered: elsewhere the address opens the battle as hotseat.
-    const vsComputer = (asked === "opord" || asked === "opordDefend") && !OPORD_SCENARIOS.includes(listing.id) ? undefined : asked;
+    const vsComputer = (asked === "opord" || asked === "opordDefend") && !offersOrder(listing, asked) ? undefined : asked;
     if (params.get(SAVED) !== "1") return { picked: { listing, round: 0, vsComputer }, notice: null };
     // A reload of a saved battle comes back to it, if it is still the one saved here.
     const back = resumeStored();

@@ -48,3 +48,16 @@ export function findScenario(id: string | null | undefined): ScenarioListing | u
  */
 export const buildDemoTerrain = buildYokneamIllitTerrain;
 export const buildDemoScenario = buildYokneamIllitScenario;
+
+/** The scenarios OPORD mode is offered on, the defence's order too: the first is decision 126's, Tel Azeka's company attack. */
+export const OPORD_SCENARIOS: readonly string[] = ["telAzekaAssault", "telAzekaAssault2"];
+
+/**
+ * Whether an order mode is offered on `listing`: OPORD mode on the scenarios
+ * above, and the defence's order only where the defender's brief names the
+ * edge the attack comes from (`approach`; the author, 2026-12-25), so its
+ * planning never falls back to where the attacker really stands.
+ */
+export function offersOrder(listing: ScenarioListing, mode: "opord" | "opordDefend"): boolean {
+  return OPORD_SCENARIOS.includes(listing.id) && (mode === "opord" || listing.approach !== undefined);
+}

@@ -6735,22 +6735,30 @@ likely avenue of approach, never where the enemy stands (README decision
 plans and fights toward the middle of the edge the brief names (Tel Azeka:
 the south edge, x 600, y 1000) where it took the attacker's start line (its
 centre about x 640, y 945): about 5° off from the shoulder, and further
-away. The same cells, the same seeds:
+away: its battle positions, its mortar targets and alternate positions,
+and its drill. The same cells, the same seeds; the columns after the first
+are the runs on the brief:
 
 | Defence order | Defender won (start line → brief) | Out of time | Attacker won | Men down, attacker / defender |
 |---|---|---|---|---|
 | none | 42.5% (unchanged: no order, no brief read) | 4 | 53.5% | 13.0% / 27.5% |
-| battle position round its own posts | 48.5% → 47.5% | 0 | 48.5% | 13.5% / 28.0% |
+| battle position round its own posts | 48.5% → 48.0% | 0 | 48.0% | 14.0% / 28.5% |
 | engagement area on the slope below | 34.0% → 33.5% | 2 | 65.0% | 12.0% / 30.0% |
 | both | 37.5% → 35.5% | 0 | 62.5% | 12.0% / 31.0% |
-| trigger line across the slope | 36.0% → 35.5% | 0 | 62.5% | 11.0% / 29.5% |
-| battle position on the reverse slope | 42.0% → 35.5% | 14 | 61.5% | 10.0% / 25.0% |
+| trigger line across the slope | 36.0% → 36.5% | 0 | 62.5% | 11.5% / 29.5% |
+| battle position on the reverse slope | 42.0% → 37.0% | 12 | 61.0% | 10.0% / 24.0% |
 | reverse slope, with the engagement area | 55.5% → **47.0%** | 10 | 52.0% | 10.0% / 24.0% |
 
 - The forward-slope cells do not move past the noise. The reverse slope
-  loses 6.5 alone (at the noise's edge) and 8.5 with its engagement area
-  (outside it): still the best of the cells, now +4.5 over none, inside
-  the noise.
+  loses 5 alone (inside the noise) and 8.5 with its engagement area
+  (outside it): level now with the battle position round the posts
+  (47% and 48%), +4.5 over none, inside the noise.
+- First measured (d9b35a4) with the harness still planning the
+  defender's mortars and alternate positions on the true start line, while
+  the browser's defender planned them on the brief: the rows with an
+  engagement area did not move, since every target is inside the area; the
+  three without one moved by a point or two (47.5, 35.5, 35.5). The table
+  is the run with the two planned alike (0d78314).
 - The direction is read through the whole of the defender's drill, not
   one rule: where its squads face (`axisOf`), which way a force
   displaces, the reserve's flank, where reinforcements stand, and in

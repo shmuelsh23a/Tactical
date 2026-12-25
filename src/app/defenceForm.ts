@@ -1,7 +1,7 @@
 import type { Game, Side } from "../engine/index.js";
 import { chartMeasures, isChart, type ChartMeasure } from "./chart.js";
 import { platoonKey } from "./company.js";
-import { ORDER_VERSION, type DefenceOrder } from "./order.js";
+import { ORDER_VERSION, validateOrder, type DefenceOrder, type OrderProblem } from "./order.js";
 
 /**
  * The defence's order as the browser writes it (the author, 2026-12-24: "Tel
@@ -37,6 +37,17 @@ export function defenceOrderOf(c: DefenceChoices, scenario: string, side: Side):
 /** The side's platoons, as a battle position names them: every force's but the company command's. */
 export function defencePlatoons(g: Game, side: Side): string[] {
   return [...new Set(g.units.filter((u) => u.side === side && u.kind !== "command").map((u) => platoonKey(u.id)))];
+}
+
+/**
+ * What is wrong with the defence's order while it is written, as the planning
+ * screen shows it: checked against the side's own platoons only, never the
+ * enemy, for the brief gives the direction alone (the author, 2026-12-25).
+ * A position with no room is found out when the order is given
+ * (`battlePositionsWithoutRoom`).
+ */
+export function defencePlanningProblems(order: DefenceOrder, platoons: readonly string[]): OrderProblem[] {
+  return validateOrder(order, platoons);
 }
 
 /** Whether `x` is a defence form, as a save carries it: an untrusted file. */

@@ -121,7 +121,7 @@ import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { applyMark, battleChart, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
 import { defenceMeasures, orderObjective } from "./orderTask.js";
-import { defaultDefenceChoices, defenceOrderOf, defencePlatoons, type DefenceChoices } from "./defenceForm.js";
+import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defencePlatoons, type DefenceChoices } from "./defenceForm.js";
 import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
@@ -207,9 +207,6 @@ interface AppProps {
  * the player writes the defending company's order and the computer attacks.
  */
 export type ComputerRole = "defend" | "attack" | "opord" | "opordDefend";
-
-/** The scenarios OPORD mode is offered on, the defence's order too: the first is decision 126's, Tel Azeka's company attack. */
-export const OPORD_SCENARIOS: readonly string[] = ["telAzekaAssault", "telAzekaAssault2"];
 
 /** How long the order being written waits, unchanged, before it is kept as a draft, in milliseconds. */
 const DRAFT_PAUSE_MS = 400;
@@ -403,7 +400,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   );
   const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
   const defenceProblems =
-    defenceOrder && defenceGround && !defending.current ? validateOrder(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
+    defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
   const defenceChart = defenceChoices.chart;
   const setDefenceChart = (next: ChartMeasure[]) => setDefenceChoices((c) => ({ ...c, chart: next }));
   const [autoplay, setAutoplay] = useState(false);
@@ -909,7 +906,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    */
   function handleIssueDefence() {
     if (!defenceMode || defending.current || !defenceOrder || !defenceGround || !initRef.current) return;
-    const problems = validateOrder(defenceOrder, defenceGround.platoons);
+    const problems = defencePlanningProblems(defenceOrder, defenceGround.platoons);
     if (problems.length) {
       for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(defenceSide));
       force();

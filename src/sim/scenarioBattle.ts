@@ -415,7 +415,9 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
   if (opts.disengage) {
     for (const u of g.units) {
       if (u.side !== defender || u.kind !== "infantry" || (reserves ?? []).includes(u.id)) continue;
-      const dx = u.position.x - startLine.x, dy = u.position.y - startLine.y, d = Math.hypot(dx, dy) || 1;
+      // Back from where the defence takes the attack to come (`defenderTask`), as the rest of its planning.
+      const from = defenderTask.objective;
+      const dx = u.position.x - from.x, dy = u.position.y - from.y, d = Math.hypot(dx, dy) || 1;
       const clamp = (v: number, hi: number) => Math.min(hi - 1, Math.max(1, v));
       const position = { x: clamp(u.position.x + (dx / d) * opts.disengage.back, mapWidth), y: clamp(u.position.y + (dy / d) * opts.disengage.back, mapHeight) };
       // A line `line` metres in front of the squad, across the way to the start line: going early (5-38).

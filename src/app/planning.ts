@@ -1,3 +1,4 @@
+import type { ScenarioListing } from "./scenarios/types.js";
 import { LOCATION_ERROR, Rng, type Game, type Point, type Side, type Unit, distance, locationSigma, unitSeed } from "../engine/index.js";
 
 /**
@@ -67,6 +68,9 @@ export function briefedObjective(game: Game, attacker: Side, defender: Side, ran
  * approach" is the first step of building an engagement area (ATP 3-21.10
  * para 3-61). ⚠️ Ours: the edge's middle, for want of a drawn avenue.
  */
-export function briefedApproach(edge: "north" | "south" | "east" | "west", width: number, height: number): Point {
-  return edge === "north" ? { x: width / 2, y: 0 } : edge === "south" ? { x: width / 2, y: height } : edge === "west" ? { x: 0, y: height / 2 } : { x: width, y: height / 2 };
+export function briefedApproach(edge: Edge, width: number, height: number): Point {
+  const middle: Readonly<Record<Edge, Point>> = { north: { x: width / 2, y: 0 }, south: { x: width / 2, y: height }, west: { x: 0, y: height / 2 }, east: { x: width, y: height / 2 } };
+  return { ...middle[edge] };
 }
+
+type Edge = NonNullable<ScenarioListing["approach"]>;
