@@ -5928,11 +5928,13 @@ on the stated reasoning, still awaiting the author's word.
     2-20: "The unit moves by bounds. One element is always halted in
     position to overwatch another element while it moves." Doctrine says
     nothing of an order that cannot reach the element due to bound; how
-    the drill spends its orders is ours. The same check governs three more of the
-    drill's holds: waiting for H-hour, close enough to assault, and by a
-    house being cleared (the same day, the review's follow-up). Still
-    re-sent every turn: the breach squad's hold while a charge is laid or
-    set, Break Contact's holds, and a squad that has fallen back.
+    the drill spends its orders is ours. The same check governs three
+    more of the drill's holds: waiting for H-hour, close enough to
+    assault, and by a house being cleared (the same day, the review's
+    follow-up). Still re-sent every turn: the breach squad's hold while a
+    charge is laid or set, and a squad that has fallen back. Break
+    Contact's holds have a check of their own, which still counts a
+    change of gait alone (once, after a team's bound at a run).
 
 Still modelled by reasonable assumption (flag if you want them changed):
 
