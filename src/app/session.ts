@@ -157,6 +157,7 @@ export function isDrillSnapshot(d: unknown): boolean {
     isPairs(d.levelWaits, (v) => isObject(v) && isCount(v.turn) && isCount(v.count)) &&
     (d.boundaryRequests === undefined || isPairs(d.boundaryRequests, (v) => isObject(v) && typeof v.platoon === "string" && isPoint(v.wanted) && isCount(v.turn))) &&
     (d.boundaryRefused === undefined || isPairs(d.boundaryRefused, isCount)) &&
+    (d.missedBound === undefined || isPairs(d.missedBound, isCount)) &&
     (d.boundaryAnswers === undefined ||
       (Array.isArray(d.boundaryAnswers) &&
         d.boundaryAnswers.every((a: unknown) => isObject(a) && typeof a.platoon === "string" && isCount(a.turn) && typeof a.granted === "boolean" && isCount(a.from) && isCount(a.to)))) &&

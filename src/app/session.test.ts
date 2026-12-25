@@ -82,6 +82,7 @@ describe("a saved battle, read back", () => {
     expect(computer((c) => Reflect.deleteProperty(c, "drill"))).toBe("notASession");
     expect(computer((c) => (c.drill.posts = [["RED-A-1", { x: "north" }]]))).toBe("notASession");
     expect(computer((c) => (c.drill.levelWaits = [["BLUE-1", 3]]))).toBe("notASession");
+    expect(computer((c) => (c.drill.missedBound = [["BLUE-1-1", "now"]]))).toBe("notASession");
     expect(variant((s) => delete s.computer)).toBeNull();
   });
 });

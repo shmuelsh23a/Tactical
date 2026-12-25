@@ -1286,6 +1286,12 @@ export class DrillState {
   readonly boundaryRequests = new Map<string, BoundaryRequest>();
   /** The turn each platoon's last request was refused: it asks again no sooner than {@link BOUNDARY_ASK_AGAIN_TURNS} after. */
   readonly boundaryRefused = new Map<string, number>();
+  /**
+   * The turn each squad was due to bound but could not be told to: its order
+   * cycle (the פו"ש interval) had not come round. It bounds at its next
+   * chance instead of overwatching (`drillMovement`).
+   */
+  readonly missedBound = new Map<string, number>();
   /** Every answer given, in order: what changed the order (decision 126). */
   readonly boundaryAnswers: BoundaryAnswer[] = [];
   /** Every boundary the player redrew in the battle, in order (decision 134, step 3): the last is the one in force, as any granted request since has moved it. */
@@ -1373,6 +1379,7 @@ export class DrillState {
       ...(this.securityPush ? { securityPush: { id: this.securityPush.id, at: { ...this.securityPush.at } } } : {}),
       ...(this.boundaryRequests.size ? { boundaryRequests: [...this.boundaryRequests].map(([k, r]) => [k, { ...r, wanted: { ...r.wanted } }] as [string, BoundaryRequest]) } : {}),
       ...(this.boundaryRefused.size ? { boundaryRefused: [...this.boundaryRefused] } : {}),
+      ...(this.missedBound.size ? { missedBound: [...this.missedBound] } : {}),
       ...(this.boundaryAnswers.length ? { boundaryAnswers: this.boundaryAnswers.map((a) => ({ ...a })) } : {}),
       ...(this.boundaryRedraws.length ? { boundaryRedraws: this.boundaryRedraws.map(copyRedrawn) } : {}),
       ...(this.routeAt.size ? { routeAt: [...this.routeAt] } : {}),
@@ -1420,6 +1427,7 @@ export class DrillState {
     if (snap.securityPush) s.securityPush = { id: snap.securityPush.id, at: { ...snap.securityPush.at } };
     (snap.boundaryRequests ?? []).forEach(([k, r]) => s.boundaryRequests.set(k, { ...r, wanted: { ...r.wanted } }));
     fill(s.boundaryRefused, snap.boundaryRefused ?? []);
+    fill(s.missedBound, snap.missedBound ?? []);
     (snap.boundaryAnswers ?? []).forEach((a) => s.boundaryAnswers.push({ ...a }));
     (snap.boundaryRedraws ?? []).forEach((r) => s.boundaryRedraws.push(copyRedrawn(r)));
     fill(s.routeAt, snap.routeAt ?? []);
@@ -1470,6 +1478,8 @@ export interface DrillStateSnapshot {
   /** The boundary's requests waiting on the commander, the turn each refused one may ask again from, and every answer (decision 132). */
   boundaryRequests?: [string, BoundaryRequest][];
   boundaryRefused?: [string, number][];
+  /** Each squad's last bound it could not be told (`DrillState.missedBound`). */
+  missedBound?: [string, number][];
   boundaryAnswers?: BoundaryAnswer[];
   /** Every boundary the player redrew in the battle (decision 134, step 3). */
   boundaryRedraws?: BoundaryRedrawn[];
@@ -3375,7 +3385,14 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       game.setStandingOrder(u.id, { gait: "normal" }); // close enough: hold, and assault in the fire phase
       return;
     }
-    const bounding = !inContact || !drill.overwatch || platoonBounds || (i + game.turn) % 2 === 0;
+    // Squads take turns, half bounding while half overwatch. A squad whose turn came while its order cycle had not
+    // (the פו"ש interval: one new order every second turn, say) was not told, and still holds; it goes at its next chance —
+    // else, its chances always falling on its overwatch turns, it is told to hold every time and never sets off (ours,
+    // 2026-12-25: a whole platoon on its start line for the battle, seed 1053 on Tel Azeka).
+    const takesOrders = game.isUnderOrders(u.id) || game.canReceiveOrders(u.id);
+    const bounding =
+      !inContact || !drill.overwatch || platoonBounds || (i + game.turn) % 2 === 0 || state.missedBound.get(u.id) === game.turn - 1;
+    if (bounding && !takesOrders) state.missedBound.set(u.id, game.turn);
     if (!bounding) {
       const hide = drill.coverInPlace ? coverNear(game, u.position, drill.coverInPlace.within, [], haltsIn) : undefined;
       game.setStandingOrder(u.id, hide && distance(hide, u.position) > 1 ? { gait: "normal", destination: hide } : { gait: "normal" });
