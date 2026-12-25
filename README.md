@@ -6426,6 +6426,19 @@ Each is intended to be an independent, toggleable module:
       does in it ("אתה מפקד התוקף, תור אחר תור"); they were five bare
       buttons wrapped into boxes. Native radios: one tab stop, the arrow
       keys moving the choice.
+    - ✅ **The battle map and the debrief's map zoom**: by the wheel about
+      the pointer or by the buttons (+, −, the whole map), up to twelve
+      times, and move by a drag (a finger's too) once zoomed in
+      (`mapZoom.ts`). A force's symbol and rings, the marks and the chart's
+      symbols keep their size on screen while the ground grows under them,
+      so a squad stacked in a house comes apart and gets its names back;
+      lines drawn on the ground keep their width; roads and buildings grow.
+      A drag gives no order and selects nothing. Zooming draws nothing a
+      side was not already shown (rules decision 13).
+    - ✅ **A phone's narrow screen** puts the map across the width and the
+      panel under it, the page scrolling; the order's tabs and the chart's
+      palette go to one column. They had left the map a sliver and pushed
+      the form past the screen's edge.
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a
