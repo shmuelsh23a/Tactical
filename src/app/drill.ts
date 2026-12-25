@@ -2938,15 +2938,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     if (breakingNow.has(u.id)) return; // its order is Break Contact's (decision 107)
     if (breaching.has(u.id)) return;
     state.startingStrength(u);
-    // A hold it already has is not given again, wherever the drill holds it (ours, 2026-12-25; decision 135): an order spends the force's
-    // order cycle (the פו"ש interval: one new order every second turn, say), and spent on a hold that changes
-    // nothing it leaves the next turn's bound refused. Its chances falling on its holding turns, a squad was told
-    // to hold every time and never set off: a whole platoon on its start line for the battle (seed 1053 on Tel Azeka).
-    const stay = () => {
-      const held = game.standingOrderFor(u.id);
-      if (held && !held.destination && !held.engage && !held.holdFire && !held.withdraw) return;
-      game.setStandingOrder(u.id, { gait: "normal" });
-    };
+    const stay = () => holdOn(game, u.id);
 
     // The next squad behind one clearing a house (decision 100): up to cover
     // near the door, and, when it goes in, no nearer than within reach.
@@ -3898,6 +3890,22 @@ export function designateBreachSquads(game: Game, side: Side, drill: SquadDrill,
 }
 
 /**
+ * Tells a force to hold where it is, unless it already holds (no destination,
+ * no target, no hold of fire, no withdrawal): wherever the drill holds a force
+ * (ours, 2026-12-25; decision 135). An order spends the force's order cycle
+ * (the פו"ש interval: one new order every second turn, say), and spent on a
+ * hold that changes nothing it leaves the next turn's bound, or charge,
+ * refused. Its chances falling on its holding turns, a squad was told to hold
+ * every time and never set off: a whole platoon on its start line for the
+ * battle (seed 1053 on Tel Azeka).
+ */
+function holdOn(game: Game, id: string): void {
+  const held = game.standingOrderFor(id);
+  if (held && !held.destination && !held.engage && !held.holdFire && !held.withdraw) return;
+  game.setStandingOrder(id, { gait: "normal" });
+}
+
+/**
  * The breach squads' turn (`SquadDrill.breach`, the author's rulings of
  * 2026-11-19): each takes the nearest house it knows an enemy in, goes to the
  * wall in reach nearest it — never the front door's face — and sets a charge
@@ -3977,7 +3985,7 @@ function breachMoves(
       }
     }
     if (u.layingCharge?.type === "breach" || set) {
-      game.setStandingOrder(u.id, { gait: "normal" });
+      holdOn(game, u.id);
       continue;
     }
     // Two tries, charges left, and the rest not waited out.
@@ -4002,7 +4010,7 @@ function breachMoves(
         continue;
       } catch {
         // Under fire, or not under orders: it holds where it is and tries next turn.
-        game.setStandingOrder(u.id, { gait: "normal" });
+        holdOn(game, u.id);
         continue;
       }
     }

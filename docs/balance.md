@@ -6676,6 +6676,19 @@ squads mostly stand within 300 m of their headquarters, where they may
 be told every turn. It is for consistency, and for a company that waits
 further back.
 
+**The breach squad's holds, the same way** (2026-12-25): it was told to
+hold again every turn while its charge was laid and set, and told to hold
+in place of a charge refused under fire; one order in two turns, either
+left its next order refused — its release to fight when the wait was
+out, or its charge once the fire lifted. Now through the same check.
+Measured: `scenario-sim --scenario yokneamHouse,yokneamHouseReserve,yokneamUrban
+--n 100`, where the breach matters (with `--no-breach` yokneamHouse's
+attack wins 84%, not 59%), is the same battle for battle before and
+after, as are `interior-sim --houses 20` (the fight inside alone, no
+drill) and Tel Azeka's plan A (76.0%, no house breached). Those breach
+squads stand within 300 m of their headquarters, where they may be told
+every turn; the fix is for one further back, which the tests hold.
+
 ## The trigger line, built and measured, 2026-12-24 (decision 134, step 4)
 
 FM 3-90 (2023) para A-85, ATP 3-21.10 (2026) para D-76: crossed by the

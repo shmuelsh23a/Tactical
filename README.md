@@ -5931,10 +5931,11 @@ on the stated reasoning, still awaiting the author's word.
     the drill spends its orders is ours. The same check governs three
     more of the drill's holds: waiting for H-hour, close enough to
     assault, and by a house being cleared (the same day, the review's
-    follow-up). Still re-sent every turn: the breach squad's hold while a
-    charge is laid or set, and a squad that has fallen back. Break
-    Contact's holds have a check of their own, which still counts a
-    change of gait alone (once, after a team's bound at a run).
+    follow-up), and the breach squad's: holding while its charge is laid
+    or set, and holding when its charge is refused under fire. Still
+    re-sent every turn: a squad that has fallen back, which never acts
+    again. Break Contact's holds have a check of their own, which still
+    counts a change of gait alone (once, after a team's bound at a run).
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

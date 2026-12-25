@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Game, facingOf, makeInfantry, type MapObject } from "../engine/index.js";
+import { Game, facingOf, makeCommandGroup, makeInfantry, type MapObject } from "../engine/index.js";
 import { DOCTRINAL_DRILL, DrillState, designateBreachSquads, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
 
 /**
@@ -184,6 +184,78 @@ describe("the computer's breach (decisions 124–125)", () => {
       }
     }
     expect(released).toBeGreaterThan(0);
+  });
+
+  /**
+   * The breach squad alone, 12 m from the door, and its platoon headquarters
+   * 450 m back, kept there: one new order every second turn (the פו"ש
+   * interval). A hold re-sent while it works, or in place of a refused
+   * charge, spent that order and left the next one refused (decision 135).
+   */
+  function underCycle(seed: number) {
+    const g = new Game({ seed, enforceC2: true, terrain: { objects: [house] } });
+    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 108, y: 106 }, 4));
+    const door = g.interior.frontDoor(g, house)!;
+    const dx = door.x - 108, dy = door.y - 106, d = Math.hypot(dx, dy);
+    const at = { x: door.x + (12 * dx) / d + (6 * dy) / d, y: door.y + (12 * dy) / d - (6 * dx) / d };
+    g.addUnit(makeInfantry("B-1-3", "BLUE", "squad", at, 8));
+    const back = { x: at.x + (450 * dx) / d, y: at.y + (450 * dy) / d };
+    g.addUnit(makeCommandGroup("BLUE-HQ", "BLUE", "platoon", back, 3));
+    designateBreachSquads(g, "BLUE", DOCTRINAL_DRILL);
+    g.beginTurn();
+    g.advanceToPhase("initiative");
+    const pin = () => (g.getUnit("BLUE-HQ").position = { ...back });
+    return { g, pin };
+  }
+
+  it("is not told to hold again while its charge is laid and set, one order in two turns (decision 135)", () => {
+    const { g, pin } = underCycle(1);
+    const state = new DrillState();
+    let set = 0;
+    for (let t = 0; t < 8; t++) {
+      g.advanceToPhase("movement");
+      pin();
+      const before = g.standingOrderFor("B-1-3")?.issuedTurn;
+      const wasSet = g.interior.breachesIn(g, house, "BLUE").some((b) => !b.blown);
+      drillMovement(g, task, DOCTRINAL_DRILL, state);
+      // Set at the turn's start and still its job: it holds as it held.
+      if (wasSet && state.breachJobs.has("B-1-3")) {
+        set++;
+        if (before !== undefined) expect(g.standingOrderFor("B-1-3")?.issuedTurn).toBe(before);
+      }
+      g.advanceToPhase("combat");
+      drillCombat(g, task, DOCTRINAL_DRILL, state);
+      g.advanceToPhase("initiative");
+    }
+    expect(set).toBeGreaterThan(2);
+  });
+
+  it("lays its charge the turn the fire on it lifts, one order in two turns (decision 135)", () => {
+    const { g, pin } = underCycle(1);
+    const state = new DrillState();
+    // Turn 1: told to hold where it stands, in reach of the wall.
+    g.advanceToPhase("movement");
+    expect(g.setStandingOrder("B-1-3", { gait: "normal" })).toBe(true);
+    for (let t = 0; t < 2; t++) {
+      g.advanceToPhase("summary");
+      g.advanceToPhase("initiative");
+    }
+    // Turn 3: under fire, it may not start the work, and holds.
+    g.advanceToPhase("movement");
+    expect(g.turn).toBe(3);
+    pin();
+    const b = g.getUnit("B-1-3");
+    b.underFire = true;
+    drillMovement(g, task, DOCTRINAL_DRILL, state);
+    expect(b.layingCharge).toBeUndefined();
+    b.underFire = false;
+    g.advanceToPhase("summary");
+    g.advanceToPhase("initiative");
+    // Turn 4: the fire lifted, it starts the work now, not a turn late.
+    g.advanceToPhase("movement");
+    pin();
+    drillMovement(g, task, DOCTRINAL_DRILL, state);
+    expect(b.layingCharge?.type).toBe("breach");
   });
 
   it("keeps the breach in a saved battle's drill memory", () => {
