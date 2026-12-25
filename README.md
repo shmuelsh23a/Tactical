@@ -4632,7 +4632,7 @@ on the stated reasoning, still awaiting the author's word.
       a want of sight is; "ירי דו-צדדי" for friendly fire (IDF usage —
       the author may prefer another word).
 
-134. 🚧 **The drawn battle chart (מפת קרב), step 1: the tabs and the
+134. ✅ **The drawn battle chart (מפת קרב), step 1: the tabs and the
     drawing** (the author, 2026-11-30, three rounds of cards). The order's
     control measures are drawn on the map by the player, where until now
     they were picked from the game's suggestions.
@@ -4687,10 +4687,13 @@ on the stated reasoning, still awaiting the author's word.
         only as tasks, table 6-1; ATP 3-21.10's abbreviations); a trigger
         line labelled PL (ADRP 1-02: a phase line; FM 1-02.2 has no row);
         the sector of fire and the coordinated fire line keep their dashes
-        (their drawings are not in our copy of the manual). **Not yet:**
-        the debrief's map still draws the chart alone, its boundary the last
-        one redrawn — not the form's measures, nor a drawn boundary moved
-        later by a request granted as the game suggests.
+        (their drawings are not in our copy of the manual). **The debrief's
+        map draws the order as the battle map drew it** (2026-12-25): the
+        chart and the form's measures, and the boundary as it ran on the
+        step's turn — moved by a request granted as the game suggests, or
+        redrawn — kept in the recording (`opord.map`, `boundaryHistory`,
+        `orderMapOnTurn`). A recording saved before draws the chart alone,
+        its boundary the last one redrawn.
       - **Drawing by clicked points and by freehand drag, both**, with
         **smoothing**, and **snapping to the grid, the contour lines, the
         roads and streets, and the terrain features**, each switched on or
@@ -5852,8 +5855,11 @@ on the stated reasoning, still awaiting the author's word.
       click or auto-played, as in OPORD mode, and the opening of the fire is
       told to the defence's side (`FIRE_OPENED_HE`). Saved and resumed (the
       session's `opordDefence`: the form and the company's snapshot, beside
-      the attacker's; `defenceResume.test.ts`). Not yet: a draft kept while
-      the order is written, and the order in the debrief's *הפקודה* panel.
+      the attacker's; `defenceResume.test.ts`). Kept as a draft while it is written, as the
+      attack's is (`storeDefenceDraft`, under its own key), and carried in
+      the recording to the debrief, whose *הפקודה* panel words it by its
+      task — "הפלוגה מגינה על המשלט", the intent, the chart — and whose map
+      draws its chart (2026-12-25).
     - **Measured** (docs/balance.md, *The defence's order*; the browser's
       attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
       the defender won 42.5% with no order. Planned on the brief's
@@ -6150,7 +6156,12 @@ Still modelled by reasonable assumption (flag if you want them changed):
   screen at squad and platoon level and headless at company and up.
   [docs/urban-design.md](docs/urban-design.md) has the design and the
   order of work; [docs/urban-doctrine.md](docs/urban-doctrine.md) has the
-  evidence. Nothing is built yet.
+  evidence. Built since, in that order of work (decisions 97–103, 106 and
+  117): the floor-plan generator, the interior resolver, its coupling with
+  the map (fire through windows, joining a fight, plans inside), morale
+  inside the house, the breach, and the fight cleared as doctrine has it
+  (`src/engine/interior/`, `npm run interior-sim`). The list below is what
+  it set out to settle.
 
 ### Later development iterations (unordered backlog)
 
@@ -6296,7 +6307,9 @@ Each is intended to be an independent, toggleable module:
     (phase line, probable line of deployment, trigger line, axis and
     direction, target reference point, attack by fire, the FSCMs, and the
     defence's order with its battle position, engagement area, trigger
-    line, points and sectors). Then the UX/UI pass.
+    line, points and sectors), and the defence's order kept as a draft and
+    shown in the debrief, whose map draws the form's measures and the
+    boundary where it ran, 2026-12-25. Next: the UX/UI pass.
 
     **✅ The temporary drawn-only rule is gone (the author, 2026-12-25:
     "Build TRP + sector first … Carry out target reference points

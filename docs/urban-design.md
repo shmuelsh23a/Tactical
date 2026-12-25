@@ -3,7 +3,8 @@
 The roadmap's *Urban warfare* entry, designed as a whole before any code,
 as the author asked on 2026-10-12. Its shape is **the author's, ruled
 2026-10-15** (README, rules decision 96). The figures are still open, and
-each one is marked ⚠️ where it is ours. **Nothing is built yet.** The
+each one is marked ⚠️ where it is ours. **Built since**: see *Order of work* below, each
+step marked done with its date. The
 doctrine behind the design, quoted and cited, is in
 [urban-doctrine.md](urban-doctrine.md).
 
