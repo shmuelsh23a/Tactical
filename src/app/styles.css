@@ -26,6 +26,21 @@ body {
   direction: rtl;
 }
 
+/* Form controls in the dark theme (the UX pass, 2026-12-25): the browser's own were white boxes on the panels. */
+:root { color-scheme: dark; }
+input[type="text"], input[type="number"], input:not([type]), textarea, select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.3rem 0.45rem;
+  font: inherit;
+  font-size: 0.95rem;
+}
+textarea { line-height: 1.4; resize: vertical; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+input:disabled, textarea:disabled, select:disabled { opacity: 0.55; }
+
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
@@ -188,6 +203,7 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 
 .token { cursor: pointer; }
 .token-enemy.token-targetable { cursor: crosshair; }
+.token-enemy.token-untargetable { cursor: not-allowed; }
 .token-neutralised { opacity: 0.5; }
 .token-no-orders { opacity: 0.72; }
 .no-orders-ring {

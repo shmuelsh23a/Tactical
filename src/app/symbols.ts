@@ -65,6 +65,11 @@ function additionalInformation(unit: Unit): string {
   return "";
 }
 
+/** The text a symbol carries beside its frame, for a tooltip: its name and strength. */
+export function symbolCaption(unit: Unit): string {
+  return [unit.name, additionalInformation(unit)].filter(Boolean).join(" · ");
+}
+
 /**
  * How many rendered symbols to keep. A battle draws one per force per distinct
  * strength, so a platoon fits in a few dozen; the cap is for the long tail —
@@ -92,11 +97,16 @@ export const SYMBOL_CACHE_MAX = 256;
  */
 const cache = new Map<string, RenderedSymbol>();
 
-/** Render a unit to a vector (SVG) NATO symbol as a data URL. */
-export function renderUnitSymbol(unit: Unit, size = 30, stale = false): RenderedSymbol {
+/**
+ * Render a unit to a vector (SVG) NATO symbol as a data URL. `bare`: the
+ * frame and icon without its name and strength, for a force whose text
+ * would be drawn over another's (`labelledForces`).
+ */
+export function renderUnitSymbol(unit: Unit, size = 30, stale = false, bare = false): RenderedSymbol {
   const sidc = buildSidc(unit, stale);
-  const info = additionalInformation(unit);
-  const key = `${size}\u0000${sidc}\u0000${unit.name ?? ""}\u0000${info}`;
+  const info = bare ? "" : additionalInformation(unit);
+  const name = bare ? "" : (unit.name ?? "");
+  const key = `${size}\u0000${sidc}\u0000${name}\u0000${info}`;
 
   const hit = cache.get(key);
   if (hit) {
@@ -107,7 +117,7 @@ export function renderUnitSymbol(unit: Unit, size = 30, stale = false): Rendered
 
   const symbol = new ms.Symbol(sidc, {
     size,
-    uniqueDesignation: unit.name,
+    uniqueDesignation: name,
     additionalInformation: info,
     // milsymbol renders standard-identity colours; keep defaults.
   });

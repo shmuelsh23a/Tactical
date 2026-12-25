@@ -79,10 +79,10 @@ export function buildTelAzekaScenario(seed = 1948): Scenario {
   game.addUnit(red2);
   // On the northern spur, the only RED force that sees the valley floor — and, if BLUE comes up the ridge, the one watching the wrong ground.
   game.addUnit(makeInfantry("RED-3", "RED", "squad", { x: 700, y: 250 }, 6, "מחלקה ב'/3"));
-  game.addUnit(makeMachineGunTeam("RED-MG1", "RED", { x: 640, y: 350 }, 3, "חולית מקלע 1"));
-  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 250 }, 3, "חולית מקלע 2"));
+  game.addUnit(makeMachineGunTeam("RED-MG1", "RED", { x: 640, y: 350 }, 3, "חולית מקלע 1/ב'"));
+  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 250 }, 3, "חולית מקלע 2/ב'"));
   // Behind the summit, within 300 m of all three squads: this platoon is in contact every turn, which the attacker's will not be for long.
-  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 560, y: 280 }, 3, "חפ\"ק מ\"מ"));
+  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 560, y: 280 }, 3, "חפ\"ק מ\"מ ב'"));
 
   // Emplaced in setup, which is the only time a charge is placed rather
   // than laid by a force during the battle (rules decision 16).

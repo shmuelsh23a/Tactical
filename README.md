@@ -6347,6 +6347,33 @@ Each is intended to be an independent, toggleable module:
     - **Smoke dropped where nobody could throw it** (fixed in the engine the
       same day: a grenade's smoke now needs a thrower within reach).
 
+    **Begun 2026-12-25** (the author: "Let's touch the ui/ux"), after step 4.
+    ⚠️ Ours, each driven in the browser:
+    - ✅ **The same order again** is answered "הפקודה כבר בתוקף" (with how
+      far the force has moved this turn) and not given again or logged as
+      new (`sameStandingOrder`); the force's card says how far it moved
+      this turn.
+    - ✅ **A shot refused** (out of sight, out of range) is remembered for
+      that firer and target until the turn ends: the map no longer offers
+      the target (its tooltip says why) and a second click is answered from
+      memory (`RefusedShots`, `untargetableFor`). The map is not asked ahead
+      whether a mark can be seen: that would read the enemy's true place
+      (rules decision 13).
+    - ✅ **No two forces of the two sides share a name** (a test holds every
+      scenario to it): RED's machine-gun teams and platoon headquarters
+      carry its platoon's letter, as its larger scenarios already did
+      ("חולית מקלע 1/א'", "חפ\"ק מ\"מ א'"); RED's company headquarters,
+      where both sides have one, is "חפ\"ק מ\"פ (אדום)" (ours: RED's
+      company has no designation in its scenarios).
+    - ✅ **Names drawn over names on the map**: where forces stand too close
+      for their symbols' text (a start line, a squad stacked in a house),
+      a force's name and strength are drawn only where they cross no other
+      text or frame — the selected force first and always, then the
+      headquarters, then from the right (`labelledForces`); the rest are
+      drawn bare, every token giving its name and strength on hover.
+    - ✅ **The form's controls** follow the dark theme (they were white
+      boxes on the panels).
+
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a
     contact (drawn where it was last seen), and a timeline with the enemy's

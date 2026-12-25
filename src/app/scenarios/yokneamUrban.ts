@@ -83,7 +83,7 @@ export function buildYokneamUrbanScenario(seed = 2027): Scenario {
   game.addUnit(makeVehicle("BLUE-APC1", "BLUE", { x: 380, y: 40 }, 90, "נמר 1", "heavyApc"));
   game.addUnit(makeVehicle("BLUE-APC2", "BLUE", { x: 540, y: 45 }, 90, "נמר 2", "heavyApc"));
   // In a house deep in the town.
-  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 636, y: 565 }, 5, "חפ\"ק מ\"פ"));
+  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 636, y: 565 }, 5, "חפ\"ק מ\"פ (אדום)"));
   game.addUnit(makeCommandGroup("RED-A-HQ", "RED", "platoon", { x: 569, y: 525 }, 3, "חפ\"ק מ\"מ א'"));
   // The reserve, in a house behind the edge.
   // Dressed before it is added: addUnit records a force as it stands, so

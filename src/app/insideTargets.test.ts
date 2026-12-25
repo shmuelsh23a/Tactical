@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { GOES_INSIDE, Game, INTERIOR_REFUSAL, makeInfantry, type MapObject } from "../engine/index.js";
-import { untargetableInside } from "./insideTargets.js";
+import { untargetableFor, untargetableInside } from "./insideTargets.js";
+import { RefusedShots } from "./refusedShots.js";
 
 /**
  * The map marks as a target only what the engine lets the selected force
@@ -84,5 +85,21 @@ describe("the enemy fought inside, on the map (decision 98)", () => {
     const { g } = inside(true);
     expect(untargetableInside(g, null, "fire", g.units).size).toBe(0);
     expect(untargetableInside(g, g.getUnit("B-1"), "fire", g.units).has("B-1")).toBe(false);
+  });
+});
+
+describe("the map's targets for the selected force, with why not (the UX pass, 2026-12-25)", () => {
+  it("marks a target its shot was refused at this turn, with the reason, for that force only and until the turn ends", () => {
+    const g = new Game({ seed: 1, enforceC2: false });
+    const b1 = g.addUnit(makeInfantry("B1", "BLUE", "squad", { x: 0, y: 0 }, 8));
+    const b2 = g.addUnit(makeInfantry("B2", "BLUE", "squad", { x: 50, y: 0 }, 8));
+    const r1 = g.addUnit(makeInfantry("R1", "RED", "squad", { x: 0, y: 300 }, 8));
+    const shots = new RefusedShots();
+    shots.record(g.turn, b1.id, r1.id, "no line of sight");
+    expect([...untargetableFor(g, b1, "fire", [r1], shots)]).toEqual([["R1", "אין קו ראייה — נבדק כבר בתור זה"]]);
+    expect(untargetableFor(g, b2, "fire", [r1], shots).size).toBe(0);
+    // An assault is not a shot: it is tried for itself.
+    expect(untargetableFor(g, b1, "assault", [r1], shots).size).toBe(0);
+    expect(untargetableFor(g, b1, "fire", [r1], new RefusedShots()).size).toBe(0);
   });
 });

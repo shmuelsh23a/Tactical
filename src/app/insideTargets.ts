@@ -1,4 +1,6 @@
 import type { Game, Side, Unit } from "../engine/index.js";
+import { reasonHe } from "./debriefText.js";
+import type { RefusedShots } from "./refusedShots.js";
 
 /**
  * The enemies the map does not mark as a target for the selected force,
@@ -23,3 +25,21 @@ export function untargetableInside(game: Game, selected: Unit | null | undefined
 }
 
 const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The enemies the selected force may not take on now, each with why in Hebrew,
+ * for the map: those a fight inside rules out (`untargetableInside`), and,
+ * firing, those its shot was refused at this turn (`RefusedShots`).
+ */
+export function untargetableFor(
+  game: Game,
+  selected: Unit | null | undefined,
+  action: "fire" | "assault",
+  enemies: readonly { id: string; side: Side }[],
+  refused: RefusedShots,
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  for (const id of untargetableInside(game, selected, action, enemies)) out.set(id, "הכוח הנבחר נלחם בתוך מבנה");
+  if (selected && action === "fire") for (const [id, why] of refused.of(game.turn, selected.id)) if (!out.has(id)) out.set(id, `${reasonHe(why)} — נבדק כבר בתור זה`);
+  return out;
+}

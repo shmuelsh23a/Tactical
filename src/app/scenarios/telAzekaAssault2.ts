@@ -74,7 +74,7 @@ export function buildTelAzekaAssault2Scenario(seed = 1967): Scenario {
   game.addUnit(makeMachineGunTeam("BLUE-2-MG1", "BLUE", { x: 600, y: 930 }, 3, "חולית מקלע 1/2"));
   game.addUnit(makeMachineGunTeam("BLUE-2-MG2", "BLUE", { x: 700, y: 935 }, 3, "חולית מקלע 2/2"));
   // Behind the summit, on its northern side.
-  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 600, y: 200 }, 5, "חפ\"ק מ\"פ"));
+  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 600, y: 200 }, 5, "חפ\"ק מ\"פ (אדום)"));
   game.addUnit(makeCommandGroup("RED-A-HQ", "RED", "platoon", { x: 570, y: 430 }, 3, "חפ\"ק מ\"מ א'"));
   // The platoon's reserve (decision 60): dug in behind the shoulder, 100-112 m from each forward position.
   // Dressed before it is added: addUnit records a force as it stands, so

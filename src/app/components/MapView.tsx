@@ -15,7 +15,8 @@ import type {
 } from "../../engine/index.js";
 import { ADJUSTMENT_RADIUS_M, CE_PER_SIGMA, MOVEMENT_PROFILES, reachFan, watchingAsPost } from "../../engine/index.js";
 import type { ActivationPhase } from "../hotseat.js";
-import { renderUnitSymbol } from "../symbols.js";
+import { renderUnitSymbol, symbolCaption } from "../symbols.js";
+import { labelledForces } from "../mapDeclutter.js";
 import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
@@ -88,8 +89,8 @@ interface MapViewProps {
   reportSpreads?: ReadonlyMap<string, number>;
   /** Friendly forces that cannot manoeuvre this turn for want of orders (C2). */
   awaitingOrderIds: Set<string>;
-  /** Enemies the selected force cannot fire at or assault because of a fight inside (decision 98): not marked as targets. */
-  untargetableIds?: ReadonlySet<string>;
+  /** Enemies the selected force cannot fire at or assault, each with why in Hebrew: a fight inside (decision 98), or a shot refused this turn (`RefusedShots`). Not marked as targets. */
+  untargetable?: ReadonlyMap<string, string>;
   /** Assault reach (metres) to ring the selected force with, when assaulting. */
   assaultReach: number | null;
   /** Smoke screens on the map — physical, so both sides see them. */
@@ -177,6 +178,11 @@ export function MapView(props: MapViewProps) {
   const svgRef = useRef<SVGSVGElement>(null);
 
   const selected = units.find((u) => u.id === selectedId) ?? null;
+  // Which forces keep their name and strength beside the symbol (`labelledForces`): the selected one first, then the
+  // headquarters, the rest from the right — a name runs to the left. Worked out on every render, not memoised: the
+  // engine moves a force in place, so `units` can be the same array with new positions.
+  const rank = (u: Unit) => (u.id === selectedId ? 0 : u.kind === "command" ? 1 : 2);
+  const labelled = labelledForces([...units].sort((a, b) => rank(a) - rank(b) || b.position.x - a.position.x), selectedId ?? undefined);
 
   // The ground the selected force can reach this turn (rules decision 15):
   // the flat circle where the ground is flat, less where it climbs, and for a
@@ -373,15 +379,17 @@ export function MapView(props: MapViewProps) {
         );
       })}
 
-      {units.map((u) => (
+      {/* The selected force last, so its full label is drawn over its neighbours'. */}
+      {[...units].sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId)).map((u) => (
         <Token
           key={u.id}
           unit={u}
+          bare={!labelled.has(u.id)}
           viewingSide={viewingSide}
           selected={u.id === selectedId}
           phase={phase}
           awaitingOrders={props.awaitingOrderIds.has(u.id)}
-          targetable={!props.untargetableIds?.has(u.id)}
+          untargetableWhy={props.untargetable?.get(u.id)}
           stale={props.staleContactIds.has(u.id)}
           onSelectUnit={props.onSelectUnit}
           onFireAt={props.onFireAt}
@@ -428,10 +436,12 @@ interface TokenProps {
   selected: boolean;
   phase: ActivationPhase | "planning" | "other";
   awaitingOrders: boolean;
+  /** Its text would be drawn over another's (`labelledForces`): drawn without its name and strength, which its tooltip gives. */
+  bare: boolean;
   /** A last-known mark rather than a sighting — drawn faded, with a query ring. */
   stale: boolean;
-  /** An enemy the selected force may take on in the combat phase: false while a fight inside rules it out (decision 98). */
-  targetable: boolean;
+  /** Why the selected force may not take this enemy on in the combat phase (`MapViewProps.untargetable`); undefined when it may. */
+  untargetableWhy: string | undefined;
   onSelectUnit: (id: string) => void;
   onFireAt: (id: string) => void;
 }
@@ -442,13 +452,15 @@ function Token({
   selected,
   phase,
   awaitingOrders,
+  bare,
   stale,
-  targetable,
+  untargetableWhy,
   onSelectUnit,
   onFireAt,
 }: TokenProps) {
   // A stale mark is drawn with a broken frame: the enemy may no longer be there (rules decision 57).
-  const sym = renderUnitSymbol(unit, 30, stale);
+  const sym = renderUnitSymbol(unit, 30, stale, bare);
+  const targetable = untargetableWhy === undefined;
   const friendly = unit.side === viewingSide;
 
   function handleClick(e: React.MouseEvent) {
@@ -468,6 +480,7 @@ function Token({
     awaitingOrders ? "token-no-orders" : "",
     stale ? "token-stale" : "",
     !friendly && phase === "combat" && targetable ? "token-targetable" : "",
+    !friendly && phase === "combat" && !targetable ? "token-untargetable" : "",
   ].join(" ");
 
   // APP-6 headquarters staff: a vertical stave from the lower-left of the
@@ -478,7 +491,7 @@ function Token({
 
   return (
     <g className={cls} onClick={handleClick}>
-      {!friendly && phase === "combat" && !targetable && <title>הכוח הנבחר נלחם בתוך מבנה</title>}
+      <title>{!friendly && phase === "combat" && !targetable ? `${symbolCaption(unit)}\n${untargetableWhy}` : symbolCaption(unit)}</title>
       {selected && (
         <circle cx={unit.position.x} cy={unit.position.y} r={22} className="selection-ring" />
       )}
