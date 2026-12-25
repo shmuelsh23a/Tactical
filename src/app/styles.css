@@ -403,10 +403,18 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .order-tab { flex: 1; min-height: 0; display: flex; gap: 1rem; padding: 1rem; overflow: hidden; }
 .order-tab > .panel { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow-y: auto; }
 .order-tab-form { flex: 3; min-width: 0; }
-.order-tab-form .order-form { columns: 26rem; column-gap: 1.2rem; }
+.order-tab-form .order-form { columns: 24rem; column-gap: 1.2rem; }
 .order-tab-form .order-form fieldset { break-inside: avoid; }
 .order-tab-form .order-form fieldset:last-of-type { break-inside: auto; }
-.order-tab-chart { flex: 2; min-width: 18rem; }
+/* The chart's list and the log take a column of their own width, the form the rest: wide enough at 1280 px for the
+   form's two columns (the UX pass; a flex share left it one long column beside a mostly empty panel). */
+.order-tab-chart { flex: 0 0 20rem; min-width: 0; }
+/* What stops the order and the button that gives it, across the form's columns and kept in view at the panel's foot. */
+.order-tab-form .order-submit {
+  column-span: all; position: sticky; bottom: -0.9rem; margin: 0 -0.9rem -0.9rem; padding: 0.6rem 0.9rem 0.9rem;
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+.order-tab-form .order-submit .order-problems { max-height: 30vh; overflow-y: auto; margin-top: 0; }
 .chart-in-order ul { list-style: none; margin: 0 0 0.6rem; padding: 0; }
 .chart-in-order li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 .chart-in-order li input { flex: 1 1 9rem; min-width: 0; }
@@ -515,7 +523,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
   .log { overflow-y: visible; }
   .order-tab { flex-direction: column; overflow: visible; padding: 0.5rem; gap: 0.5rem; }
   .order-tab > .panel { overflow-y: visible; }
-  .order-tab-chart { min-width: 0; }
+  .order-tab-chart { flex: none; min-width: 0; }
+  .order-tab-form .order-submit { bottom: 0; }
   .order-tab-form .order-form { columns: auto; }
   .chart-tab { flex-direction: column; flex: none; }
   .chart-map { flex: none; height: min(92vw, 75vh); }

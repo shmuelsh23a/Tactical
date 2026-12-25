@@ -6460,6 +6460,12 @@ Each is intended to be an independent, toggleable module:
       in right-to-left order ("→ הקודם", "הבא ←"); they pointed backwards.
       The initiative's "BLUE → RED" keeps its arrow: both names are Latin, so
       the line sets it left to right and it reads as meant.
+    - ✅ **The order's tab at a desktop's width**: the chart's list and the
+      log take a column 20rem wide and the form the rest, enough at 1280 px for
+      the form's two columns (a share of the width had left it one long column
+      beside a mostly empty panel); what still stops the order and the button
+      that gives it stay in view at the form's foot, the attack's and the
+      defence's alike, on a phone at the screen's foot.
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a

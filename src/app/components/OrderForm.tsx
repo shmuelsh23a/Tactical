@@ -356,16 +356,19 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         {Object.keys(c.sectors).length > 0 && <p className="hint">מחלקה יורה קודם בגזרתה, ועוברת לחצי השני רק כשאין בה מטרה בטווח. מי שיורה עליה — היא משיבה אש לכל כיוון.</p>}
       </fieldset>
 
-      {problems.length > 0 && (
-        <ul className="order-problems">
-          {problems.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      )}
-      <button className="btn-primary" disabled={problems.length > 0} onClick={onSubmit}>
-        הוצא פקודה — התחל קרב
-      </button>
+      {/* What still stops the order, and the button that gives it: kept in view under a long form (the UX pass). */}
+      <div className="order-submit">
+        {problems.length > 0 && (
+          <ul className="order-problems">
+            {problems.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        )}
+        <button className="btn-primary" disabled={problems.length > 0} onClick={onSubmit}>
+          הוצא פקודה — התחל קרב
+        </button>
+      </div>
     </div>
   );
 }
