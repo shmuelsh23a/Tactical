@@ -195,8 +195,12 @@ export function MapView(props: MapViewProps) {
     if (!svg) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // A sideways swipe zooms nothing; a trackpad's many small steps add up to a wheel's notch (100 px, or 3 lines).
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      if (dy === 0) return;
       const p = clientToMap(svg, e.clientX, e.clientY);
-      if (p) setView((v) => zoomedView(v, p, e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP, width, height));
+      const factor = Math.pow(WHEEL_STEP, Math.max(-1, Math.min(1, dy / 100)));
+      if (p) setView((v) => zoomedView(v, p, factor, width, height));
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);

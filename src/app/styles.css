@@ -504,7 +504,6 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
   .app { height: auto; min-height: 100vh; }
   .topbar { flex-wrap: wrap; row-gap: 0.4rem; padding: 0.5rem 0.75rem; }
   .topbar h1 { flex-basis: 100%; font-size: 1rem; }
-  .topbar .btn-ghost:first-of-type { margin-inline-start: auto; }
   .main { flex-direction: column; flex: none; }
   .map-wrap { flex: none; height: min(92vw, 75vh); padding: 0.25rem; }
   .sidebar { width: auto; border-inline-start: none; border-top: 1px solid var(--line); }
