@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { defaultChoices, orderOf } from "./orderForm.js";
+import { IGNORED_THEN_HE } from "./chartText.js";
 import { LANE_HE, POLICY_HE, SECTOR_HE, TASK_HE, chartOnTurn, eventsAgainstOrder, hHourHe, orderParagraphsHe, orderShownTo, recordedOrder } from "./orderText.js";
-import type { CompanyOrder } from "./order.js";
+import { ORDER_VERSION, type AnyOrder, type CompanyOrder, type DefenceOrder } from "./order.js";
 
 /**
  * The order in the debrief (decision 126: "the recording holds the order …
@@ -11,7 +12,7 @@ import type { CompanyOrder } from "./order.js";
  * blind read.
  */
 
-const text = (o: CompanyOrder) => orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
+const text = (o: AnyOrder) => orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
 
 describe("the order in the debrief", () => {
   it("shows every reference plan in full, in the form's words, with nothing left unworded", () => {
@@ -178,5 +179,46 @@ describe("the order in the debrief", () => {
     expect(orderShownTo("BLUE", "BLUE", false)).toBe(true);
     expect(orderShownTo("BLUE", "RED", false)).toBe(false);
     expect(orderShownTo("BLUE", "RED", true)).toBe(true);
+  });
+
+  describe("the defence's order (decision 134, step 4)", () => {
+    const square = (x0: number, y0: number, x1: number, y1: number) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    const defence: DefenceOrder = {
+      version: ORDER_VERSION,
+      scenario: "telAzekaAssault",
+      side: "RED",
+      mission: { task: "defend" },
+      execution: {
+        intent: { purpose: "להחזיק בכתף", endState: "ההתקפה נשברת לפניה" },
+        measures: [
+          { kind: "battlePosition", name: "BP1", platoon: "RED-A", area: square(430, 440, 680, 540) },
+          { kind: "engagementArea", name: "EA1", area: square(400, 580, 750, 760) },
+        ],
+      },
+    };
+
+    it("is read back from a recording, and worded as a defence with its intent and its chart", () => {
+      const back = recordedOrder({ opord: { order: defence } });
+      expect(back).toEqual({ order: defence, byIntent: [], boundaryRequests: [], boundaryRedraws: [], phaseLines: [] });
+      const words = text(defence);
+      expect(words).toContain("הפלוגה מגינה על המשלט.");
+      expect(words).not.toContain("תוקפת");
+      expect(words).toContain("כוונת המפקד — מטרה: להחזיק בכתף");
+      expect(words).toContain("מצב סיום: ההתקפה נשברת לפניה");
+      // Its chart, none of it marked as ignored: the defence's battle carries out both.
+      expect(words).toContain("BP1 — עמדת קרב (מחלקה RED-A)");
+      expect(words).toContain("EA1 — שטח השמדה");
+      expect(words).not.toContain(IGNORED_THEN_HE);
+    });
+
+    it("is unreadable with the attack's paragraphs in it, or with no intent", () => {
+      expect(recordedOrder({ opord: { order: { ...defence, execution: { ...defence.execution, recon: { squads: 1 } } } } })).toBe("unreadable");
+      expect(recordedOrder({ opord: { order: { ...defence, execution: { measures: [] } } } })).toBe("unreadable");
+    });
+
+    it("is kept from the attacker's blind read, as the attack's is from the defender's", () => {
+      expect(orderShownTo(defence.side, "BLUE", false)).toBe(false);
+      expect(orderShownTo(defence.side, "RED", false)).toBe(true);
+    });
   });
 });

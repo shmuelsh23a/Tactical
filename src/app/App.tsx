@@ -1819,9 +1819,12 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const recording = sealRecording(game.toRecording());
     // OPORD mode: the order as written, and what was done by the intent where it said nothing (decision 126),
     // beside the actions that replay the battle; the debrief shows it (`orderText.ts`, `recordedOrder`).
+    // The defence's order, once given, the same way (decision 134, step 4): it asks nothing in the battle, so it is the order alone.
     const file = ordered.current
       ? { ...recording, opord: { order: ordered.current.order, byIntent: ordered.current.notes, boundaryRequests: ordered.current.boundaryAnswers, boundaryRedraws: ordered.current.boundaryRedraws, phaseLines: ordered.current.phaseLineEvents } }
-      : recording;
+      : defending.current && defenceOrder
+        ? { ...recording, opord: { order: defenceOrder } }
+        : recording;
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

@@ -11,10 +11,14 @@ import { hasLength } from "./polyline.js";
 import { AXIS_COMPANY_HE, IGNORED_THEN_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   MAX_DRAWN_POINTS,
+  isDefenceOrder,
   validateOrder,
+  type AnyOrder,
   type CompanyOrder,
+  type DefenceOrder,
   type FirePolicy,
   type OrderTask,
+  type OrderTaskKind,
 } from "./order.js";
 import type { IntentNote } from "./orderCommander.js";
 import {
@@ -168,10 +172,15 @@ function planOf(order: CompanyOrder): string {
  * not offer — is shown as far as its own words go, and says the rest is
  * outside the form. Reads an order `recordedOrder` has let through.
  */
-export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
+export function orderParagraphsHe(order: AnyOrder): OrderParagraph[] {
+  const words = isDefenceOrder(order) ? defenceWordsHe(order) : orderWordsHe(order);
   const chart = chartParagraphHe(order);
-  return chart ? [...orderWordsHe(order), chart] : orderWordsHe(order);
+  return chart ? [...words, chart] : words;
 }
+
+/** The objective an order's mission names, and its task: the defence's names none (its chart has no objective). */
+const missionOf = (order: AnyOrder): { objective: string | undefined; task: OrderTaskKind } =>
+  isDefenceOrder(order) ? { objective: undefined, task: "defend" } : { objective: order.mission.objective, task: order.mission.task };
 
 /**
  * Of an order's battle chart, by id, the measures its battle ignored: none in
@@ -180,8 +189,9 @@ export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
  * rule (2026-11-30 to 2026-12-25) still replays, and its order may hold some:
  * the debrief marks them, as the chart marked them then.
  */
-export function ignoredOnTheChart(order: CompanyOrder): Set<string> {
-  return new Set(chartRefusals(chartOf(order.execution.measures), order.mission.objective, order.mission.task).keys());
+export function ignoredOnTheChart(order: AnyOrder): Set<string> {
+  const { objective, task } = missionOf(order);
+  return new Set(chartRefusals(chartOf(order.execution.measures), objective, task).keys());
 }
 
 /**
@@ -189,7 +199,7 @@ export function ignoredOnTheChart(order: CompanyOrder): Set<string> {
  * name and kind, and the platoon it is given to; marked where an old
  * recording's battle ignored it (`ignoredOnTheChart`).
  */
-function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
+function chartParagraphHe(order: AnyOrder): OrderParagraph | undefined {
   const chart = chartOf(order.execution.measures);
   if (!chart.length) return undefined;
   const ignored = ignoredOnTheChart(order);
@@ -197,7 +207,7 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
     const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
-    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m, underDirection(chart, m, order.mission.objective))})` : m.kind === "directionOfAttack" ? ` (${m.unit ?? AXIS_COMPANY_HE})` : "";
+    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m, underDirection(chart, m, missionOf(order).objective))})` : m.kind === "directionOfAttack" ? ` (${m.unit ?? AXIS_COMPANY_HE})` : "";
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
     // A trigger line says whose fires it lifts (decision 134, step 4).
     const lifts = m.kind === "triggerLine" ? ` (מסיט לעומק: ${m.weapon ? TRIGGER_WEAPON_HE[m.weapon] : TRIGGER_ALL_HE})` : "";
@@ -205,6 +215,31 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}${mark}`;
   });
   return { title: "מפת קרב", lines };
+}
+
+/**
+ * The defence's order in its paragraphs (decision 134, step 4): its situation,
+ * the mission, and the intent; the rest is on its battle chart.
+ */
+function defenceWordsHe(order: DefenceOrder): OrderParagraph[] {
+  const ex = order.execution;
+  const out: OrderParagraph[] = [];
+  const situation = [
+    ...(order.situation?.enemy ? [`אויב: ${order.situation.enemy}`] : []),
+    ...(order.situation?.friendly ? [`כוחותינו: ${order.situation.friendly}`] : []),
+    ...(order.situation?.ground ? [`שטח: ${order.situation.ground}`] : []),
+  ];
+  if (situation.length) out.push({ title: "1. מצב", lines: situation });
+  out.push({ title: "2. משימה", lines: ["הפלוגה מגינה על המשלט.", ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : [])] });
+  out.push({
+    title: "3. ביצוע",
+    lines: [
+      `כוונת המפקד — מטרה: ${ex.intent.purpose}`,
+      `מצב סיום: ${ex.intent.endState}`,
+      ...(ex.intent.keyTasks?.length ? [`משימות מפתח: ${ex.intent.keyTasks.join("; ")}`] : []),
+    ],
+  });
+  return out;
 }
 
 function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
@@ -293,7 +328,8 @@ export function orderShownTo(
 
 /** What a saved battle holds of its order (OPORD mode), as `App.tsx` writes it beside the actions. */
 export interface RecordedOrder {
-  order: CompanyOrder;
+  /** The attack's order, or the defence's (decision 134, step 4). */
+  order: AnyOrder;
   /** What was done by the intent where the order said nothing (decision 128). */
   byIntent: IntentNote[];
   /** Every boundary request answered (decision 132). */
@@ -395,7 +431,7 @@ function readRecordedOrder(
     !(mission.byTurn === undefined || isCount(mission.byTurn))
   )
     return "unreadable";
-  const order = raw as unknown as CompanyOrder;
+  const order = raw as unknown as AnyOrder;
   // Its shape, its version and its triggers: what wording it reads, and must hold.
   if (
     validateOrder(order).some(
