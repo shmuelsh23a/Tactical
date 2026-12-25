@@ -34,6 +34,7 @@ import {
   type ChargeWorkReport,
   type ForceMorale,
   type InteriorReport,
+  type InteriorPlan,
   type MoraleReport,
   type CoveringFireResult,
   type GameRecording,
@@ -118,6 +119,9 @@ import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
 import { Handoff } from "./components/Handoff.js";
 import { untargetableFor } from "./insideTargets.js";
+import { closedKey, insideTabs, knownRooms, soldierForces, type InsideTab } from "./insideView.js";
+import { InsideView, type InsideForce } from "./components/InsideView.js";
+import { InsidePlanPanel } from "./components/InsidePlan.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { validateOrder } from "./order.js";
@@ -262,6 +266,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }
   const { scn, ai } = initRef.current;
   const game = scn.game;
+  // The fight inside is kept second by second for its screen (urban design, step 5): it reads the fight, and changes nothing.
+  game.interior.playback = true;
   const opord = vsComputer === "opord";
   /** The defence's order (the author, 2026-12-24): the player writes the defending company's, the computer attacks. */
   const defenceMode = vsComputer === "opordDefend";
@@ -1133,6 +1139,35 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   function logInterior(reports: InteriorReport[]) {
     for (const report of reports) {
       pushPerSide("casualty", report.attackerSide, (reader) => interiorReportHe(report, nameOf, reader));
+      keepInside(report);
+    }
+  }
+
+  // ---- the fight inside, as its tabs show it (urban design, step 5) ----
+
+  /** Each building's last minute, as the fight reported it: what its tab plays. */
+  const insideReports = useRef(new Map<string, InteriorReport>());
+  /** What each side knew of each house's rooms before the minute kept, and after it (`knownRooms`). */
+  const insideKnown = useRef(new Map<string, { before: Set<string>; after: Set<string> }>());
+  /** The ended fights whose tab a side has closed (`closedKey`): each side's own. */
+  const [closedInside, setClosedInside] = useState<ReadonlySet<string>>(new Set());
+  /** The battle map, or the building whose fight is on screen. */
+  const [insideOn, setInsideOn] = useState<string | null>(null);
+  function keepInside(report: InteriorReport) {
+    // A morale report mid-turn carries no minute: the one before it stays to be watched.
+    const before = insideReports.current.get(report.buildingId);
+    const kept = report.frames || !before?.frames ? report : { ...report, frames: before.frames };
+    insideReports.current.set(report.buildingId, kept);
+    // A new fight in a house: its tab opens again for a side that closed the last one there.
+    if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
+    if (!report.frames) return;
+    const building = game.terrain.objects.find((o) => o.id === report.buildingId);
+    if (!building) return;
+    const plan = game.interior.plan(game, building);
+    for (const side of SIDES) {
+      const key = `${side}:${report.buildingId}`;
+      const was = insideKnown.current.get(key)?.after ?? new Set<string>();
+      insideKnown.current.set(key, { before: was, after: knownRooms(plan, report.frames, side, report.attackerSide, was) });
     }
   }
 
@@ -2081,6 +2116,88 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (side === ordered.current) logIntentNotes();
   }
 
+  // ---- the fight inside, on screen ----
+
+  /** The reader's tabs: the fights its forces are in, and those just ended until closed. */
+  const insideTabsNow: InsideTab[] = game.closedTerrain ? insideTabs(game.interior.engagements, insideReports.current, viewingSide, closedInside) : [];
+  const insideTab = insideTabsNow.find((t) => t.buildingId === insideOn);
+  // The screen passes to the other side: it opens on the map, not on a fight of the side before.
+  useEffect(() => setInsideOn(null), [viewingSide]);
+
+  function insideTabLabel(t: InsideTab): string {
+    const building = game.terrain.objects.find((o) => o.id === t.buildingId);
+    const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
+    const centre = pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : undefined;
+    const where = centre ? `בית ב${squareHe(centre)}` : "בית";
+    const rooms = t.report ? ` · ${t.report.roomsCleared}/${t.report.rooms}` : "";
+    return `${where}${rooms}${t.ended ? " · הסתיים" : ""}`;
+  }
+
+  /** A man inside, named for the tooltip: his force and number if he is the reader's, else only the enemy. */
+  function insideManName(soldierId: string): string {
+    const of = soldierForces(game.units).get(soldierId);
+    if (!of) return "";
+    return of.unit.side === viewingSide ? `${of.unit.name}, לוחם ${of.index + 1}` : "לוחם אויב";
+  }
+
+  function handleInsidePlan(unitId: string, plan: InteriorPlan) {
+    try {
+      game.setInteriorPlan(unitId, plan);
+      pushLog(`${nameOf(unitId)}: תכנית הקרב בתוך מבנה עודכנה`, "info", onlyFor(viewingSide));
+    } catch (err) {
+      pushLog(reasonHe((err as Error).message), "info", onlyFor(viewingSide));
+    }
+    force();
+  }
+
+  function insideScreen(t: InsideTab) {
+    const building = game.terrain.objects.find((o) => o.id === t.buildingId);
+    if (!building) return null;
+    const engagement = game.interior.engagements.find((e) => e.buildingId === t.buildingId);
+    const known = insideKnown.current.get(`${viewingSide}:${t.buildingId}`);
+    const forces: InsideForce[] = t.own.map((id) => ({
+      id,
+      name: nameOf(id),
+      attacking: t.attackerSide === viewingSide,
+      plan: game.interior.orderFor(id) ?? {},
+    }));
+    return (
+      <InsideView
+        key={t.buildingId}
+        plan={game.interior.plan(game, building)}
+        tab={t}
+        // Nobody's screen at a handoff: no reader, as every panel that reads by side (invariants.test.ts).
+        reader={!showHandoff ? viewingSide : null}
+        now={engagement?.fight.frame()}
+        // Before the minute kept; with none kept (a battle just resumed), all it knows.
+        knownBefore={(t.report?.frames ? known?.before : known?.after) ?? new Set()}
+        manName={insideManName}
+        forces={forces}
+        onPlan={handleInsidePlan}
+        onClose={() => {
+          setClosedInside((c) => new Set([...c, closedKey(viewingSide, t.buildingId)]));
+          setInsideOn(null);
+        }}
+        {...(t.report ? { summary: interiorReportHe(t.report, nameOf, viewingSide) } : {})}
+      />
+    );
+  }
+
+  /** The selected force's plan for a fight inside (decision 101): offered where houses are fought in, to a force not in one yet. */
+  function insidePlanPanel() {
+    if (!game.closedTerrain || !selectedOwn || selectedOwn.kind !== "infantry" || game.interior.inFight(selectedOwn.id)) return null;
+    const building = game.interior.buildingAt(game.terrain, selectedOwn.position);
+    const plan = building ? game.interior.plan(game, building) : undefined;
+    return (
+      <InsidePlanPanel
+        plan={game.interior.orderFor(selectedOwn.id) ?? {}}
+        {...(building && plan ? { holding: { storeys: plan.storeys.length, hasStairs: plan.stairwell !== null } } : {})}
+        roofPossible
+        onPlan={(p) => handleInsidePlan(selectedOwn.id, p)}
+      />
+    );
+  }
+
   // ---- saving ----
 
   /**
@@ -2350,7 +2467,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         />
       ) : (
       <div className="main">
-        <div className="map-wrap">
+        <div className={`map-wrap${insideTabsNow.length && !showHandoff ? " with-tabs" : ""}`}>
           {/* The data terms ask for this on the map itself, not only in a file header. */}
           <div className="attribution">
             © OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)
@@ -2372,6 +2489,29 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onReady={() => setHandoffTo(null)}
             />
           ) : (
+            <>
+            {insideTabsNow.length > 0 && (
+              // The fight inside opens as a tab beside the map (the author, 2026-10-20: "as in mobile version of chrome").
+              <div className="plan-tabs inside-tabs" role="tablist">
+                <button role="tab" aria-selected={!insideTab} className={!insideTab ? "on" : ""} onClick={() => setInsideOn(null)}>
+                  מפת הקרב
+                </button>
+                {insideTabsNow.map((t) => (
+                  <button
+                    key={t.buildingId}
+                    role="tab"
+                    aria-selected={insideTab?.buildingId === t.buildingId}
+                    className={insideTab?.buildingId === t.buildingId ? "on" : ""}
+                    onClick={() => setInsideOn(t.buildingId)}
+                  >
+                    {insideTabLabel(t)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {insideTab && insideScreen(insideTab)}
+            {/* Kept mounted behind a tab, so its zoom and pan are where the player left them. */}
+            <div className="map-holder" style={insideTab ? { display: "none" } : undefined}>
             <MapView
               width={scn.mapWidth}
               height={scn.mapHeight}
@@ -2417,6 +2557,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                     { chart: defenceChart, chartToward: defending.current.snapshot().objective }
                   : {})}
             />
+            </div>
+            </>
           )}
         </div>
 
@@ -2429,6 +2571,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <p className="hint">
                 לפני הקרב: מטרות רשומות, תצפיות ועמדות חלופיות. האויב אינו רואה דבר מזה.
               </p>
+              {insidePlanPanel()}
               <div className="controls">
                 <label>כלי:</label>
                 <div className="seg">
@@ -2632,6 +2775,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 <span className={`chip chip-${viewingSide.toLowerCase()}`}>{viewingSide}</span>{" "}
                 {phaseLabelHe[currentActivation.phase]}
               </h3>
+              {insidePlanPanel()}
 
               {currentActivation.phase === "targeting" && (
                 <div className="controls">

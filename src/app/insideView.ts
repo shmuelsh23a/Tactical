@@ -1,0 +1,192 @@
+import {
+  CELL_KIND,
+  type FloorPlan,
+  type FrameMan,
+  type InteriorEngagement,
+  type InteriorFrame,
+  type InteriorReport,
+  type Side,
+  type Unit,
+} from "../engine/index.js";
+
+/**
+ * The fight inside a building as a side may be shown it (urban design, step
+ * 5; docs/urban-design.md, *Two modes, one resolver*): the engine resolves
+ * it room by room and keeps each minute second by second (`InteriorFrame`);
+ * this decides, for a reader, which fights get a tab and what of each it may
+ * see. Ground truth stays in the engine; nothing here resolves anything.
+ *
+ * What a side knows of a house (the author, 2026-10-15): the defender all of
+ * it, his own house; the attacker only what is reasonable to know from
+ * outside (its outline, its doors and windows) and the rooms as his men are
+ * in them, take them or see an enemy in them (⚠️ ours: a room is not yet
+ * "seen into" through a doorway, only stood in).
+ */
+
+/** A tab beside the battle map: one building being fought in, by a force of the reader's. */
+export interface InsideTab {
+  buildingId: string;
+  attackerSide: Side;
+  /** The reader's own forces in it. */
+  own: string[];
+  /** The last minute played there, when the reader's side has one kept. */
+  report?: InteriorReport;
+  /** Over: the fight ended, its last minute still there to watch until the tab is closed. */
+  ended: boolean;
+}
+
+/**
+ * The tabs a reader gets: a fight going on that a force of its side is in,
+ * and a fight just ended that one was in, until it is closed. A fight its
+ * side is not in gets none: that a house is being fought over, and how, is
+ * not its to see (decision 13).
+ */
+export function insideTabs(
+  engagements: readonly InteriorEngagement[],
+  reports: ReadonlyMap<string, InteriorReport>,
+  reader: Side,
+  closed: ReadonlySet<string>,
+): InsideTab[] {
+  const tabs: InsideTab[] = [];
+  const mine = (attackerSide: Side, attackers: readonly string[], defenders: readonly string[]) =>
+    attackerSide === reader ? [...attackers] : [...defenders];
+  for (const e of engagements) {
+    const own = mine(e.attackerSide, e.attackerUnits, e.defenderUnits);
+    const report = reports.get(e.buildingId);
+    if (own.length === 0 && !(report && mine(report.attackerSide, report.attackerUnits, report.defenderUnits).length)) continue;
+    tabs.push({ buildingId: e.buildingId, attackerSide: e.attackerSide, own, ...(report ? { report } : {}), ended: false });
+  }
+  for (const [buildingId, report] of reports) {
+    if (!report.outcome || closed.has(closedKey(reader, buildingId)) || tabs.some((t) => t.buildingId === buildingId)) continue;
+    const own = mine(report.attackerSide, report.attackerUnits, report.defenderUnits);
+    // In it as its last minute began, though put out or gone by its end; not a side whose men had left before it
+    // (a man stays in the fight's roll for good, so the first frame's roll alone would say yes to a side long gone).
+    const wasIn = own.length > 0 || (report.frames?.[0]?.men ?? []).some((m) => m.side === reader && m.state === "in");
+    if (wasIn) tabs.push({ buildingId, attackerSide: report.attackerSide, own, report, ended: true });
+  }
+  return tabs;
+}
+
+/** An ended fight's tab, closed by one side: the other side's stays (hotseat). Cleared when a new fight begins there. */
+export const closedKey = (reader: Side, buildingId: string): string => `${reader}:${buildingId}`;
+
+/** A room, named for the set of known rooms: `storey:room`. */
+export const roomKey = (storey: number, room: number): string => `${storey}:${room}`;
+
+/** A cell of no room (a doorway, a stair's foot), known because a man was seen standing in it: `storey:c:cell`. */
+export const cellKey = (storey: number, cell: number): string => `${storey}:c${cell}`;
+
+/**
+ * The rooms `reader` knows after `frames` (added to `known`): every room to
+ * the defender; to the attacker the rooms its men stand in, have taken, or
+ * see an enemy in. Returns a new set.
+ */
+export function knownRooms(plan: FloorPlan, frames: readonly InteriorFrame[], reader: Side, attackerSide: Side, known: ReadonlySet<string> = new Set()): Set<string> {
+  const out = new Set(known);
+  if (reader !== attackerSide) {
+    plan.storeys.forEach((s) => s.rooms.forEach((r) => out.add(roomKey(s.level, r.id))));
+    return out;
+  }
+  // A room no man can reach counts as cleared from the start (`Storey.cutOff`): taken by nobody, so known to nobody outside.
+  const cutOff = new Set(plan.storeys.flatMap((s) => s.cutOff.map((r) => roomKey(s.level, r))));
+  for (const f of frames) {
+    f.cleared.forEach((rooms, storey) => rooms.forEach((r) => { if (!cutOff.has(roomKey(storey, r))) out.add(roomKey(storey, r)); }));
+    const seen = new Set(f.seen[reader]);
+    for (const m of f.men) {
+      if (m.state !== "in" || (m.side !== reader && !seen.has(m.id))) continue;
+      const room = plan.storeys[m.storey]?.roomOf[m.cell] ?? -1;
+      // A man in a doorway is seen there: the doorway is drawn, not the rooms either side of it.
+      out.add(room >= 0 ? roomKey(m.storey, room) : cellKey(m.storey, m.cell));
+    }
+  }
+  return out;
+}
+
+/** The men of a frame `reader` is shown: all its own, and of the enemy those its men see now. */
+export function shownMen(frame: InteriorFrame, reader: Side): FrameMan[] {
+  const seen = new Set(frame.seen[reader]);
+  return frame.men.filter((m) => m.side === reader || seen.has(m.id));
+}
+
+/**
+ * The shots of a frame `reader` is shown: its own men's, and those at its men
+ * (fire from an unseen man is still fire at it). Whether a shot struck is told
+ * only of one at the reader's own men: of its fire at the enemy, counted hit by
+ * hit, it would learn exactly how many it struck, which the log bands
+ * (`casualtyReport`, decision 13).
+ */
+export function shownShots(frame: InteriorFrame, reader: Side): { from: string; at: string; hit?: boolean }[] {
+  const sideOf = new Map(frame.men.map((m) => [m.id, m.side]));
+  return frame.shots
+    .filter((s) => sideOf.get(s.from) === reader || sideOf.get(s.at) === reader)
+    .map((s) => (sideOf.get(s.at) === reader ? s : { from: s.from, at: s.at }));
+}
+
+/**
+ * The grenades of a frame `reader` is shown, and where: its own men's always,
+ * at the room's middle if it knows the room, else at the thrower (so the room's
+ * shape is not told); the enemy's only into a room it knows.
+ */
+export function shownGrenades(plan: FloorPlan, frame: InteriorFrame, reader: Side, known: ReadonlySet<string>): { storey: number; x: number; y: number }[] {
+  const man = new Map(frame.men.map((m) => [m.id, m]));
+  const out: { storey: number; x: number; y: number }[] = [];
+  for (const g of frame.grenades) {
+    const thrower = man.get(g.by);
+    const mine = thrower?.side === reader;
+    const centre = known.has(roomKey(g.storey, g.room)) ? roomCentre(plan, g.storey, g.room) : undefined;
+    if (centre) out.push({ storey: g.storey, ...centre });
+    else if (mine && thrower) out.push({ storey: thrower.storey, x: (thrower.cell % plan.width) + 0.5, y: Math.floor(thrower.cell / plan.width) + 0.5 });
+  }
+  return out;
+}
+
+/**
+ * Whether a cell of a storey is drawn for a reader who knows `known`: a floor
+ * or stair cell of a known room; a wall, window or door on the house's shell
+ * (seen from the street) or beside a known room. The rest is drawn as unknown.
+ * `everything` for a reader who knows the whole house: the defender.
+ */
+export function cellKnown(plan: FloorPlan, storey: number, cell: number, known: ReadonlySet<string>, everything = false): boolean {
+  if (everything) return true; // the defender's own house
+  const s = plan.storeys[storey]!;
+  const room = s.roomOf[cell]!;
+  if (room >= 0) return known.has(roomKey(storey, room));
+  if (known.has(cellKey(storey, cell))) return true;
+  const kind = s.cells[cell];
+  if (kind === CELL_KIND.outside) return true;
+  const w = plan.width, x = cell % w, y = (cell - x) / w;
+  // Its eight neighbours: a wall's corner between two known rooms touches them only on the diagonal.
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+    const nx = x + dx, ny = y + dy;
+    if (nx < 0 || ny < 0 || nx >= w || ny >= plan.height) return true; // the grid's edge: the shell
+    const j = ny * w + nx;
+    if (s.cells[j] === CELL_KIND.outside) return true;
+    const r = s.roomOf[j]!;
+    if (r >= 0 && known.has(roomKey(storey, r))) return true;
+  }
+  return false;
+}
+
+/** The middle of a room, in cells: where a grenade's burst is drawn. */
+export function roomCentre(plan: FloorPlan, storey: number, room: number): { x: number; y: number } | undefined {
+  const s = plan.storeys[storey];
+  if (!s) return undefined;
+  let sx = 0, sy = 0, n = 0;
+  for (let i = 0; i < s.roomOf.length; i++) {
+    if (s.roomOf[i] !== room) continue;
+    sx += i % plan.width;
+    sy += Math.floor(i / plan.width);
+    n++;
+  }
+  return n ? { x: sx / n + 0.5, y: sy / n + 0.5 } : undefined;
+}
+
+/** Each soldier's force, for naming a man: "כיתה 1, לוחם 3". */
+export function soldierForces(units: readonly Unit[]): Map<string, { unit: Unit; index: number }> {
+  const out = new Map<string, { unit: Unit; index: number }>();
+  for (const u of units) (u.soldiers ?? []).forEach((s, i) => out.set(s.id, { unit: u, index: i }));
+  return out;
+}
+
+/** A storey's name in Hebrew. */
+export const storeyHe = (level: number): string => (level === 0 ? "קומת קרקע" : `קומה ${level}`);

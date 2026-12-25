@@ -4,10 +4,10 @@ The roadmap's *Urban warfare* entry, designed as a whole before any code,
 as the author asked on 2026-10-12. Its shape is **the author's, ruled
 2026-10-15** (README, rules decision 96). The figures are still open, and
 each one is marked ⚠️ where it is ours. **Built since**: the steps of *Order of work* below
-marked done, with their dates. Steps 4 to 6 carry no such mark: the town
+marked done, with their dates. Step 4 carries no such mark: the town
 scenarios were re-measured with the fight inside (balance.md, *The fight
-inside, in the game*, 2026-10-20), and nothing draws the fight inside on
-its own screen yet. The
+inside, in the game*, 2026-10-20). Step 5, the screen, was built on
+2026-12-25; step 6 is not built. The
 doctrine behind the design, quoted and cited, is in
 [urban-doctrine.md](urban-doctrine.md).
 
@@ -301,7 +301,50 @@ after houses.
 4. **The company and the harness** on it: the town scenarios
    (`yokneamRaid`, `yokneamUrban`) re-measured.
 5. **The screen**: planning and playback for a hand-played squad or
-   platoon.
+   platoon. **Built 2026-12-25** (`src/app/components/InsideView.tsx`,
+   `InsidePlan.tsx`, `src/app/insideView.ts`):
+   - **A tab** beside the battle map for each house a force of the side at
+     the screen is fighting in, named by its grid square and its rooms
+     cleared. A side whose forces are not in a fight gets no tab. ⚠️ Ours,
+     against the ruling above ("closes when the fight there ends"): a fight
+     just ended keeps its tab, to watch its last minute, until that side
+     closes it; a side whose men had all left before that minute gets none.
+     Put to the author.
+   - **Playback**: the minute second by second, the storeys side by side
+     (the ground floor on the right), the men, the rooms taken, each
+     second's shots and grenades. The engine keeps the frames only when
+     asked (`InteriorBattles.playback`, the app's): they read the fight and
+     draw nothing, and a battle is the same with them or without
+     (`playback.test.ts`).
+   - **What a side is shown**: the defender all of his house; the attacker
+     its shell and the rooms his men have stood in, taken or seen an enemy
+     in (not a room cut off from the rest, which the fight counts cleared
+     from the start), and a doorway a man is seen standing in, alone,
+     without the rooms either side. ⚠️ Ours, short of the ruling above ("the doors and
+     windows his men have seen"): the shell is drawn whole, every outer
+     door and window of every face and storey, from the first second; put
+     to the author. Of the men, its own and the enemies its men see that
+     second (`InteriorFight.seenBy`: the fire step's own line, on the same
+     storey); of an enemy man only that he is there, not his wounds, stun
+     or breaking. Fire from a man it cannot see is drawn only where it
+     lands, and whether a shot struck is shown only of fire at its own men:
+     of its own fire at the enemy, counted hit by hit, it would learn what
+     the log bands (decision 13). Its own grenades are drawn always, in a
+     room it does not know at the thrower. ⚠️ Ours: an enemy man put out
+     leaves the drawing as he falls, so a side can tell when its fire
+     dropped a man it saw, as a man at room range would; that he had moved
+     out of sight looks the same. ⚠️ Ours: a room is not yet
+     "seen into" through a doorway, only stood in; an enemy man is named
+     only "לוחם אויב".
+   - **A battle resumed** from a save keeps no minute to play: the tab
+     shows the fight as it stands, and the attacker knows the rooms taken
+     and what its men see now (less than it knew, never more). An ended
+     fight's tab is not kept across a save.
+   - **Planning**: the plan of decision 101 for a selected force, before it
+     goes in (the way in, grenades) or while it holds a house (windows or
+     back, expected from below or above, fall back or hold, the storeys
+     held); in the tab, what may change in the fight (grenades; fall back
+     or hold). Nobody moves a soldier.
 6. **Trenches and tunnels.**
 
 ## Top-down: what it gains and what it costs (built 2026-10-16)

@@ -3061,8 +3061,10 @@ on the stated reasoning, still awaiting the author's word.
         (balance.md, *The fight inside, in the game*).
       - **Played by hand, the fight inside opens as a tab** beside the
         outside map, as a phone's browser opens one (the author,
-        2026-10-20; urban-design.md, *Two modes, one resolver*). Not built
-        yet; it goes with the UX/UI pass.
+        2026-10-20; urban-design.md, *Two modes, one resolver*). **Built
+        2026-12-25** (urban-design.md, *Order of work*, step 5): the tab
+        plays the last minute second by second under the side's own fog,
+        and takes the force's plan inside (decision 101).
       - **The plans inside, unless otherwise planned** (✅ the author,
         2026-10-20): the attacker goes in by the front door with a grenade
         into each room, in teams of four, and the defender spreads one man

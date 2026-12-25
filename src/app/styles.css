@@ -511,6 +511,46 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .map .contour-index { stroke-width: calc(1.1px * var(--k, 1)); }
 .map .obs-sector.selected, .map .smoke, .map .assault-range, .map .order-line line, .map .aim-point .aim-footprint { stroke-width: calc(1.5px * var(--k, 1)); }
 
+/* The fight inside a building, as a tab beside the map (urban design, step 5; the author, 2026-10-20). */
+.inside-tabs { padding: 0.3rem 0.5rem 0; flex-wrap: wrap; }
+.map-wrap.with-tabs { flex-direction: column; align-items: stretch; justify-content: flex-start; padding-top: 0; }
+/* The battle map's own box: as the map-wrap centred it before, and the column's rest under the tabs. */
+.map-holder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; min-width: 0; }
+.map-wrap.with-tabs > .map-holder { flex: 1; min-height: 0; height: auto; }
+.inside { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.8rem; overflow-y: auto; }
+.inside-head { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.inside-head button { margin-inline-start: auto; }
+.inside-over { color: var(--accent); font-weight: 600; }
+/* Its plan is drawn left to right in its own grid: the page's right-to-left direction would mirror its text. */
+.inside-plan { direction: ltr; width: 100%; max-height: 62vh; background: #0b0f13; border: 1px solid var(--line); border-radius: 6px; }
+.inside-plan .cell { stroke: none; }
+.inside-plan .cell.floor { fill: #2a333d; }
+.inside-plan .cell.floor.cleared { fill: #1f3b2e; }
+.inside-plan .cell.stair { fill: #4b3f2a; }
+.inside-plan .cell.wall { fill: #b8c2cc; }
+.inside-plan .cell.window { fill: #6fb7e8; }
+.inside-plan .cell.door { fill: #8a6a3a; }
+.inside-plan .cell.unknown { fill: #161b21; }
+.inside-storey { fill: var(--muted); font-size: 1.1px; direction: rtl; unicode-bidi: plaintext; }
+.inside-man circle { stroke: #0b0f13; stroke-width: 0.12; }
+.inside-man.blue circle { fill: var(--blue); }
+.inside-man.red circle { fill: var(--red); }
+.inside-man.down path { stroke: var(--muted); stroke-width: 0.18; }
+.inside-man.broken circle { opacity: 0.45; }
+.inside-man .stun { fill: none; stroke: var(--warn); stroke-width: 0.1; stroke-dasharray: 0.25 0.2; }
+.inside-shot { stroke: var(--accent); stroke-width: 0.12; opacity: 0.85; }
+.inside-shot.hit { stroke: #ff7a59; stroke-width: 0.2; }
+.inside-shot-in { fill: none; stroke: var(--accent); stroke-width: 0.12; }
+.inside-shot-in.hit { stroke: #ff7a59; }
+.inside-grenade { fill: rgba(251, 146, 60, 0.35); stroke: #fb923c; stroke-width: 0.15; }
+.inside-play { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+.inside-play input[type="range"] { flex: 1; min-width: 8rem; }
+.inside-clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+.inside-plans { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.inside-plans fieldset { border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.inside-plan-panel { margin: 0.4rem 0 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.inside-storeys { display: flex; gap: 0.8rem; flex-wrap: wrap; margin: 0; }
+
 /* A narrow screen, a phone's (the UX pass, 2026-12-25): the map across the whole width and the panel under it, the
    page scrolling, where side by side the panel left the map a sliver; the order's tabs one column. */
 @media (max-width: 760px) {

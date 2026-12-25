@@ -9,7 +9,7 @@ import { CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
 import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
-import { InteriorFight, defaultDefence, plannedDefence, type InteriorOutcome } from "./resolver.js";
+import { InteriorFight, defaultDefence, plannedDefence, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
 
 /**
  * The fight inside a building, coupled to the turn (README, rules decision
@@ -87,6 +87,12 @@ export interface InteriorReport {
   rooms: number;
   /** Set on the turn the fight ended. */
   outcome?: InteriorOutcome;
+  /**
+   * The minute second by second, for the hand-played screen (urban design,
+   * step 5): the fight as it stood when the minute began, then after each
+   * second. Only with `InteriorBattles.playback` on.
+   */
+  frames?: InteriorFrame[];
   /** It ended because this side broke (decision 102): its men inside gave up, or left. */
   brokeOff?: Side;
 }
@@ -194,6 +200,12 @@ function moveTo(u: Unit, to: Point): void {
 
 export class InteriorBattles {
   readonly engagements: InteriorEngagement[] = [];
+  /**
+   * Keep each fight's minute second by second in its report (`frames`), for
+   * the hand-played screen. Not a rule and not recorded: the fight comes out
+   * the same either way, and the headless harness leaves it off.
+   */
+  playback = false;
   /** Each force's plan for a fight inside, as last given (decision 101): set only by `Game.setInteriorPlan`, which journals it. */
   private readonly orders = new Map<string, InteriorPlan>();
 
@@ -660,7 +672,13 @@ export class InteriorBattles {
       const damageBefore = new Map(e.fight.soldiers.map((m) => [m.id, m.damage]));
       const grenadesBefore = new Map(e.fight.soldiers.map((m) => [m.id, m.grenades]));
       const outBefore = new Set(e.fight.soldiers.filter((m) => m.out).map((m) => m.id));
-      for (let k = 0; k < ticks && !e.fight.finished; k++) e.fight.tick();
+      // The screen's playback, when asked: it reads the fight and draws nothing.
+      e.fight.keepFrames = this.playback;
+      const frames: InteriorFrame[] | undefined = this.playback ? [{ ...e.fight.frame(), shots: [], grenades: [] }] : undefined;
+      for (let k = 0; k < ticks && !e.fight.finished; k++) {
+        e.fight.tick();
+        frames?.push(e.fight.frame());
+      }
       let attackersOut = 0, defendersOut = 0, defendersWithdrew = 0, attackersWithdrew = 0, defendersYielded = 0;
       for (const m of e.fight.soldiers) {
         const entry = byId.get(m.id);
@@ -721,6 +739,7 @@ export class InteriorBattles {
         roomsCleared: result.roomsCleared,
         rooms: result.rooms,
         ...(e.fight.finished ? { outcome: result.outcome } : {}),
+        ...(frames ? { frames } : {}),
       });
       if (e.fight.finished) this.engagements.splice(this.engagements.indexOf(e), 1);
     }
