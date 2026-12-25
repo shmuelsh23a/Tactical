@@ -5766,7 +5766,10 @@ on the stated reasoning, still awaiting the author's word.
       trigger line for one weapon or platoon, and every attack measure
       drawn on it are drawn only (the temporary rule, `drawnOnlyInDefence`);
       in an attack order the two stay drawn only, as before. Refused: a
-      battle position for a platoon the side lacks, or one with no ground
+      measure with no drawing that the defence does not carry out (an
+      objective, a checkpoint, a limit of advance by distance, engagement
+      criteria; decision 128), a battle position for a platoon the side
+      lacks, and — headless only, see the brief below — one with no ground
       300 m clear of the enemy (`battlePositionForward`).
     - **A battle position** (`deployBattlePositions`, in planning before
       anything else): a force whose prepared post is inside its platoon's
@@ -5815,17 +5818,20 @@ on the stated reasoning, still awaiting the author's word.
       the order is written, and the order in the debrief's *הפקודה* panel.
     - **Measured** (docs/balance.md, *The defence's order*; the browser's
       attacker on Tel Azeka's company attack, 400 battles a cell, ±6.9):
-      the defender won 42.5% with no order. A battle position round its
-      own posts 48.5% (only the command group, outside the outline, moves;
-      inside the noise of none);
-      on the reverse slope behind the shoulder 42%, and with an engagement
-      area on the forward slope below it **55.5%**. An engagement area
-      alone on that slope 34%, with the battle position round its posts
-      37.5%, a trigger line alone 36% (inside the noise): the hold costs where the positions
-      look straight down the slope, since the machine guns no longer reach
-      out to 800 m at the attacker's scouts, and pays where the positions
-      are back from the crest. The order's choices move the battle both
-      ways, which is what they are for.
+      the defender won 42.5% with no order. Planned on the brief's
+      direction (below), a battle position round its own posts 47.5% (only
+      the command group, outside the outline, moves; inside the noise of
+      none); on the reverse slope behind the shoulder 35.5%, and with an
+      engagement area on the forward slope below it **47%**. An engagement
+      area alone on that slope 33.5%, with the battle position round its
+      posts 35.5%, a trigger line alone 35.5% (inside the noise): the hold
+      costs where the positions look straight down the slope, since the
+      machine guns no longer reach out to 800 m at the attacker's scouts.
+      Planned on the attacker's true start line, as first built, the
+      reverse slope with its area won 55.5% and alone 42%: a position
+      behind the crest pays most for being faced a little wrong (5° and
+      further off). The order's choices move the battle both ways, which
+      is what they are for.
     - **⚠️ Ours:**
       - **Where inside the outline**: the 80, 40 and 15 m apart, the
         nearly-best at four fifths of the best, the 40 m sample of the
@@ -5838,16 +5844,7 @@ on the stated reasoning, still awaiting the author's word.
         worse still (15.5%).
       - **300 m clear of the enemy** (`DEPLOY_CLEAR_OF_ENEMY_M`): a
         position is prepared behind one's own lines; doctrine gives no
-        figure. The check reads where the enemy stands, which the player
-        does not see; it says only that the outline is too far forward.
-        **Open (review of f03f3c6):** that is still a leak in the browser —
-        small outlines drawn and checked one by one would find the enemy's
-        start to within 300 m — and the chart's arrows point at the
-        enemy's true centre, as `ComputerDefender` takes the brief's
-        tasking. Doctrine plans a defence on the enemy's likely avenue of
-        approach, not on its positions; reading the scenario's briefed
-        approach instead waits for the author's word on what the brief
-        gives.
+        figure.
       - **The hold at 200 m** is the drill's own, kept as self-defence, so
         an enemy coming another way is not let into the position
         unopposed; a force that fires inside it opens its platoon's fire,
@@ -5856,6 +5853,24 @@ on the stated reasoning, still awaiting the author's word.
         before), a trigger line for one weapon, the defence's FSCMs,
         sectors of fire and TRPs, the reserve's task (the scenario's
         reserves stay its reserves).
+    - **✅ What the defender's brief gives (the author, 2026-12-25):
+      "Direction only"** — the likely avenue of approach, never where the
+      enemy stands. "Identify likely enemy avenues of approach" is the first
+      step of building an engagement area (ATP 3-21.10 para 3-61). A
+      scenario's spec names the edge the attackers come from (`approach`;
+      both Tel Azeka attacks: `south`), and the defence's order is planned
+      and carried out toward the middle of that edge (`briefedApproach`):
+      the chart's arrows, where its parapets face, its fan of watched
+      ground, its rear and its fires. In the browser the order's check
+      reads no enemy, so no outline drawn and checked tells the player
+      where the enemy is; a battle position with no ground 300 m clear of
+      the enemy is found out once, when the order is given, and told: its
+      platoon stays in its posts (`battlePositionsWithoutRoom`). The
+      headless order (`scenario-sim --defend`) is still refused for it
+      (`battlePositionForward`): no player there to keep from the truth.
+      ⚠️ Ours: the edge's middle, for want of a drawn avenue; the
+      computer's own defence, under no order, still takes the attacker's
+      start line, as the harness always has.
 
 
 Still modelled by reasonable assumption (flag if you want them changed):

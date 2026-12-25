@@ -56,6 +56,7 @@ import {
 export { DEFAULT_FIRE_CHOICES, type FirePlanChoices };
 import type { Decider } from "../app/companyQuestions.js";
 import { AskedAttacker } from "../app/askedCompany.js";
+import { briefedApproach } from "../app/planning.js";
 import type { CompanyOrder, DefenceOrder } from "../app/order.js";
 import type { TraceContext } from "./battleTrace.js";
 import { defenceMeasures, orderDeploymentLine, orderHoldLine, orderObjective, orderTargetReferencePoints, orderFscms, orderTask, orderTriggerLines } from "../app/orderTask.js";
@@ -354,7 +355,9 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
 
   // The defence's order first: where it sets its platoons is where the attacker is tasked to (`defenceOrder`).
   const defending = opts.defenceOrder ? defenceMeasures(opts.defenceOrder) : undefined;
-  const defenderTask: DrillTask = { side: defender, attacking: false, objective: mean(g.units.filter((u) => u.side === attacker && u.kind !== "command")), reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } };
+  // Under the defence's order, the edge the brief names, as the browser's defender takes it (`ComputerDefender`): the player knows nothing else.
+  const approach = defending && listing.approach ? briefedApproach(listing.approach, mapWidth, mapHeight) : undefined;
+  const defenderTask: DrillTask = { side: defender, attacking: false, objective: approach ?? mean(g.units.filter((u) => u.side === attacker && u.kind !== "command")), reserves: new Set(reserves ?? []), extent: { width: mapWidth, height: mapHeight } };
   if (defending) setDefence(g, defenderTask, defending, defenderDrill);
 
   // The tasking: where the defence is, spoilt by an observer's error from the

@@ -86,7 +86,7 @@ import {
   weaponName,
 } from "./debriefText.js";
 import { BOUNDARY_REDRAWN_HE, FIRE_OPENED_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE, triggerLineEventHe } from "./debriefText.js";
-import type { FriendlyHit, Point } from "../engine/index.js";
+import { DEPLOY_CLEAR_OF_ENEMY_M, type FriendlyHit, type Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
 import {
   buildActivations,
@@ -106,8 +106,8 @@ import {
 } from "./hotseat.js";
 import { MapView, orderOverlay } from "./components/MapView.js";
 import { REFERENCE_DRILL, SQUAD_GRENADIERS, fireGrenadiers, type DrillReport } from "./drill.js";
-import { ComputerAttacker, ComputerDefender } from "./computerSide.js";
-import { briefedObjective } from "./planning.js";
+import { ComputerAttacker, ComputerDefender, battlePositionsWithoutRoom } from "./computerSide.js";
+import { briefedApproach, briefedObjective } from "./planning.js";
 import { SESSION_FORMAT, SESSION_VERSION, clearOrderDraft, clearStoredSession, loadOrderDraft, storeOrderDraft, storeSession, type ResumedBattle } from "./session.js";
 import { Debrief } from "./Debrief.js";
 import { readRecording } from "./recordingFile.js";
@@ -121,14 +121,13 @@ import { OrderRefused } from "./orderCommander.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { applyMark, battleChart, defaultChoices, drawSuggestions, formMarks, orderOf, scoutCount, type OrderChoices } from "./orderForm.js";
 import { defenceMeasures, orderObjective } from "./orderTask.js";
-import { defaultDefenceChoices, defenceOrderOf, defencePlatoons, enemyAtStart, type DefenceChoices } from "./defenceForm.js";
+import { defaultDefenceChoices, defenceOrderOf, defencePlatoons, type DefenceChoices } from "./defenceForm.js";
 import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, drawnOnlyIds, soundPoints, type ChartMeasure } from "./chart.js";
-import { centreOf } from "./polyline.js";
-import { drawnOnlyNoticeHe, kindHe } from "./chartText.js";
+import { battlePositionNoRoomHe, drawnOnlyNoticeHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
 const DANGER_CLOSE_M = 150;
@@ -388,11 +387,23 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
   // ---- The defence's order (the author, 2026-12-24) ----
   const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(() => resume?.opordDefence?.choices ?? defaultDefenceChoices());
-  /** The defending side's platoons and where the enemy starts, read once before anything moves. */
-  const defenceGround = useMemo(() => (defenceMode ? { platoons: defencePlatoons(game, defenceSide), enemy: enemyAtStart(game, defenceSide) } : null), []);
+  /**
+   * The defending side's platoons, and where its brief says the attack comes from (the author, 2026-12-25): the
+   * direction only, never where the enemy stands, so neither the order's check nor the chart tells the player that.
+   */
+  const defenceGround = useMemo(
+    () =>
+      defenceMode
+        ? {
+            platoons: defencePlatoons(game, defenceSide),
+            approach: scenario.approach ? briefedApproach(scenario.approach, scn.mapWidth, scn.mapHeight) : { x: scn.mapWidth / 2, y: scn.mapHeight / 2 },
+          }
+        : null,
+    [],
+  );
   const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
   const defenceProblems =
-    defenceOrder && defenceGround && !defending.current ? validateOrder(defenceOrder, defenceGround.platoons, undefined, undefined, defenceGround.enemy).map(orderProblemHe) : [];
+    defenceOrder && defenceGround && !defending.current ? validateOrder(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
   const defenceChart = defenceChoices.chart;
   const setDefenceChart = (next: ChartMeasure[]) => setDefenceChoices((c) => ({ ...c, chart: next }));
   const [autoplay, setAutoplay] = useState(false);
@@ -898,13 +909,16 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    */
   function handleIssueDefence() {
     if (!defenceMode || defending.current || !defenceOrder || !defenceGround || !initRef.current) return;
-    const problems = validateOrder(defenceOrder, defenceGround.platoons, undefined, undefined, defenceGround.enemy);
+    const problems = validateOrder(defenceOrder, defenceGround.platoons);
     if (problems.length) {
       for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(defenceSide));
       force();
       return;
     }
-    const company = new ComputerDefender(game, defenceSide, scn, REFERENCE_DRILL, defenceMeasures(defenceOrder));
+    const measures = defenceMeasures(defenceOrder);
+    // Drawn knowing only the direction: a position with no ground clear of the enemy is found out now, once, and told.
+    const noRoom = battlePositionsWithoutRoom(game, defenceSide, measures.battlePositions, { width: scn.mapWidth, height: scn.mapHeight });
+    const company = new ComputerDefender(game, defenceSide, { ...scn, ...(scenario.approach ? { approach: defenceGround.approach } : {}) }, REFERENCE_DRILL, measures);
     company.plan(game);
     defending.current = company;
     const attacker = new ComputerAttacker(game, attackSide, briefedObjective(game, attackSide, defenceSide, undefined, scn.reserves ?? []), scn);
@@ -912,6 +926,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     initRef.current.ai = attacker;
     setPlanned(true);
     pushLog("הפקודה הוצאה — הפלוגה ערוכה לפיה", "info", onlyFor(defenceSide));
+    for (const key of noRoom) pushLog(battlePositionNoRoomHe(key, DEPLOY_CLEAR_OF_ENEMY_M), "info", onlyFor(defenceSide));
     // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
     const ignored = drawnOnlyIds(defenceChart, undefined, "defend");
     const drawnOnly = defenceChart.filter((m) => ignored.has(m.id)).map((m) => m.name || kindHe(m.kind, m.fscm));
@@ -2191,7 +2206,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               marks={[]}
               onMark={() => undefined}
               platoons={defenceGround.platoons}
-              objective={defenceGround.enemy.length ? centreOf(defenceGround.enemy) : { x: scn.mapWidth / 2, y: scn.mapHeight / 2 }}
+              objective={defenceGround.approach}
               task="defend"
             />
           ) : (

@@ -169,3 +169,11 @@ export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
 export function drawnOnlyNoticeHe(names: readonly string[]): string {
   return `במפת הקרב ${names.length === 1 ? "אמצעי אחד משורטט" : `${names.length} אמצעים משורטטים`} בלבד — הכוחות עדיין אינם פועלים לפיהם: ${names.join(", ")}`;
 }
+
+/**
+ * A battle position the defence could not take up, told to its side once, when the order is given: drawn knowing
+ * only the direction the enemy comes from (the author, 2026-12-25), it had no ground `clearM` from the enemy.
+ */
+export function battlePositionNoRoomHe(platoon: string, clearM: number): string {
+  return `${MEASURE_HE.battlePosition} של מחלקה ${platoon}: אין בה שטח ${clearM} מ' לפחות מהאויב — המחלקה נשארת בעמדותיה`;
+}

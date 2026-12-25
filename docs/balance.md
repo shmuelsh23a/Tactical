@@ -6727,6 +6727,41 @@ those flags.
   they are for; the drawing that pays here is the doctrinal one, a
   position back from the crest and the killing ground in front of it.
 
+### Planned on the brief's direction, 2026-12-25
+
+The author's ruling: the defender's brief gives the direction only, the
+likely avenue of approach, never where the enemy stands (README decision
+134, *What the defender's brief gives*). Under an order the defence now
+plans and fights toward the middle of the edge the brief names (Tel Azeka:
+the south edge, x 600, y 1000) where it took the attacker's start line (its
+centre about x 640, y 945): about 5° off from the shoulder, and further
+away. The same cells, the same seeds:
+
+| Defence order | Defender won (start line → brief) | Out of time | Attacker won | Men down, attacker / defender |
+|---|---|---|---|---|
+| none | 42.5% (unchanged: no order, no brief read) | 4 | 53.5% | 13.0% / 27.5% |
+| battle position round its own posts | 48.5% → 47.5% | 0 | 48.5% | 13.5% / 28.0% |
+| engagement area on the slope below | 34.0% → 33.5% | 2 | 65.0% | 12.0% / 30.0% |
+| both | 37.5% → 35.5% | 0 | 62.5% | 12.0% / 31.0% |
+| trigger line across the slope | 36.0% → 35.5% | 0 | 62.5% | 11.0% / 29.5% |
+| battle position on the reverse slope | 42.0% → 35.5% | 14 | 61.5% | 10.0% / 25.0% |
+| reverse slope, with the engagement area | 55.5% → **47.0%** | 10 | 52.0% | 10.0% / 24.0% |
+
+- The forward-slope cells do not move past the noise. The reverse slope
+  loses 6.5 alone (at the noise's edge) and 8.5 with its engagement area
+  (outside it): still the best of the cells, now +4.5 over none, inside
+  the noise.
+- The direction is read through the whole of the defender's drill, not
+  one rule: where its squads face (`axisOf`), which way a force
+  displaces, the reserve's flank, where reinforcements stand, and in
+  planning the rear of the position and the ground watched. A position
+  behind the crest sees little beyond its area, so it is the one that
+  pays for being faced a little wrong.
+- Read as: the cost of planning on what the defender is told rather than
+  on the truth, which is what the ruling asks for. A drawn avenue of
+  approach in the brief, in place of an edge's middle (⚠️ ours), would
+  give some of it back; not built.
+
 ## The fire support coordination measures, built and measured, 2026-12-24 (decision 128; decision 134, step 4)
 
 FM 3-09 (2024) appendix B: the restrictive ones refuse a call into or

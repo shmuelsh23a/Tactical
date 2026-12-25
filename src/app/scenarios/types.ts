@@ -40,6 +40,12 @@ export interface ScenarioListing {
    * out for itself.
    */
   brief: string;
+  /**
+   * The map edge the attackers come from, as the defender's brief gives it:
+   * the likely avenue of approach the defence is planned on (ATP 3-21.10),
+   * never where the attackers stand. Absent: a battle with no defence's order.
+   */
+  approach?: "north" | "south" | "east" | "west";
   mapWidth: number;
   mapHeight: number;
   build: (seed?: number) => Scenario;

@@ -51,6 +51,11 @@ The spec, in full — everything not marked optional is required:
                                             win by, or the attack fails (decision
                                             58); needs "attackers", and the brief
                                             gains a sentence stating it
+      "approach": "south",                  optional: the map edge the attackers
+                                            come from, as the defender's brief
+                                            gives it (the avenue of approach,
+                                            not where they stand); needs
+                                            "attackers"
       "commandEchelon": {"BLUE": "company"}, optional: what each side's player
                                             commands (decision 37); undeclared,
                                             the engine reads it off the forces
@@ -200,8 +205,9 @@ COMBAT_EXPERIENCE = {"inexperienced", "experienced", "veryExperienced"}
 CHARGE_KEYS = {"side", "type", "at", "armed", "detected"}
 SPEC_KEYS = {
     "slug", "title", "brief", "seed", "trackIntel", "enforceC2", "morale", "locationError", "stillDetection", "binoculars", "keepEyesOn", "commandSuccession", "breachingCharges", "chargesCarried", "timeLimit", "delayUntil", "about", "window", "forces", "charges",
-    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement",
+    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach",
 }
+EDGES = {"north", "south", "east", "west"}
 ALLOTMENT_KEYS = {"weapon", "missions", "roundsForEffect", "tubes"}
 # The indirect-fire weapons a side can be allotted. Whether its echelon may
 # call them is a rule (decision 37), and the engine refuses that when the
@@ -418,6 +424,10 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         "spec: timeLimit needs attackers (the deadline is the attack's)",
     )
     require_int(spec, "delayUntil", "spec", 1, 1000)
+    require(
+        "approach" not in spec or (spec["approach"] in EDGES and bool(spec.get("attackers"))),
+        "spec: approach is the edge the attackers come from: north, south, east or west, and needs attackers",
+    )
     require(
         "delayUntil" not in spec or bool(spec.get("attackers")),
         "spec: delayUntil needs attackers (the delay is the defence's against them)",
@@ -856,6 +866,7 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
         "  id: " + ts(spec["slug"]) + ",",
         "  title: " + ts(spec["title"]) + ",",
         "  brief: " + ts(brief_with_deadline(spec)) + ",",
+        *(["  approach: " + ts(spec["approach"]) + ","] if "approach" in spec else []),
         "  mapWidth: " + num(window["width"]) + ",",
         "  mapHeight: " + num(window["height"]) + ",",
         "  build: build" + name + "Scenario,",

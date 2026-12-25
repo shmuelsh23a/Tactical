@@ -1,4 +1,4 @@
-import type { Game, Point, Side } from "../engine/index.js";
+import type { Game, Side } from "../engine/index.js";
 import { chartMeasures, isChart, type ChartMeasure } from "./chart.js";
 import { platoonKey } from "./company.js";
 import { ORDER_VERSION, type DefenceOrder } from "./order.js";
@@ -37,11 +37,6 @@ export function defenceOrderOf(c: DefenceChoices, scenario: string, side: Side):
 /** The side's platoons, as a battle position names them: every force's but the company command's. */
 export function defencePlatoons(g: Game, side: Side): string[] {
   return [...new Set(g.units.filter((u) => u.side === side && u.kind !== "command").map((u) => platoonKey(u.id)))];
-}
-
-/** Where the enemy is, as the order check reads it (`battlePositionForward`): its forces at the start, the command posts aside. */
-export function enemyAtStart(g: Game, side: Side): Point[] {
-  return g.units.filter((u) => u.side !== side && u.kind !== "command").map((u) => ({ ...u.position }));
 }
 
 /** Whether `x` is a defence form, as a save carries it: an untrusted file. */

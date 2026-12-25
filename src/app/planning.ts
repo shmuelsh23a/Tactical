@@ -58,3 +58,15 @@ export function briefedObjective(game: Game, attacker: Side, defender: Side, ran
   if (!held.length || !own.length) return { x: 0, y: 0 };
   return estimateFrom(new Rng(unitSeed(game.seed, "#planning-error")), mean(own), mean(held), rangeShare);
 }
+
+/**
+ * Where the defender is told the attack will come from: the middle of the
+ * map edge its brief names (`ScenarioListing.approach`; the author,
+ * 2026-12-25: the brief gives the direction only). The defence is planned
+ * on it, not on where the enemy stands: "Identify likely enemy avenues of
+ * approach" is the first step of building an engagement area (ATP 3-21.10
+ * para 3-61). ⚠️ Ours: the edge's middle, for want of a drawn avenue.
+ */
+export function briefedApproach(edge: "north" | "south" | "east" | "west", width: number, height: number): Point {
+  return edge === "north" ? { x: width / 2, y: 0 } : edge === "south" ? { x: width / 2, y: height } : edge === "west" ? { x: 0, y: height / 2 } : { x: width, y: height / 2 };
+}

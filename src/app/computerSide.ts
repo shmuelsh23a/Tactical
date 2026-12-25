@@ -371,6 +371,29 @@ export function prepareAlternatePositions(
  */
 export const BATTLE_POSITION = { gaps: [80, 40, 15], nearlyBest: 0.8, backBand: 20, watchStep: 40, fan: { near: 100, far: 400, step: 50, spreadDeg: 30 } } as const;
 
+/** Where in `area` a force may be set: `battlePositionSpots`, on the map. */
+function roomIn(area: readonly Point[], enemy: readonly Point[], extent?: { width: number; height: number }): Point[] {
+  return battlePositionSpots(area, enemy).filter((q) => !extent || (q.x >= 0 && q.y >= 0 && q.x <= extent.width && q.y <= extent.height));
+}
+
+/**
+ * The platoons of `positions` that {@link deployBattlePositions} leaves where
+ * they stand, for want of ground in their outline clear of the enemy: told to
+ * their side when the order is given, since the player drew them knowing only
+ * the direction the enemy comes from (the author, 2026-12-25).
+ */
+export function battlePositionsWithoutRoom(
+  g: Game,
+  side: Side,
+  positions: Readonly<Record<string, readonly Point[]>>,
+  extent?: { width: number; height: number },
+): string[] {
+  const enemy = g.units.filter((u) => u.side !== side).map((u) => u.position);
+  return Object.keys(positions)
+    .sort()
+    .filter((key) => !roomIn(positions[key]!, enemy, extent).length);
+}
+
 /**
  * The defence's order's battle positions, set before the battle (the author,
  * 2026-12-24): each platoon given one is moved into it, dug in as the
@@ -384,7 +407,8 @@ export const BATTLE_POSITION = { gaps: [80, 40, 15], nearlyBest: 0.8, backBand: 
  * reserves, and last its command group, on the spots furthest back along the
  * line of the attack, the nearest its own post among them. Returns
  * where each force was set; a platoon whose outline has no room is left
- * where it stands (the order's check refuses it first, `battlePositionForward`).
+ * where it stands ({@link battlePositionsWithoutRoom}; the headless order's
+ * check refuses it first, `battlePositionForward`).
  */
 export function deployBattlePositions(
   g: Game,
@@ -404,7 +428,7 @@ export function deployBattlePositions(
   const ea = opts.engagementArea;
   for (const key of Object.keys(positions).sort()) {
     const area = positions[key]!;
-    const inside = battlePositionSpots(area, enemy).filter((q) => !opts.extent || (q.x >= 0 && q.y >= 0 && q.x <= opts.extent.width && q.y <= opts.extent.height));
+    const inside = roomIn(area, enemy, opts.extent);
     const open = inside.filter((q) => !inHouse(q));
     const spots = open.length ? open : inside;
     if (!spots.length) continue;
@@ -619,7 +643,9 @@ function callDoctrinalDefenderFire(g: Game, side: Side, registered: readonly Poi
  * squads fight by the drill — holding fire to the drill's range, covering
  * when idle, and the reserve retaking a lost position (decision 60). The
  * direction of the attack is where the enemy started, the brief's tasking,
- * as the harness reads it; nothing after that is read off the truth.
+ * as the harness reads it — under the player's defence's order, the edge the
+ * brief names (`ground.approach`), the only direction the player was given;
+ * nothing after that is read off the truth.
  */
 export class ComputerDefender {
   private readonly task: DrillTask;
@@ -629,13 +655,20 @@ export class ComputerDefender {
   constructor(
     g: Game,
     readonly side: Side,
-    private readonly ground: { mapWidth: number; mapHeight: number; reserves?: readonly string[] },
+    private readonly ground: {
+      mapWidth: number;
+      mapHeight: number;
+      reserves?: readonly string[];
+      /** Where the brief says the attack comes from (`briefedApproach`): the direction the defence's order is carried out toward. */
+      approach?: Point;
+    },
     private readonly drill: SquadDrill = REFERENCE_DRILL,
     /** The defence's order, the player's (the author, 2026-12-24): carried out as {@link plan} says. Absent: the computer's own defence. */
     private readonly measures?: DefenceMeasures,
   ) {
     const enemy = g.units.filter((u) => u.side !== side && u.kind !== "command");
-    const startLine = enemy.length ? mean(enemy) : mean(g.units.filter((u) => u.side === side));
+    // Under the player's order, the brief's direction where it gives one: the player planned on nothing else.
+    const startLine = measures && ground.approach ? { ...ground.approach } : enemy.length ? mean(enemy) : mean(g.units.filter((u) => u.side === side));
     this.task = { side, attacking: false, objective: startLine, reserves: new Set(ground.reserves ?? []), extent: { width: ground.mapWidth, height: ground.mapHeight } };
   }
 

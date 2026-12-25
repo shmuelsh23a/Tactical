@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BROWSER_ATTACK_FIRE, BROWSER_ATTACK_PLAN } from "../app/computerSide.js";
+import { BROWSER_ATTACK_FIRE, BROWSER_ATTACK_PLAN, ComputerDefender } from "../app/computerSide.js";
+import { defenceMeasures } from "../app/orderTask.js";
+import { briefedApproach } from "../app/planning.js";
 import { REFERENCE_DRILL } from "../app/drill.js";
 import { ORDER_VERSION, type DefenceOrder } from "../app/order.js";
 import { telAzekaAssaultListing as listing } from "../app/scenarios/telAzekaAssault.js";
-import { Game, pointInPolygon, type Point } from "../engine/index.js";
+import { Game, bearingDegrees, pointInPolygon, type Point } from "../engine/index.js";
 import { runScenarioBattle } from "./scenarioBattle.js";
 
 /** The defence's order in the harness's battle (the author, 2026-12-24), as `scenario-sim --defend` plays it. */
@@ -45,6 +47,20 @@ describe("the defence's order, in a battle", () => {
     for (const [, , at] of red) expect(pointInPolygon(at, ea)).toBe(true);
     // Set before anything else is planned: the attacker's registered plan comes after.
     expect(set.mock.invocationCallOrder.at(-1)!).toBeLessThan(registered.mock.invocationCallOrder[0]!);
+  });
+
+  it("sets its forces where the browser's defender does, faced the way the brief says the attack comes", () => {
+    // The battle position alone: with no engagement area, its parapets face the direction the brief gives.
+    const bpOnly: DefenceOrder = { ...order, execution: { ...order.execution, measures: [order.execution.measures[0]!] } };
+    const set = vi.spyOn(Game.prototype, "deployInPosition");
+    battle(bpOnly);
+    const harness = set.mock.calls.map((c) => [...c]);
+    set.mockClear();
+    const built = listing.build(1000);
+    const approach = briefedApproach(listing.approach!, built.mapWidth, built.mapHeight);
+    new ComputerDefender(built.game, "RED", { ...built, approach }, REFERENCE_DRILL, defenceMeasures(bpOnly)).plan(built.game);
+    expect(set.mock.calls.map((c) => [...c])).toEqual(harness);
+    for (const [, at, facing] of harness) expect(facing).toBeCloseTo(bearingDegrees(at as Point, approach), 6);
   });
 
   it("plays the same battle again from the same seed, and another than without it", () => {
