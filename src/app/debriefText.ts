@@ -1,3 +1,4 @@
+import { squareHe } from "./gridSquare.js";
 import { BOUNDARY_ASK_AGAIN_TURNS, type BoundaryAnswer, type BoundaryRequest, type PhaseLineEvent } from "./drill.js";
 import type { IntentNote } from "./orderCommander.js";
 import type { TriggerLineEvent } from "./company.js";
@@ -261,7 +262,8 @@ export function unitNames(recording: GameRecording): Map<string, string> {
   return names;
 }
 
-const at = (p: { x: number; y: number }) => `(${Math.round(p.x)}, ${Math.round(p.y)})`;
+/** Where a thing is, as the map names it: "בריבוע ח5" (`gridSquare.ts`). */
+const at = (p: { x: number; y: number }) => `ב${squareHe(p)}`;
 
 /**
  * Covering fire that answered an action (rules decision 18), for the reader
@@ -593,7 +595,7 @@ export function describeDisengagement(plan: DisengagementPlan): string {
   const when: string[] = [];
   if (plan.line) when.push("אויב חוצה את קו הניתוק");
   if (plan.lossShare !== undefined) when.push(`${Math.round(plan.lossShare * 100)}% מאנשיו מחוץ לקרב`);
-  const where = plan.position ? `אל (${Math.round(plan.position.x)}, ${Math.round(plan.position.y)})` : "אל העמדה החלופית";
+  const where = plan.position ? `אל ${squareHe(plan.position)}` : "אל העמדה החלופית";
   return `${when.join(" או ")} · ${where}`;
 }
 
@@ -642,7 +644,7 @@ export function describeStandingOrder(
 ): string {
   const parts = [
     order.destination
-      ? `${order.withdraw ? "סגת" : "התקדם"} ל${at(order.destination)} ב${gaitHe[order.gait]}`
+      ? `${order.withdraw ? "סגת" : "התקדם"} ל${squareHe(order.destination)} ב${gaitHe[order.gait]}`
       : "החזק מקום",
   ];
   // Falling back is not fighting: the engine does not engage under it, so the
@@ -687,11 +689,11 @@ export function isRoutineOrderReason(reason?: string): boolean {
 export function describeBound(done: StandingOrderExecution, nameOf: NameOf, placeKnown = true): string | null {
   if (!done.moved) return null;
   const name = nameOf(done.unitId);
-  const to = (prefix: string) => (placeKnown ? `${prefix}${at(done.moved!.to)}` : "");
+  const to = (prefix: string) => (placeKnown ? `${prefix}${squareHe(done.moved!.to)}` : "");
   if (done.moved.withdrawing) {
-    return done.moved.arrived ? `${name} השלים נסיגה${to(" ל")}` : `${name} נסוג לפי פקודה${to(" ל")}`;
+    return done.moved.arrived ? `${name} השלים נסיגה${to(" ב")}` : `${name} נסוג לפי פקודה${to(" ל")}`;
   }
-  return done.moved.arrived ? `${name} הגיע ליעד${to(" ")}` : `${name} מתקדם לפי פקודה${to(" ל")}`;
+  return done.moved.arrived ? `${name} הגיע ליעד${to(" ב")}` : `${name} מתקדם לפי פקודה${to(" ל")}`;
 }
 
 /**
@@ -789,7 +791,7 @@ export function describeAction(action: RecordedAction, names: Map<string, string
         action.opts.method === "effect" ? "אש לאפקט מייד" : "תיקון ואש לאפקט"
       }`;
     case "moveUnit":
-      return `${who(action.unitId)} נע ${action.mode === "run" ? "בריצה" : "רגיל"}${lens.isOwn(action.unitId) ? ` אל ${at(action.to)}` : ""}`;
+      return `${who(action.unitId)} נע ${action.mode === "run" ? "בריצה" : "רגיל"}${lens.isOwn(action.unitId) ? ` אל ${squareHe(action.to)}` : ""}`;
     case "fire":
       return `${who(action.attackerId)} → ${who(action.targetId)} (${term(weaponHe, action.opts.weapon)})`;
     case "fireExplosive":

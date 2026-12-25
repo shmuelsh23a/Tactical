@@ -104,7 +104,7 @@ describe("morale in words", () => {
       { gait: "run", destination: { x: 10, y: 20 }, withdraw: true, engage: { targetId: "R", weapon: "smallArms" } },
       who,
     );
-    expect(text).toBe("סגת ל(10, 20) בריצה · ללא פתיחה באש");
+    expect(text).toBe("סגת לריבוע א1 בריצה · ללא פתיחה באש");
   });
 
   it("words the engine's morale refusals", () => {

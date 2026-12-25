@@ -21,6 +21,7 @@ import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { ChartMeasure } from "../chart.js";
+import { GRID_M, columnName } from "../gridSquare.js";
 import { BUTTON_STEP, PAN_PX, WHEEL_STEP, pannedView, scaledAbout, symbolScale, wholeMap, zoomedView, type MapViewBox } from "../mapZoom.js";
 
 /** The whole map's size on screen the chart's symbols are sized for, in pixels; zoomed in, they keep that size on screen (`symbolScale`). */
@@ -242,11 +243,32 @@ export function MapView(props: MapViewProps) {
 
   // 100 m reference grid.
   const gridLines: React.ReactNode[] = [];
-  for (let x = 0; x <= width; x += 100) {
+  for (let x = 0; x <= width; x += GRID_M) {
     gridLines.push(<line key={`vx${x}`} x1={x} y1={0} x2={x} y2={height} className="grid" />);
   }
-  for (let y = 0; y <= height; y += 100) {
+  for (let y = 0; y <= height; y += GRID_M) {
     gridLines.push(<line key={`hy${y}`} x1={0} y1={y} x2={width} y2={y} className="grid" />);
+  }
+  // The squares' names (`gridSquare.ts`), as the log gives a place: the columns' letters along the top of the part
+  // of the map in view, the rows' numbers down its right, so a zoomed-in map still says where it is.
+  const gridNames: React.ReactNode[] = [];
+  for (let i = 0; i * GRID_M < width; i++) {
+    const x = (i + 0.5) * GRID_M;
+    if (x < view.x || x > view.x + view.w) continue;
+    gridNames.push(
+      <text key={`gc${i}`} x={x} y={view.y + 15 * k} fontSize={13 * k} strokeWidth={3 * k}>
+        {columnName(i)}
+      </text>,
+    );
+  }
+  for (let j = 0; j * GRID_M < height; j++) {
+    const y = (j + 0.5) * GRID_M;
+    if (y < view.y || y > view.y + view.h) continue;
+    gridNames.push(
+      <text key={`gr${j}`} x={view.x + view.w - 9 * k} y={y + 5 * k} fontSize={13 * k} strokeWidth={3 * k} textAnchor="end">
+        {j + 1}
+      </text>,
+    );
   }
 
   function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
@@ -309,6 +331,7 @@ export function MapView(props: MapViewProps) {
         <g>{gridLines}</g>
         {props.terrain.roads && <Roads roads={props.terrain.roads} />}
         <TerrainObjects objects={props.terrain.objects} />
+        <g className="grid-names">{gridNames}</g>
 
         {/* The arcs this side's forces are watching (rules decision 14), drawn out
             to the document's 300 m visible band. That is the longer of the two

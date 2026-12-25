@@ -24,7 +24,7 @@ describe("describeStandingOrder", () => {
       },
       nameOf,
     );
-    expect(text).toBe("התקדם ל(120, 300) בריצה · תקוף את אויב במקלע מקביל");
+    expect(text).toBe("התקדם לריבוע ב3 בריצה · תקוף את אויב במקלע מקביל");
   });
 
   it("reads an order with no objective as holding", () => {
@@ -45,8 +45,8 @@ describe("describeExecution", () => {
   });
 
   it("distinguishes a bound on the way from arriving", () => {
-    expect(describeExecution(moved(false), nameOf)).toBe("כיתה א' מתקדם לפי פקודה ל(0, 100)");
-    expect(describeExecution(moved(true), nameOf)).toBe("כיתה א' הגיע ליעד (0, 100)");
+    expect(describeExecution(moved(false), nameOf)).toBe("כיתה א' מתקדם לפי פקודה לריבוע א1");
+    expect(describeExecution(moved(true), nameOf)).toBe("כיתה א' הגיע ליעד בריבוע א1");
   });
 
   it("reports the engagement the order ordered", () => {
@@ -99,7 +99,7 @@ describe("narrating a recording of an orders battle", () => {
   };
 
   it("names the objective on the step that ordered it", () => {
-    expect(line("setStandingOrder")).toContain("פקודה: התקדם ל(0, 640) בריצה");
+    expect(line("setStandingOrder")).toContain("פקודה: התקדם לריבוע א7 בריצה");
     expect(line("setStandingOrder")).toContain("תקוף את RED-1");
   });
 
@@ -113,7 +113,7 @@ describe("narrating a recording of an orders battle", () => {
       { kind: "executeStandingOrders", executions: [{ unitId: "BLUE-1", moved: { to: { x: 0, y: 400 }, arrived: false, result: {} as never } }] },
       names,
     );
-    expect(outcome).toBe("BLUE-1 מתקדם לפי פקודה ל(0, 400)");
+    expect(outcome).toBe("BLUE-1 מתקדם לפי פקודה לריבוע א4");
   });
 
   it("draws the map wide enough for ground crossed under orders", () => {
@@ -149,7 +149,7 @@ describe("a charge's position is the first thing a shared reader must not print"
   } as Parameters<typeof chargeWorkHe>[0];
 
   it("says where by default — every reader of it today is filtered by side", () => {
-    expect(chargeWorkHe(report, "מחלקה א'/1")).toContain("(120, 340)");
+    expect(chargeWorkHe(report, "מחלקה א'/1")).toContain("בריבוע ב4");
   });
 
   it("can still be asked to leave the position out", () => {
@@ -192,15 +192,15 @@ describe("an enemy's move, read by the other side", () => {
 
   it("tells the bound without where it went", () => {
     const text = describeExecution(bound, nameOf, "firer", false);
-    expect(text).not.toContain("412");
-    expect(describeExecution(bound, nameOf, "umpire", true)).toContain("412");
+    expect(text).not.toContain("ריבוע");
+    expect(describeExecution(bound, nameOf, "umpire", true)).toContain("ריבוע ה9");
   });
 
   it("tells a hand-driven move without where it went", () => {
     const names = new Map([["RED-1", "אויב"]]);
     const move = { kind: "moveUnit", unitId: "RED-1", to: { x: 412, y: 873 }, mode: "normal" } as const;
-    expect(describeAction(move, names, enemyLens)).not.toContain("412");
-    expect(describeAction(move, names)).toContain("412");
+    expect(describeAction(move, names, enemyLens)).not.toContain("ריבוע");
+    expect(describeAction(move, names)).toContain("אל ריבוע ה9");
   });
 });
 

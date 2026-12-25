@@ -6439,6 +6439,16 @@ Each is intended to be an independent, toggleable module:
       panel under it, the page scrolling; the order's tabs and the chart's
       palette go to one column. They had left the map a sliver and pushed
       the form past the screen's edge.
+    - ✅ **A place is the map's grid square** ("התקדם לריבוע ד5", "הוצב
+      בעמדתו בריבוע ה10"), in the log, the order's card and the debrief's
+      timeline, as a grid reference is read off a printed map: the 100 m grid
+      the map drew is lettered from the west and numbered from the north
+      along the edges of the part in view (`gridSquare.ts`). They said
+      "(829, 846)", which no map the player was shown could find, its
+      parentheses breaking the line's direction. A point on a line is in the
+      square before it, so the map's far edge is in its last square. What a
+      side is told is unchanged: a line that left the enemy's place out still
+      does (rules decision 51).
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a

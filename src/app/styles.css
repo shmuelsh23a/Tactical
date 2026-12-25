@@ -106,6 +106,10 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 }
 .map-bg { fill: #11321f; }            /* olive-green field — what shows with no ground */
 .grid { stroke: rgba(160, 190, 150, 0.22); stroke-width: 0.5; }
+/* The grid squares' names (the UX pass): over the ground, under the forces, haloed to stay legible on any ground. */
+.grid-names { pointer-events: none; }
+.grid-names text { fill: rgba(225, 230, 210, 0.75); stroke: rgba(15, 20, 24, 0.7); paint-order: stroke; text-anchor: middle; font-weight: 600; }
+.grid-names text[text-anchor="end"] { text-anchor: end; }
 /* The ground (rules decision 15): shaded relief with contours, and the objects on it. */
 .relief { pointer-events: none; }
 .relief image { image-rendering: auto; }
