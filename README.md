@@ -6310,7 +6310,9 @@ Each is intended to be an independent, toggleable module:
     defence's order with its battle position, engagement area, trigger
     line, points and sectors), and the defence's order kept as a draft and
     shown in the debrief, whose map draws the form's measures and the
-    boundary where it ran, 2026-12-25. Next: the UX/UI pass.
+    boundary where it ran, 2026-12-25; then the UX/UI pass, two rounds the
+    same day (its list under decision 134). Next: the author's choice
+    (docs/handoff.md).
 
     **✅ The temporary drawn-only rule is gone (the author, 2026-12-25:
     "Build TRP + sector first … Carry out target reference points
