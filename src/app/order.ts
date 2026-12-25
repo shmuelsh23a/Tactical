@@ -928,11 +928,22 @@ export function validateOrder(
   // A file that is not an order in shape is not read further: the checks below trust the type.
   const shape = shapeProblems(order);
   if (shape.length) return shape;
-  if (isDefenceOrder(order)) return defenceProblems(order, platoons, enemy);
+  if (isDefenceOrder(order)) return once(defenceProblems(order, platoons, enemy));
   const out: OrderProblem[] = [];
   out.push(...versionProblems(order));
   const ex = order.execution;
-  return attackProblems(order, ex, ex.measures, out, platoons, forces, weapons);
+  return once(attackProblems(order, ex, ex.measures, out, platoons, forces, weapons));
+}
+
+/** Each problem said once: a third limit of advance is the same fault as the second, though the chart marks both (`chartRefusals`). */
+function once(problems: OrderProblem[]): OrderProblem[] {
+  const seen = new Set<string>();
+  return problems.filter((p) => {
+    const key = JSON.stringify(p);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** The version an order is written in: the engine's own, or one it still reads as written. */

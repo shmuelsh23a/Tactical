@@ -6295,7 +6295,14 @@ Each is intended to be an independent, toggleable module:
     refused on resume, the attack's by `orderDecider`, now the defence's
     too (`defencePlanningProblems` in `resumeBattle`), as one that does
     not replay. Every valid order's battle is the one it was (the
-    harness's parity, 8 orders of 8), so nothing is measured.
+    harness's parity, 8 orders of 8), so nothing is measured. Two more
+    are refused that the old rule let through, neither written by the
+    form: a hand-written order with two support-by-fire positions for one
+    platoon (the battle kept the last: "the two never both act"). A recording made under the old rule still
+    replays, its debrief marking each measure its battle ignored "לא
+    בוצע: ניתן כשהיה משורטט בלבד" on the map and in the order's text
+    (`ignoredOnTheChart`). A surplus is refused once in the list, though
+    the chart marks each copy.
 
     **Decided 2026-11-19: rules decision 126** — build order, who executes by
     echelon, first scenario, FRAGORD, control measures, recording. The list

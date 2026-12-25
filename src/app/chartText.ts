@@ -60,6 +60,8 @@ export function kindsByShape(shape: ChartShape): ChartKind[] {
  */
 export const REFUSED_SHORT_HE = "נדחה";
 export const REFUSED_HE = "אמצעי שמסומן \"נדחה\" אינו מבוצע כפי ששורטט — הפקודה לא תצא עד שיתוקן או יימחק.";
+/** A recording's measure its battle ignored, under the drawn-only rule that stood until 2026-12-25 (`ignoredOnTheChart`). */
+export const IGNORED_THEN_HE = "לא בוצע: ניתן כשהיה משורטט בלבד";
 /** Beside a control of the order form whose measure the chart draws: the drawing is the one in force. */
 export const ON_CHART_HE = "— משורטט במפת הקרב";
 /** Beside the order form's "move up" when the chart draws the assault position: the form still says when, the drawing where. */

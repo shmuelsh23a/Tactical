@@ -123,6 +123,8 @@ interface MapViewProps {
   caches?: readonly AmmoCache[];
   /** The battle chart's drawn measures (decision 134), and where a fire position's arrows point. */
   chart?: readonly ChartMeasure[];
+  /** Of {@link chart}, the ones an old recording's order held and its battle ignored (the drawn-only rule, gone 2026-12-25): drawn fainter. */
+  chartIgnored?: ReadonlySet<string>;
   chartToward?: Point;
   onSelectUnit: (id: string) => void;
   onFireAt: (id: string) => void;
@@ -172,7 +174,6 @@ function clientToMap(svg: SVGSVGElement, clientX: number, clientY: number) {
 
 export function MapView(props: MapViewProps) {
   const { width, height, units, viewingSide, selectedId, phase, moveCap } = props;
-  /** The chart's measures the battle ignores for now, drawn fainter. */
   const svgRef = useRef<SVGSVGElement>(null);
 
   const selected = units.find((u) => u.id === selectedId) ?? null;
@@ -311,7 +312,7 @@ export function MapView(props: MapViewProps) {
       {/* The chart under the forces: its lines never take a click. */}
       <g className="chart-on-map">
         {(props.chart ?? []).map((m) => (
-          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} {...(props.chartToward ? { toward: props.chartToward } : {})} />
+          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} refused={!!props.chartIgnored?.has(m.id)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
         ))}
       </g>
       {(props.alternatePositions ?? []).map((p) => {

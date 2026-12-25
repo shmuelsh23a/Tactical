@@ -6,9 +6,9 @@ import {
 } from "../engine/index.js";
 import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type PhaseLineEvent, type SectorHalf } from "./drill.js";
 import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
-import { chartOf, underDirection, type ChartMeasure } from "./chart.js";
+import { chartOf, chartRefusals, underDirection, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
-import { AXIS_COMPANY_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
+import { AXIS_COMPANY_HE, IGNORED_THEN_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   MAX_DRAWN_POINTS,
   validateOrder,
@@ -174,14 +174,25 @@ export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
 }
 
 /**
+ * Of an order's battle chart, by id, the measures its battle ignored: none in
+ * an order given today, which is played only when the battle carries out
+ * every measure in it (decision 128). A recording made under the drawn-only
+ * rule (2026-11-30 to 2026-12-25) still replays, and its order may hold some:
+ * the debrief marks them, as the chart marked them then.
+ */
+export function ignoredOnTheChart(order: CompanyOrder): Set<string> {
+  return new Set(chartRefusals(chartOf(order.execution.measures), order.mission.objective, order.mission.task).keys());
+}
+
+/**
  * The order's battle chart in words (decision 134): each drawn measure by its
- * name and kind, and the platoon it is given to. An order is played only
- * when the battle carries out every measure in it (decision 128), so none is
- * marked.
+ * name and kind, and the platoon it is given to; marked where an old
+ * recording's battle ignored it (`ignoredOnTheChart`).
  */
 function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
   const chart = chartOf(order.execution.measures);
   if (!chart.length) return undefined;
+  const ignored = ignoredOnTheChart(order);
   const lines = chart.map((m) => {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
@@ -190,7 +201,8 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
     // A trigger line says whose fires it lifts (decision 134, step 4).
     const lifts = m.kind === "triggerLine" ? ` (מסיט לעומק: ${m.weapon ? TRIGGER_WEAPON_HE[m.weapon] : TRIGGER_ALL_HE})` : "";
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}`;
+    const mark = ignored.has(m.id) ? ` — ${IGNORED_THEN_HE}` : "";
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}${mark}`;
   });
   return { title: "מפת קרב", lines };
 }

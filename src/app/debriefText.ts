@@ -1413,7 +1413,8 @@ export function orderProblemHe(p: OrderProblem): string {
     oneLineOfDeparture: () => "קו יציאה אחד לפלוגה",
     oneACompany: () => `${kind}: אחד לפלוגה`,
     onePositionAPlatoon: () => `מחלקה ${p.name}: ${kind} אחת למחלקה`,
-    wayOfAdvanceNotInForce: () => `${kind} של ${p.name}: ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה`,
+    // The company's own (`ORDERED_UNIT`, "") in chartText's words (`AXIS_COMPANY_HE`), not imported: chartText reads this module.
+    wayOfAdvanceNotInForce: () => `${kind} של ${p.name || "כל הפלוגה"}: ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה`,
     pointOfDepartureOffLine: () => `נקודת היציאה של מחלקה ${p.name}: יותר מ-${p.n} מ' מקו היציאה המשורטט — נקודת היציאה היא היכן שהמחלקה חוצה אותו`,
     tooManyTargetReferencePoints: () =>
       p.task === "defend"

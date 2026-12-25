@@ -29,7 +29,7 @@ import {
 import { isGone, sideView } from "./hotseat.js";
 import { spread, whatIf, type WhatIf } from "./whatIf.js";
 import { chartOf } from "./chart.js";
-import { chartOnTurn, eventsAgainstOrder, orderParagraphsHe, orderShownTo, phaseLineReports, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
+import { chartOnTurn, eventsAgainstOrder, ignoredOnTheChart, orderParagraphsHe, orderShownTo, phaseLineReports, recordedOrder, type OrderEvent, type RecordedOrder } from "./orderText.js";
 import { battleScore } from "./score.js";
 
 /** How many alternate battles a re-roll fights. Cheap: a battle replays in ms. */
@@ -108,6 +108,8 @@ export function Debrief({
         : [],
     [opord, viewpoint, showTruth, game.turn],
   );
+  /** Of the chart, what an old recording's order held and its battle ignored (`ignoredOnTheChart`): drawn fainter. */
+  const orderChartIgnored = useMemo(() => (opord && opord !== "unreadable" ? ignoredOnTheChart(opord.order) : new Set<string>()), [opord]);
   /** The battle's score at its end (decision 108), from the game as the recording left it. */
   const score = useMemo(() => (index === total ? battleScore(game) : undefined), [game, index, total]);
 
@@ -219,7 +221,7 @@ export function Debrief({
             standingOrders={orderOwners.flatMap((u) =>
               orderOverlay(game.standingOrderFor(u.id), u, units),
             )}
-            {...(orderChart.length ? { chart: orderChart } : {})}
+            {...(orderChart.length ? { chart: orderChart, chartIgnored: orderChartIgnored } : {})}
             onSelectUnit={noop}
             onFireAt={noop}
             onMoveTo={noop}
