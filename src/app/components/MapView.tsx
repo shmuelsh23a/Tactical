@@ -233,6 +233,9 @@ export function MapView(props: MapViewProps) {
   }
 
   function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    // A touch drag ends in no click to clear the flag (a browser clicks only for a tap), so each press starts clear;
+    // the click that ends a mouse drag arrives before any next press, and is still swallowed.
+    dragged.current = false;
     // Only a map zoomed in moves: on the whole map a press is always the click it was.
     drag.current = zoomed ? { x: e.clientX, y: e.clientY, view, moved: false, pointer: e.pointerId } : null;
   }
@@ -333,7 +336,7 @@ export function MapView(props: MapViewProps) {
             {o.to && (
               <>
                 <line x1={o.from.x} y1={o.from.y} x2={o.to.x} y2={o.to.y} />
-                <circle cx={o.to.x} cy={o.to.y} r={8 * k} />
+                <circle cx={o.to.x} cy={o.to.y} r={8} transform={scaledAbout(o.to, k)} />
               </>
             )}
             {o.engage && (
