@@ -4,8 +4,10 @@ The roadmap's *Urban warfare* entry, designed as a whole before any code,
 as the author asked on 2026-10-12. Its shape is **the author's, ruled
 2026-10-15** (README, rules decision 96). The figures are still open, and
 each one is marked ⚠️ where it is ours. **Built since**: the steps of *Order of work* below
-marked done, with their dates; the company and its harness, the screen,
-and trenches and tunnels are not built yet. The
+marked done, with their dates. Steps 4 to 6 carry no such mark: the town
+scenarios were re-measured with the fight inside (balance.md, *The fight
+inside, in the game*, 2026-10-20), and nothing draws the fight inside on
+its own screen yet. The
 doctrine behind the design, quoted and cited, is in
 [urban-doctrine.md](urban-doctrine.md).
 
