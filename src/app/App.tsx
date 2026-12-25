@@ -284,7 +284,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const players: Side[] = SIDES.filter((s) => s !== computer);
 
   const [tick, force] = useReducer((x: number) => x + 1, 0);
-  /** The shots the engine refused this turn, firer and target (`RefusedShots`): not offered again. */
+  /** The shots the engine just refused, by firer, weapon and target, kept until the next recorded action (`RefusedShots`): not offered again. */
   const refusedShots = useRef(new RefusedShots());
   /** The weapon a click on an enemy fires with: a vehicle's main gun or its coaxial one, a squad's small arms. */
   const shotWeapon = (u: Unit) => (u.kind !== "vehicle" ? "smallArms" : weapon === "sustainedMg" ? "sustainedMg" : "tankRound");

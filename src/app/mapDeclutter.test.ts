@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FRAME_HALF, LABEL_HALF_HEIGHT, LABEL_LEFT, LABEL_RIGHT, labelledForces } from "./mapDeclutter.js";
+import { FRAME_HALF, LABEL_HALF_HEIGHT, LABEL_LEFT, LABEL_RIGHT, labelledForces, registeredByPoint, SAME_POINT_M } from "./mapDeclutter.js";
 
 const at = (id: string, x: number, y: number) => ({ id, position: { x, y } });
 const ids = (s: Set<string>) => [...s].sort();
@@ -26,5 +26,21 @@ describe("which forces keep their text on the map", () => {
 
   it("keeps a label a name's length clear of the next force", () => {
     expect(ids(labelledForces([at("a", 0, 0), at("b", -(LABEL_LEFT + LABEL_RIGHT + 1), 0)]))).toEqual(["a", "b"]);
+  });
+});
+
+describe("registered targets on the map", () => {
+  const t = (x: number, y: number, weapon: string) => ({ at: { x, y }, weapon });
+
+  it("are one mark per point, each target keeping its number", () => {
+    const groups = registeredByPoint([t(0, 0, "lightMortar"), t(200, 0, "lightMortar"), t(3, 4, "mortar"), t(200, 0, "mortar")]);
+    expect(groups.map((g) => [g.at, g.members.map((m) => `${m.target.weapon} ${m.number}`)])).toEqual([
+      [{ x: 0, y: 0 }, ["lightMortar 1", "mortar 3"]],
+      [{ x: 200, y: 0 }, ["lightMortar 2", "mortar 4"]],
+    ]);
+  });
+
+  it("are two marks a little more than the gathering distance apart", () => {
+    expect(registeredByPoint([t(0, 0, "mortar"), t(SAME_POINT_M + 1, 0, "mortar")])).toHaveLength(2);
   });
 });

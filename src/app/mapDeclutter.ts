@@ -47,3 +47,23 @@ export function labelledForces(forces: readonly { id: string; position: Point }[
   });
   return out;
 }
+
+/** Registered targets within this many metres of each other are one mark on the map. */
+export const SAME_POINT_M = 10;
+
+/**
+ * A side's registered targets gathered by the point they are on, each with
+ * its number in the side's list (1-based, as the map has always numbered
+ * them), so that two weapons registered on one point make one mark with both
+ * named rather than two labels drawn over each other (the UX pass,
+ * 2026-12-25: the 60s and the 81s on Tel Azeka's objective).
+ */
+export function registeredByPoint<T extends { at: Point }>(targets: readonly T[]): { at: Point; members: { target: T; number: number }[] }[] {
+  const out: { at: Point; members: { target: T; number: number }[] }[] = [];
+  targets.forEach((target, i) => {
+    const group = out.find((g) => Math.hypot(g.at.x - target.at.x, g.at.y - target.at.y) <= SAME_POINT_M);
+    if (group) group.members.push({ target, number: i + 1 });
+    else out.push({ at: target.at, members: [{ target, number: i + 1 }] });
+  });
+  return out;
+}

@@ -16,7 +16,7 @@ import type {
 import { ADJUSTMENT_RADIUS_M, CE_PER_SIGMA, MOVEMENT_PROFILES, reachFan, watchingAsPost } from "../../engine/index.js";
 import type { ActivationPhase } from "../hotseat.js";
 import { renderUnitSymbol, symbolCaption } from "../symbols.js";
-import { labelledForces } from "../mapDeclutter.js";
+import { labelledForces, registeredByPoint } from "../mapDeclutter.js";
 import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
@@ -305,14 +305,17 @@ export function MapView(props: MapViewProps) {
       {/* The side's own plan (rules decision 38): each registered target with
           the reach its guns are on the mark in, each alternate position tied
           to the force it was prepared for. */}
-      {(props.registeredTargets ?? []).map((t, i) => (
-        <g key={`reg-${i}`} className={`registered registered-${t.weapon}`}>
-          <circle cx={t.at.x} cy={t.at.y} r={ADJUSTMENT_RADIUS_M} className="registered-reach" />
-          <line x1={t.at.x - 14} y1={t.at.y - 14} x2={t.at.x + 14} y2={t.at.y + 14} />
-          <line x1={t.at.x - 14} y1={t.at.y + 14} x2={t.at.x + 14} y2={t.at.y - 14} />
-          <text x={t.at.x + 18} y={t.at.y - 10}>
-            {weaponName(t.weapon)} {i + 1}
-          </text>
+      {/* Weapons registered on one point are one mark, each named on its own line. */}
+      {registeredByPoint(props.registeredTargets ?? []).map(({ at, members }) => (
+        <g key={`reg-${members[0]!.number}`} className={`registered ${[...new Set(members.map((m) => `registered-${m.target.weapon}`))].join(" ")}`}>
+          <circle cx={at.x} cy={at.y} r={ADJUSTMENT_RADIUS_M} className="registered-reach" />
+          <line x1={at.x - 14} y1={at.y - 14} x2={at.x + 14} y2={at.y + 14} />
+          <line x1={at.x - 14} y1={at.y + 14} x2={at.x + 14} y2={at.y - 14} />
+          {members.map((m, row) => (
+            <text key={m.number} x={at.x + 18} y={at.y - 10 - (members.length - 1 - row) * 17}>
+              {weaponName(m.target.weapon)} {m.number}
+            </text>
+          ))}
         </g>
       ))}
       {/* The chart under the forces: its lines never take a click. */}
@@ -334,7 +337,8 @@ export function MapView(props: MapViewProps) {
       {(props.caches ?? []).map((c) => (
         <g key={`cache-${c.id}`} className="cache">
           <polygon points={`${c.position.x},${c.position.y - 11} ${c.position.x + 11},${c.position.y} ${c.position.x},${c.position.y + 11} ${c.position.x - 11},${c.position.y}`} />
-          <text x={c.position.x + 14} y={c.position.y + 4}>תחמושת</text>
+          {/* Under the diamond, centred: a cache often lies at a headquarters, whose name runs to the left at its height. */}
+          <text x={c.position.x} y={c.position.y + 28} textAnchor="middle">תחמושת</text>
         </g>
       ))}
       {units

@@ -24,6 +24,15 @@ function extent(width: number, height: number): string {
   return `${km(width)} × ${km(height)} ק"מ`;
 }
 
+/** The ways to play, each with what the player does in it. */
+const MODES: readonly { mode: ComputerRole | undefined; title: string; what: string }[] = [
+  { mode: undefined, title: "שני שחקנים", what: "במחשב אחד, כל צד בתורו" },
+  { mode: "defend", title: "תקיפה מול המחשב", what: "אתה מפקד התוקף, תור אחר תור" },
+  { mode: "attack", title: "הגנה מול המחשב", what: "אתה מפקד המגן, תור אחר תור" },
+  { mode: "opord", title: "פקודת מבצע: תקיפה", what: "כתוב את פקודת הפלוגה התוקפת, וצפה בה מבוצעת" },
+  { mode: "opordDefend", title: "פקודת מבצע: הגנה", what: "כתוב את פקודת הפלוגה המגינה, וצפה בה מבוצעת" },
+];
+
 /**
  * The screen the app opens on: which battle to fight, or a saved one to
  * review. Nothing on it belongs to a side — both players read it before either
@@ -61,25 +70,22 @@ export function ScenarioPicker({ scenarios, onPick, saved, onResume, savedProble
       )}
       {saved && <p className="picker-note">נשמר קרב אחד: קרב חדש יחליף אותו ברגע שיתחיל.</p>}
       {savedProblem && <p className="picker-error">{savedProblem}</p>}
-      <div className="picker-mode seg">
-        <button className={vsComputer === undefined ? "on" : ""} onClick={() => setVsComputer(undefined)}>
-          שני שחקנים במחשב אחד
-        </button>
-        <button className={vsComputer === "defend" ? "on" : ""} onClick={() => setVsComputer("defend")}>
-          מול המחשב (אתה התוקף)
-        </button>
-        <button className={vsComputer === "attack" ? "on" : ""} onClick={() => setVsComputer("attack")}>
-          מול המחשב (אתה המגן)
-        </button>
-        <button className={vsComputer === "opord" ? "on" : ""} onClick={() => setVsComputer("opord")}>
-          פקודת מבצע (מול המחשב)
-        </button>
-        <button className={vsComputer === "opordDefend" ? "on" : ""} onClick={() => setVsComputer("opordDefend")}>
-          פקודת מבצע להגנה (מול המחשב)
-        </button>
+      {/* Each way of playing with what the player does in it (the UX pass, 2026-12-25: five bare buttons wrapped into boxes). */}
+      <div className="picker-modes" role="radiogroup" aria-label="אופן המשחק">
+        {MODES.map((m) => (
+          <button
+            key={m.title}
+            role="radio"
+            aria-checked={vsComputer === m.mode}
+            className={`picker-mode-card${vsComputer === m.mode ? " on" : ""}`}
+            onClick={() => setVsComputer(m.mode)}
+          >
+            <span className="picker-mode-title">{m.title}</span>
+            <span className="picker-mode-what">{m.what}</span>
+          </button>
+        ))}
       </div>
-      {vsComputer === "opord" && <p className="picker-note">כתוב את פקודת הפלוגה התוקפת, וצפה בה מבוצעת. בינתיים בתרחישי תל עזקה.</p>}
-      {vsComputer === "opordDefend" && <p className="picker-note">כתוב את פקודת הפלוגה המגינה, וצפה בה מבוצעת מול התקפת המחשב. בינתיים בתרחישי תל עזקה.</p>}
+      {(vsComputer === "opord" || vsComputer === "opordDefend") && <p className="picker-note">בינתיים בתרחישי תל עזקה בלבד.</p>}
       <ul className="picker-list">
         {scenarios.filter((s) => (vsComputer !== "opord" && vsComputer !== "opordDefend") || offersOrder(s, vsComputer)).map((s) => (
           <li key={s.id}>

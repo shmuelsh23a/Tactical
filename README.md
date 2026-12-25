@@ -6378,6 +6378,15 @@ Each is intended to be an independent, toggleable module:
       drawn bare, every token giving its name and strength on hover.
     - ✅ **The form's controls** follow the dark theme (they were white
       boxes on the panels).
+    - ✅ **Registered targets on one point** (Tel Azeka's 60s and 81s on
+      the objective) are one mark, each weapon's target named on its own
+      line with its number (`registeredByPoint`); their labels were drawn
+      over each other.
+    - ✅ **An ammunition cache's word** sits centred under its diamond: a
+      cache lies at a headquarters, and the word ran over its name.
+    - ✅ **The picker's ways to play** are cards, each with what the player
+      does in it ("אתה מפקד התוקף, תור אחר תור"); they were five bare
+      buttons wrapped into boxes.
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a
