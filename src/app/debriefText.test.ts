@@ -253,3 +253,23 @@ describe("buildings and critical hits in the log (decisions 76–77)", () => {
     expect(criticalHe(1, "roof")).toContain("הגג");
   });
 });
+
+/**
+ * A shot in words (the UX pass, 2026-12-25): "→" is not mirrored in a
+ * right-to-left line, so "חולית מקלע 2/1 → חולית מקלע 1/א'" pointed from the
+ * target back at the firer.
+ */
+describe("a shot in the timeline", () => {
+  const names = new Map([
+    ["A", "חולית מקלע 2/1"],
+    ["B", "חולית מקלע 1/א'"],
+  ]);
+  it("says who fired on whom in words, with no arrow to read backwards", () => {
+    const fire = { kind: "fire", attackerId: "A", targetId: "B", opts: { weapon: "rifle" } } as unknown as Parameters<typeof describeAction>[0];
+    const text = describeAction(fire, names);
+    expect(text.startsWith("חולית מקלע 2/1 יורה על חולית מקלע 1/א'")).toBe(true);
+    expect(text).not.toMatch(/[→←]/);
+    const blast = { kind: "fireExplosive", attackerId: "A", targetId: "B", weaponKey: "tankRound", opts: {} } as unknown as Parameters<typeof describeAction>[0];
+    expect(describeAction(blast, names)).toContain("חולית מקלע 2/1 יורה על חולית מקלע 1/א'");
+  });
+});

@@ -340,13 +340,13 @@ export function Debrief({
                 התחלה
               </button>
               <button onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-                ← הקודם
+                → הקודם
               </button>
               <button
                 onClick={() => setIndex((i) => Math.min(total, i + 1))}
                 disabled={index === total}
               >
-                הבא →
+                הבא ←
               </button>
               <button onClick={() => setIndex(total)} disabled={index === total}>
                 סוף

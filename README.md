@@ -6453,6 +6453,13 @@ Each is intended to be an independent, toggleable module:
       that they rise northward, and a point on the map's top edge is in its
       top row. What a side is told is unchanged: a line that left the enemy's
       place out still does (rules decision 51).
+    - ✅ **A shot is said in words**: "חולית מקלע 2/1 יורה על חולית מקלע
+      1/א'", in the log and the debrief's timeline. An arrow is not mirrored
+      in a right-to-left line, so "X → Y" pointed from the target back at the
+      firer. The debrief's "previous" and "next" buttons point their own way
+      in right-to-left order ("→ הקודם", "הבא ←"); they pointed backwards.
+      The initiative's "BLUE → RED" keeps its arrow: both names are Latin, so
+      the line sets it left to right and it reads as meant.
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a

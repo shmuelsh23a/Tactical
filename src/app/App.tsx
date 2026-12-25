@@ -1636,7 +1636,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       (n, v) => n + (v.blast?.targets ?? []).filter((t) => t.unitId === target.id).reduce((m, t) => m + t.newCasualties, 0),
       0,
     );
-    const who = `${squad.name} → ${target.name}`;
+    const who = `${squad.name} יורה על ${target.name}`;
     pushPerSide(casualties > 0 ? "casualty" : "fire", by, (reader) =>
       target.side === reader
         ? `${who}: רימוני רובה — ${hits} פגיעות — ${casualtyReport(casualties, true)}`
@@ -1658,7 +1658,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const refused =
       combatAction === "fire" ? refusedShots.current.why(game.recordedActions, selectedOwn.id, shotWeapon(selectedOwn), target.id) : undefined;
     if (refused !== undefined) {
-      pushLog(`${selectedOwn.name} → ${target.name}: ${reasonHe(refused)} (נבדק זה עתה)`, "fire", onlyFor(viewingSide));
+      pushLog(`ירי של ${selectedOwn.name} על ${target.name}: ${reasonHe(refused)} (נבדק זה עתה)`, "fire", onlyFor(viewingSide));
       return;
     }
 
@@ -1749,7 +1749,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // turn, the very state the casualty bands exist to hide. The target
     // is told what landed on its own men instead, which is what
     // `describeExecution` gives it in the debrief.
-    const who = `${firer.name} → ${target.name}`;
+    const who = `${firer.name} יורה על ${target.name}`;
     pushPerSide(r.newCasualties > 0 ? "casualty" : "fire", by, (reader) =>
       target.side === reader
         ? `${who}: ${r.hits} פגיעות — ${casualtyReport(r.newCasualties, true)}`

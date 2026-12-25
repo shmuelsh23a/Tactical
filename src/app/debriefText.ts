@@ -793,9 +793,9 @@ export function describeAction(action: RecordedAction, names: Map<string, string
     case "moveUnit":
       return `${who(action.unitId)} נע ${action.mode === "run" ? "בריצה" : "רגיל"}${lens.isOwn(action.unitId) ? ` אל ${squareHe(action.to)}` : ""}`;
     case "fire":
-      return `${who(action.attackerId)} → ${who(action.targetId)} (${term(weaponHe, action.opts.weapon)})`;
+      return `${who(action.attackerId)} יורה על ${who(action.targetId)} (${term(weaponHe, action.opts.weapon)})`;
     case "fireExplosive":
-      return `${who(action.attackerId)} → ${who(action.targetId)} (${term(weaponHe, action.weaponKey)})`;
+      return `${who(action.attackerId)} יורה על ${who(action.targetId)} (${term(weaponHe, action.weaponKey)})`;
     case "assault":
       return `${who(action.attackerId)} הסתער על ${who(action.defenderId)}${
         action.grenades ? ` (${action.grenades} רימונים)` : ""
