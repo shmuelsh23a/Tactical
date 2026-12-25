@@ -231,6 +231,8 @@ describe("the computer's breach (decisions 124–125)", () => {
   });
 
   it("lays its charge the turn the fire on it lifts, one order in two turns (decision 135)", () => {
+    // Seed 1: a house whose wall nearest the squad (not the door's) is in reach from where it stands, so it is sent no
+    // approach and the charge is all it is refused (on seed 6 it is not: it walks up first). Asserted below.
     const { g, pin } = underCycle(1);
     const state = new DrillState();
     // Turn 1: told to hold where it stands, in reach of the wall.
@@ -247,7 +249,12 @@ describe("the computer's breach (decisions 124–125)", () => {
     const b = g.getUnit("B-1-3");
     b.underFire = true;
     drillMovement(g, task, DOCTRINAL_DRILL, state);
-    expect(b.layingCharge).toBeUndefined();
+    expect(state.breachJobs.has("B-1-3")).toBe(true); // its job, at the wall in reach…
+    expect(b.movedThisTurn).toBe(0);
+    expect(b.layingCharge).toBeUndefined(); // …refused its charge…
+    const held = g.standingOrderFor("B-1-3");
+    expect(held?.destination).toBeUndefined(); // …sent no approach…
+    expect(held?.issuedTurn).toBe(1); // …and not told to hold again, which would have spent turn 3's order
     b.underFire = false;
     g.advanceToPhase("summary");
     g.advanceToPhase("initiative");
