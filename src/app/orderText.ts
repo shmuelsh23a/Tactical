@@ -6,12 +6,11 @@ import {
 } from "../engine/index.js";
 import { isPhaseLineEvent, type BoundaryAnswer, type BoundaryRedrawn, type PhaseLineEvent, type SectorHalf } from "./drill.js";
 import { BOUNDARY_REDRAWN_HE, boundaryAnswerHe, holdUntilHe, intentNoteHe, phaseLineEventHe } from "./debriefText.js";
-import { chartOf, drawnOnlyIds, underDirection, type ChartMeasure } from "./chart.js";
+import { chartOf, underDirection, type ChartMeasure } from "./chart.js";
 import { hasLength } from "./polyline.js";
-import { AXIS_COMPANY_HE, DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
+import { AXIS_COMPANY_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, axisWordsHe, boundarySidesHe, kindHe } from "./chartText.js";
 import {
   MAX_DRAWN_POINTS,
-  drawnOnlyMeasures,
   validateOrder,
   type CompanyOrder,
   type FirePolicy,
@@ -176,18 +175,13 @@ export function orderParagraphsHe(order: CompanyOrder): OrderParagraph[] {
 
 /**
  * The order's battle chart in words (decision 134): each drawn measure by its
- * name and kind, the platoon it is given to, and whether the battle acts on
- * it yet. A drawn measure the chart cannot show (written by hand in a shape
- * the chart does not draw it in) is still counted: nothing the battle ignores
- * goes unsaid.
+ * name and kind, and the platoon it is given to. An order is played only
+ * when the battle carries out every measure in it (decision 128), so none is
+ * marked.
  */
 function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
   const chart = chartOf(order.execution.measures);
-  const ignored = drawnOnlyMeasures(order).length;
-  // Asked of the order's own measures, in the chart's order: which are ignored depends on the mission's objective.
-  const marked = drawnOnlyIds(chart, order.mission.objective);
-  const others = ignored - marked.size;
-  if (!chart.length && others <= 0) return undefined;
+  if (!chart.length) return undefined;
   const lines = chart.map((m) => {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
@@ -196,11 +190,8 @@ function chartParagraphHe(order: CompanyOrder): OrderParagraph | undefined {
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
     // A trigger line says whose fires it lifts (decision 134, step 4).
     const lifts = m.kind === "triggerLine" ? ` (מסיט לעומק: ${m.weapon ? TRIGGER_WEAPON_HE[m.weapon] : TRIGGER_ALL_HE})` : "";
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}${marked.has(m.id) ? ` · ${DRAWN_ONLY_SHORT_HE}` : ""}`;
+    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}`;
   });
-  if (others > 0)
-    lines.push(`ועוד ${others} שנכתבו מחוץ למפה · ${DRAWN_ONLY_SHORT_HE}`);
-  if (ignored > 0) lines.push(DRAWN_ONLY_HE);
   return { title: "מפת קרב", lines };
 }
 

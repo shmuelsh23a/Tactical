@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { telAzekaAssaultListing } from "../app/scenarios/telAzekaAssault.js";
 import { REFERENCE_DRILL } from "../app/drill.js";
-import { ORDER_VERSION, ORDER_VERSION_BEFORE_DRAWN, drawnOnlyMeasures, limitOfAdvanceM, measuresInForce, validateOrder, type OrderProblem, type CompanyOrder, type ControlMeasure } from "../app/order.js";
+import { ORDER_VERSION, ORDER_VERSION_BEFORE_DRAWN, limitOfAdvanceM, refusedMeasures, validateOrder, type OrderProblem, type CompanyOrder, type ControlMeasure } from "../app/order.js";
 import { orderTask } from "../app/orderTask.js";
 import type { Decider, Question } from "../app/companyQuestions.js";
 import { OrderRefused, orderDecider, triggered } from "../app/orderCommander.js";
@@ -43,19 +43,19 @@ describe("a company order (decisions 126 and 128)", () => {
     expect(validateOrder(withMeasures(A, [...A.execution.measures, { kind: "limitOfAdvance", beyondM: 50 }]))).not.toEqual([]);
   });
 
-  it("takes a drawn measure the engine does not carry out yet as drawn only: kept, reported, and not acted on (decision 134, temporary)", () => {
-    // An engagement area is still drawn only: the defence's, which the attack does not read (decision 134, step 4).
+  it("refuses a drawn measure the attack does not carry out, and carries out the rest as drawn (decision 128; decision 134)", () => {
+    // An engagement area is the defence's, which the attack does not carry out: refused, never kept and ignored (2026-12-25).
     const ea: ControlMeasure = { kind: "engagementArea", name: "EA 1", area: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] };
     // Since decision 134's step 2 the battle carries out a drawn limit of advance, assault position and final coordination line.
     const loa: ControlMeasure = { kind: "limitOfAdvance", line: { name: "LOA", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
     const ap: ControlMeasure = { kind: "assaultPosition", name: "AP", at: { area: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }] } };
     const fcl: ControlMeasure = { kind: "finalCoordinationLine", line: { name: "FCL", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }, holdUntilLifted: true };
-    const drawn = withMeasures(A, [...A.execution.measures, ea, loa, ap, fcl]);
+    expect(validateOrder(withMeasures(A, [...A.execution.measures, ea, loa, ap, fcl]), PLATOONS).map((p) => [p.code, p.kind])).toEqual([["notCarriedOut", "engagementArea"]]);
+    expect(refusedMeasures(withMeasures(A, [...A.execution.measures, ea, loa, ap, fcl]))).toEqual([ea]);
+    expect(() => orderDecider(withMeasures(A, [...A.execution.measures, ea]), PLATOONS)).toThrow(OrderRefused);
+    const drawn = withMeasures(A, [...A.execution.measures, loa, ap, fcl]);
     expect(validateOrder(drawn, PLATOONS)).toEqual([]);
-    // The engagement area is not carried out yet: kept, reported, not acted on. The other three are in force.
-    expect(drawnOnlyMeasures(drawn)).toEqual([ea]);
-    expect(measuresInForce(drawn)).toEqual([...A.execution.measures, loa, ap, fcl]);
-    expect(drawnOnlyMeasures(A)).toEqual([]);
+    expect(refusedMeasures(A)).toEqual([]);
     // A drawn limit is a line, not a distance past the objective: the drill is given the line.
     expect(limitOfAdvanceM(drawn)).toBeUndefined();
     const task = orderTask(drawn, { x: 50, y: 500 }, { x: 50, y: 100 });
@@ -81,26 +81,26 @@ describe("a company order (decisions 126 and 128)", () => {
     // A drawn line that does not hold is not a final coordination line: a file is refused in shape.
     const loose = withMeasures(A, [...A.execution.measures, { ...fcl, holdUntilLifted: false } as ControlMeasure]);
     expect(validateOrder(loose, PLATOONS).map((p) => p.code)).toEqual(["shape"]);
-    // One more drawn than the battle carries out is given and ignored (the temporary rule), whichever was drawn first being the one read.
+    // One more drawn than the battle carries out is refused, the second drawn being the one marked.
     const loa2: ControlMeasure = { kind: "limitOfAdvance", line: { name: "LOA 2", points: [{ x: 0, y: 50 }, { x: 100, y: 50 }] } };
     const twoDrawn = withMeasures(A, [...A.execution.measures, loa, loa2]);
-    expect(validateOrder(twoDrawn, PLATOONS)).toEqual([]);
-    expect(drawnOnlyMeasures(twoDrawn)).toEqual([loa2]);
+    expect(validateOrder(twoDrawn, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
+    expect(refusedMeasures(twoDrawn)).toEqual([loa2]);
     // A drawn one and the form's own are two in force: the battle is not given two limits (the form never writes both).
     const both = withMeasures(A, [loa, ...A.execution.measures, { kind: "limitOfAdvance", beyondM: 200 }]);
     expect(validateOrder(both, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
     // An order of the version before the battle read a drawing still plays while it has none; with one it is refused, not re-read.
     expect(validateOrder({ ...A, version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS)).toEqual([]);
-    expect(validateOrder({ ...withMeasures(A, [...A.execution.measures, ea]), version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS).map((p) => p.code)).toEqual(["version"]);
+    expect(validateOrder({ ...withMeasures(A, [...A.execution.measures, loa]), version: ORDER_VERSION_BEFORE_DRAWN }, PLATOONS).map((p) => p.code)).toEqual(["version"]);
     // Two carried out still clash.
     const twice = withMeasures(A, [...A.execution.measures, { kind: "limitOfAdvance", beyondM: 200 }, { kind: "limitOfAdvance", beyondM: 300 }]);
     expect(validateOrder(twice, PLATOONS).map((p) => p.code)).toEqual(["oneLimitOfAdvance"]);
-    // A route through places the engine suggests is no drawing: it is refused as before, not taken as drawn only.
+    // A route through places the engine suggests is no drawing: it is refused.
     const route: ControlMeasure = { kind: "directionOfAttack", via: [{ suggested: "flank" }] };
     expect(texts(validateOrder(withMeasures(A, [...A.execution.measures, route])))).toContain("directionOfAttack: only a direction drawn");
-    // A pinned objective is drawn only, so it places nothing: an order with no other objective has none.
+    // A pinned objective is not a form the battle carries out (an outline is): refused.
     const pinned = withMeasures(A, [A.execution.measures[0]!, { kind: "objective", name: "SHOULDER", at: { at: { x: 1, y: 1 } } }]);
-    expect(texts(validateOrder(pinned)).some((p) => /no objective/.test(p))).toBe(true);
+    expect(validateOrder(pinned).map((p) => [p.code, p.kind])).toContainEqual(["formNotYet", "objective"]);
     // A drawing that is not one is still a file that is not an order.
     const broken = withMeasures(A, [...A.execution.measures, { kind: "phaseLine", line: { name: "PL", points: [{ x: 0, y: 0 }] } }]);
     expect(validateOrder(broken).map((p) => p.code)).toEqual(["shape"]);

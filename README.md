@@ -4708,7 +4708,8 @@ on the stated reasoning, still awaiting the author's word.
         against today. (3) A granted boundary request redrawn by the
         player (decision 132). (4) The measures not carried out yet, one
         at a time, each with its own ruling.
-      - **⏳ TEMPORARY, until the drawing feature is complete: an order
+      - **✅ Removed 2026-12-25 (see the end of step 4 below):** what
+        follows was the temporary rule. **An order
         with drawn measures the battle does not carry out yet is still
         given, and each such measure is marked "משורטט בלבד" (drawn
         only).** It is shown, marked, in both tabs, on the battle map, in
@@ -4814,7 +4815,8 @@ on the stated reasoning, still awaiting the author's word.
       (the fire plan, the observation points) are worked out afresh round
       a drawn objective's centre. A saved battle keeps where each squad is
       on the route and in its position (`DrillState`).
-    - **Still drawn only** (the temporary rule above, unchanged): the
+    - **Still drawn only** (the temporary rule above; since 2026-12-25
+      refused, as every "drawn only" in this decision's history): the
       kinds the battle does not carry out yet — line of departure, phase
       line, probable line of deployment, trigger line, axis of advance,
       direction of attack, point of departure, target reference point,
@@ -4902,7 +4904,8 @@ on the stated reasoning, still awaiting the author's word.
         platoon's drawn sector its half. The two never both act. (The
         assault position is the exception by the author's ruling above:
         the drawing is the place, the form's "move up" the time.)
-      - **A surplus drawing is drawn only, not refused**; a checkpoint
+      - **A surplus drawing is drawn only, not refused** (refused since
+        2026-12-25: `oneACompany`, `onePositionAPlatoon` and the like); a checkpoint
         route may not mix drawn points with a place the game offers
         (refused).
       - **A support-by-fire position is a supporting platoon's**: given to
@@ -5096,7 +5099,8 @@ on the stated reasoning, still awaiting the author's word.
         holds it: H-hour is now, and each platoon still goes by its PD.
       - **A PD must be on the LD.** With an LD drawn, a PD more than 50 m
         from it (`PD_OFF_LINE_M`) is drawn only (marked, ignored), with
-        the reason given.
+        the reason given; refused since 2026-12-25
+        (`pointOfDepartureOffLine`).
     - **Built** (`order.ts`, `orderTask.ts`, `drill.ts`
       `departureAlong`/`departurePostFor`/`movedUpPast`, `company.ts`
       `movedUpSquads`): the chart's PD is given a platoon as a
@@ -5264,7 +5268,8 @@ on the stated reasoning, still awaiting the author's word.
       - **A subordinate's axis must have its line inside every superior's.**
         One that does not is drawn only, and the unit moves by its
         superior's. An arrow drawn wider than its superior's is cut to it.
-        A second axis for the same unit is drawn only.
+        A second axis for the same unit is drawn only. (Both refused since
+        2026-12-25: `wayOfAdvanceNotInForce`.)
       - **Close** is 150 m from an enemy on the axis or the objective, and
         250 m from one too large to bypass.
       - **Size:** enemies within 50 m of one another are one force. Two
@@ -5514,7 +5519,8 @@ on the stated reasoning, still awaiting the author's word.
     - **How many:** a tube holds 6 registered targets
       (`MAX_REGISTERED_TARGETS_PER_WEAPON`) and the plan takes 3, so the
       first **3** drawn are registered (`TRPS_A_COMPANY`, tied to both by a
-      test); any more are drawn only, and the card says why.
+      test); any more are drawn only, and the card says why (refused since
+      2026-12-25: `tooManyTargetReferencePoints`).
     - **Built** in `order.ts` (in force as a point; the count),
       `orderTask.ts` `orderTargetReferencePoints`, registered in
       `orderedAttacker.ts` (the browser) and `scenarioBattle.ts` (the
@@ -5765,9 +5771,10 @@ on the stated reasoning, still awaiting the author's word.
       company's engagement area, its trigger line, up to three target
       reference points and a sector of fire a platoon (below); a second of
       each, a fourth point, a trigger line for one weapon or platoon, and
-      every attack measure drawn on it are drawn only (the temporary rule,
-      `drawnOnlyInDefence`); in an attack order the two stay drawn only,
-      as before. Refused: a measure with no drawing that the defence does
+      every attack measure drawn on it are refused (decision 128, since the
+      temporary rule went, 2026-12-25; `measureRefusals` with the task
+      `defend`); in an attack order the defence's two are refused too
+      (`notCarriedOut`). Also refused: a measure with no drawing that the defence does
       not carry out (an objective, a checkpoint, a limit of advance by
       distance, engagement criteria; decision 128), an undrawn form of one
       it does (a point the engine would place, a sector by halves:
@@ -5835,8 +5842,9 @@ on the stated reasoning, still awaiting the author's word.
       the two Tel Azeka attacks): the planning screen's two tabs, the intent
       in words (`DefenceForm`, `defenceForm.ts`) and the measures on the
       battle chart, each card saying what the defence does with it
-      (`DEFENCE_MEANING_HE`) and the measures it does not carry out marked
-      drawn only (`drawnOnlyIds`'s task). The order check reads the enemy at
+      (`DEFENCE_MEANING_HE`), the chart offering only the tools the defence
+      carries out (`carriesOut`), and any measure it would refuse marked
+      "נדחה" with the reason (`chartRefusals`'s task). The order check reads the enemy at
       the start for a battle position too far forward. Given, the player's
       company is set and planned by it (`ComputerDefender` with the
       measures), and only then is the computer's attacker built, briefed and
@@ -6260,14 +6268,34 @@ Each is intended to be an independent, toggleable module:
     coordination line, 2026-12-08; (3) ✅ a granted boundary request
     redrawn by the player, and the boundary redrawn unasked between turns,
     2026-12-09; (4) the measures not carried out yet, one at a time — the
-    line and point of departure ✅ 2026-12-09. Then the UX/UI pass.
+    line and point of departure ✅ 2026-12-09, and the rest by 2026-12-25
+    (phase line, probable line of deployment, trigger line, axis and
+    direction, target reference point, attack by fire, the FSCMs, and the
+    defence's order with its battle position, engagement area, trigger
+    line, points and sectors). Then the UX/UI pass.
 
-    **⏳ TEMPORARY RULE, to be removed when step 4 is done:** an order
-    with drawn measures the battle does not carry out yet is given, each
-    marked "משורטט בלבד" and ignored by the battle (the author,
-    2026-11-30). When every drawn measure is carried out, delete
-    `drawnOnly` and its readers and the mark, and decision 128's rule —
-    nothing in an order is ever ignored — holds again without exception.
+    **✅ The temporary drawn-only rule is gone (the author, 2026-12-25:
+    "Build TRP + sector first … Carry out target reference points
+    (registered for the defender's mortars) and sectors of fire in the
+    defence, then remove the rule. Boundaries, phase lines and FSCMs in a
+    defence are refused.").** From 2026-11-30 an order with drawn measures
+    the battle did not carry out was given, each marked "משורטט בלבד" and
+    ignored. Now decision 128 holds again without exception: nothing in an
+    order is ignored. A drawn measure the battle would not carry out as
+    drawn — a kind its task does not carry out, a form not built, a
+    second of one the company or a platoon has one of, a fourth point, a
+    subordinate's way of advance outside its superior's, a point of
+    departure off the line — refuses the order (`measureRefusals`,
+    `refusedMeasures` in `order.ts`), and the chart marks it "נדחה" with
+    the reason where it is drawn (`chartRefusals`, `REFUSED_HE`); the
+    order is not given until it is moved, changed or deleted. Each tab
+    offers only the tools its order's task carries out (`carriesOut`). A
+    draft may still hold a refused measure: it is work in progress. A
+    saved battle whose order held one (made under the old rule) is
+    refused on resume, the attack's by `orderDecider`, now the defence's
+    too (`defencePlanningProblems` in `resumeBattle`), as one that does
+    not replay. Every valid order's battle is the one it was (the
+    harness's parity, 8 orders of 8), so nothing is measured.
 
     **Decided 2026-11-19: rules decision 126** — build order, who executes by
     echelon, first scenario, FRAGORD, control measures, recording. The list

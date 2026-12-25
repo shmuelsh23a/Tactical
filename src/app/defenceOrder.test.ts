@@ -3,7 +3,7 @@ import { DEPLOY_CLEAR_OF_ENEMY_M, EYE_HEIGHT, Game, distance, makeCommandGroup, 
 import { isDeadGround } from "./deadGround.js";
 import { BATTLE_POSITION, ComputerDefender, deployBattlePositions, planDefenderFires } from "./computerSide.js";
 import { DOCTRINAL_DRILL, DrillState, drillCombat, drillMovement, phaseLineAlong, type DrillTask } from "./drill.js";
-import { ORDER_VERSION, battlePositionSpots, drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type DefenceOrder } from "./order.js";
+import { ORDER_VERSION, battlePositionSpots, carriesOut, refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure, type DefenceOrder } from "./order.js";
 import { defenceMeasures } from "./orderTask.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, type Session } from "./session.js";
 import { SCENARIOS } from "./scenario.js";
@@ -58,19 +58,25 @@ describe("the defence's order: what it carries out", () => {
       expect(validateOrder(defence([BP(), extra]), ["RED-A"]).map((p) => p.code), extra.kind).toEqual(["notCarriedOut"]);
   });
 
-  it("marks drawn only what the defence does not carry out yet, and a second of what it carries out one of", () => {
+  it("refuses a drawn measure the defence does not carry out, and a second of what it carries out one of (decision 128)", () => {
     const objective: ControlMeasure = { kind: "objective", name: "OBJ", at: { area: square(0, 0, 100, 100) } };
     const forWeapon: ControlMeasure = { kind: "triggerLine", weapon: "mortar", line: { name: "TL2", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] } };
-    // The trigger line for one weapon first: it is drawn only by its form, and the next is the company's one.
+    // The trigger line for one weapon first: it is refused by its form, and the next is the company's one.
     const order = defence([BP(), BP(), EA(), EA(square(0, 0, 100, 100)), forWeapon, TL, TL, objective]);
-    expect(drawnOnlyMeasures(order)).toEqual([BP(), EA(square(0, 0, 100, 100)), forWeapon, TL, objective]);
-    expect(measuresInForce(order)).toEqual([BP(), EA(), TL]);
-    expect(validateOrder(order, ["RED-A"])).toEqual([]);
+    expect(refusedMeasures(order)).toEqual([BP(), EA(square(0, 0, 100, 100)), forWeapon, TL, objective]);
+    expect(validateOrder(order, ["RED-A"]).map((p) => [p.code, p.kind, p.task])).toEqual([
+      ["onePositionAPlatoon", "battlePosition", undefined],
+      ["oneACompany", "engagementArea", undefined],
+      ["formNotYet", "triggerLine", "defend"],
+      ["oneACompany", "triggerLine", undefined],
+      ["notCarriedOut", "objective", "defend"],
+    ]);
+    expect(validateOrder(defence([BP(), EA(), TL]), ["RED-A"])).toEqual([]);
   });
 
-  it("leaves the attack's order as it was: a battle position or an engagement area in it is drawn only", () => {
+  it("refuses a battle position or an engagement area in the attack's order: the defence's, which the attack does not carry out", () => {
     const attack = { version: ORDER_VERSION, mission: { task: "attack", objective: "OBJ" }, execution: { measures: [BP(), EA()] } } as unknown as CompanyOrder;
-    expect(drawnOnlyMeasures(attack)).toEqual([BP(), EA()]);
+    expect(refusedMeasures(attack)).toEqual([BP(), EA()]);
   });
 });
 
@@ -90,6 +96,15 @@ function platoon(terrain?: Terrain) {
   g.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", { x: 50, y: 600 }, 8));
   return g;
 }
+
+describe("each tab's tools are its order's task's (decision 128, the drawn-only rule gone)", () => {
+  it("offers the defence its own measures and none of the attack's, and the attack none of the defence's", () => {
+    for (const k of ["battlePosition", "engagementArea", "triggerLine", "targetReferencePoint", "sectorOfFire"] as const) expect(carriesOut(k, "defend"), k).toBe(true);
+    for (const k of ["phaseLine", "boundary", "fscm", "lineOfDeparture", "objective", "axisOfAdvance"] as const) expect(carriesOut(k, "defend"), k).toBe(false);
+    for (const k of ["battlePosition", "engagementArea"] as const) expect(carriesOut(k, "attack"), k).toBe(false);
+    for (const k of ["phaseLine", "boundary", "triggerLine", "targetReferencePoint", "sectorOfFire"] as const) expect(carriesOut(k, "attack"), k).toBe(true);
+  });
+});
 
 describe("a battle position: its platoon set in it before the battle, dug in", () => {
   it("sets every force of the platoon inside the outline, apart, facing the engagement area, the reserve furthest back", () => {

@@ -1,4 +1,4 @@
-import { measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type OrderProblem, type Trigger, type TriggerWeapon } from "./order.js";
+import { validateOrder, type CompanyOrder, type ControlMeasure, type OrderProblem, type Trigger, type TriggerWeapon } from "./order.js";
 import type { Decider, Question } from "./companyQuestions.js";
 import { fireAnswer, platoonsInView, ruleDecide } from "./ruleCommander.js";
 
@@ -70,9 +70,9 @@ export function orderDecider(order: CompanyOrder, platoons?: readonly string[], 
   const problems = validateOrder(order, platoons, forces, weapons);
   if (problems.length) throw new OrderRefused(problems);
   const ex = order.execution;
-  const inForce = measuresInForce(order);
+  const inForce = ex.measures;
   const measure = <K extends ControlMeasure["kind"]>(kind: K) =>
-    // In force only: a measure drawn on the chart and not carried out yet is not acted on (`drawnOnly`).
+    // A valid order has one of each it carries out one of (`measureRefusals`).
     inForce.find((m): m is Extract<ControlMeasure, { kind: K }> => m.kind === kind);
   const intent = ruleDecide();
   const notes: IntentNote[] = [];

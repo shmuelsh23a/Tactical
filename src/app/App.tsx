@@ -126,8 +126,8 @@ import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
 import { ChartList } from "./components/ChartList.js";
-import { CHART_HISTORY, drawnOnlyIds, soundPoints, type ChartMeasure } from "./chart.js";
-import { battlePositionNoRoomHe, drawnOnlyNoticeHe, kindHe } from "./chartText.js";
+import { CHART_HISTORY, soundPoints, type ChartMeasure } from "./chart.js";
+import { battlePositionNoRoomHe, kindHe } from "./chartText.js";
 
 /** An aim point this close to the caller's own forces is danger close: said in the log, not refused (rules decision 63, S4). */
 const DANGER_CLOSE_M = 150;
@@ -891,10 +891,6 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     draftWaiting.current = null;
     clearOrderDraft();
     pushLog("הפקודה הוצאה — הפלוגה פועלת לפיה", "info", onlyFor(orderSide));
-    // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
-    const ignored = drawnOnlyIds(chart);
-    const drawnOnly = chart.filter((m) => ignored.has(m.id)).map((m) => m.name || kindHe(m.kind, m.fscm));
-    if (drawnOnly.length) pushLog(drawnOnlyNoticeHe(drawnOnly), "info", onlyFor(orderSide));
     logIntentNotes();
     handleEndPlanning();
   }
@@ -924,10 +920,6 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     setPlanned(true);
     pushLog("הפקודה הוצאה — הפלוגה ערוכה לפיה", "info", onlyFor(defenceSide));
     for (const key of noRoom) pushLog(battlePositionNoRoomHe(key, DEPLOY_CLEAR_OF_ENEMY_M), "info", onlyFor(defenceSide));
-    // Never dropped without a word (decision 134, temporary): what is on the chart and not acted on yet.
-    const ignored = drawnOnlyIds(defenceChart, undefined, "defend");
-    const drawnOnly = defenceChart.filter((m) => ignored.has(m.id)).map((m) => m.name || kindHe(m.kind, m.fscm));
-    if (drawnOnly.length) pushLog(drawnOnlyNoticeHe(drawnOnly), "info", onlyFor(defenceSide));
     handleEndPlanning();
   }
 
@@ -2331,7 +2323,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                   }
                 : defenceMode && defending.current
                   ? // The defence's order stays on the map too: its own side's, as the chart it drew.
-                    { chart: defenceChart, chartTask: "defend" as const, chartToward: defending.current.snapshot().objective }
+                    { chart: defenceChart, chartToward: defending.current.snapshot().objective }
                   : {})}
             />
           )}

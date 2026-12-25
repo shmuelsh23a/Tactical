@@ -2,7 +2,7 @@ import { pointInPolygon, type Point } from "../engine/index.js";
 import type { Axis } from "./axisOfAdvance.js";
 import type { CompanyFscm, CompanyTriggerLine } from "./company.js";
 import { boundaryAlong, boundaryFrom, departureAlong, limitAlong, limitOfAdvanceFrom, pastLimit, phaseLineAlong, sectorsFrom, HELD_AT_LINE_M, type DrillTask, type LimitOfAdvance, type PhaseLine, type SectorHalf } from "./drill.js";
-import { RESTRICTIVE_FSCMS, halfWidthOf, measuresInForce, type CompanyOrder, type DefenceOrder } from "./order.js";
+import { RESTRICTIVE_FSCMS, halfWidthOf, type CompanyOrder, type DefenceOrder } from "./order.js";
 import { middleOf } from "./polyline.js";
 import { ORDERED_UNIT, chainOf } from "./unitTree.js";
 
@@ -14,13 +14,13 @@ import { ORDERED_UNIT, chainOf } from "./unitTree.js";
  * (`OrderedAttacker`) and the headless runner (`jev-sim --opord`) both build
  * the task here, so an order means the same battle in both.
  *
- * Only measures in force are read (`measuresInForce`): one drawn and not yet
- * carried out is left out here as everywhere.
+ * Every measure is read: an order with one the battle would not carry out is
+ * refused before it gets here (`measureRefusals`; decision 128).
  */
 
 /** Where a drawn objective sends the company: its outline's middle, a point inside it (`middleOf`). Undefined when the order's objective is the tasking's own. */
 export function orderObjective(order: CompanyOrder): Point | undefined {
-  for (const m of measuresInForce(order)) if (m.kind === "objective" && "area" in m.at) return middleOf(m.at.area);
+  for (const m of order.execution.measures) if (m.kind === "objective" && "area" in m.at) return middleOf(m.at.area);
   return undefined;
 }
 
@@ -28,11 +28,11 @@ export function orderObjective(order: CompanyOrder): Point | undefined {
  * The points the order's target reference points stand at (decision 134,
  * step 4; FM 3-90 (2023) para A-84): registered before the battle for every
  * tube the side has, as the plan's own points are, so a mission within
- * reach of one fires for effect at once. The first {@link TRPS_A_COMPANY}
- * drawn: the rest are drawn only.
+ * reach of one fires for effect at once: no more than {@link TRPS_A_COMPANY},
+ * as an order with more is refused (`measureRefusals`).
  */
 export function orderTargetReferencePoints(order: CompanyOrder): Point[] {
-  return measuresInForce(order).flatMap((m) => (m.kind === "targetReferencePoint" && "at" in m.at ? [{ x: m.at.at.x, y: m.at.at.y }] : []));
+  return order.execution.measures.flatMap((m) => (m.kind === "targetReferencePoint" && "at" in m.at ? [{ x: m.at.at.x, y: m.at.at.y }] : []));
 }
 
 /**
@@ -42,7 +42,7 @@ export function orderTargetReferencePoints(order: CompanyOrder): Point[] {
  * and the weapon it names.
  */
 export function orderTriggerLines(order: CompanyOrder, startLine: Point, objective: Point): CompanyTriggerLine[] {
-  return measuresInForce(order).flatMap((m) => {
+  return order.execution.measures.flatMap((m) => {
     if (m.kind !== "triggerLine" || !m.line) return [];
     const limit = phaseLineAlong(m.line.points, startLine, objective);
     return [{ name: m.line.name, crossed: (p: Point) => pastLimit(limit, p) > 0, ...(m.platoon ? { platoon: m.platoon } : {}), ...(m.weapon ? { weapon: m.weapon } : {}) }];
@@ -56,7 +56,7 @@ export function orderTriggerLines(order: CompanyOrder, startLine: Point, objecti
  * (`phaseLineAlong`).
  */
 export function orderFscms(order: CompanyOrder, startLine: Point, objective: Point): CompanyFscm[] {
-  return measuresInForce(order).flatMap((m): CompanyFscm[] => {
+  return order.execution.measures.flatMap((m): CompanyFscm[] => {
     if (m.kind !== "fscm") return [];
     const restrictive = RESTRICTIVE_FSCMS.includes(m.type);
     if (m.line) {
@@ -89,7 +89,7 @@ export function orderTask(order: CompanyOrder, startLine: Point, objective: Poin
   const departures: Record<string, Point> = {};
   const phaseLines: PhaseLine[] = [];
   const axes: Axis[] = [];
-  for (const m of measuresInForce(order)) {
+  for (const m of order.execution.measures) {
     switch (m.kind) {
       case "lineOfDeparture":
         // Drawn (decision 134, step 4): the main body waits behind it until H-hour. The scenario's own start line changes nothing.
@@ -218,7 +218,7 @@ export interface DefenceMeasures {
 
 export function defenceMeasures(order: DefenceOrder): DefenceMeasures {
   const out: DefenceMeasures = { battlePositions: {} };
-  for (const m of measuresInForce(order)) {
+  for (const m of order.execution.measures) {
     if (m.kind === "battlePosition") out.battlePositions[m.platoon] = m.area.map((p) => ({ x: p.x, y: p.y }));
     else if (m.kind === "engagementArea") out.engagementArea = m.area.map((p) => ({ x: p.x, y: p.y }));
     else if (m.kind === "triggerLine") out.openFireLine = m.line.points.map((p) => ({ x: p.x, y: p.y }));

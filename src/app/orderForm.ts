@@ -1,9 +1,9 @@
-import { ORDER_VERSION, drawnGeometry, measuresInForce, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
+import { ORDER_VERSION, drawnGeometry, type CompanyOrder, type ControlMeasure, type OrderTask, type Trigger } from "./order.js";
 import type { ReferenceOrder } from "./referenceOrders.js";
 import type { Point, Side } from "../engine/index.js";
 import { BOUNDARY_SHORT_M, boundaryEnds, boundaryFrom, limitOfAdvanceFrom, sectorsFrom, type SectorHalf } from "./drill.js";
 import { HOLD_SHORT_M } from "./company.js";
-import { MAX_CHART_MEASURES, chartInForce, drawnOnlyIds, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
+import { MAX_CHART_MEASURES, chartInForce, chartMeasures, chartObjective, chartOf, nextChartId, shapeOf, soundPoints, type ChartKind, type ChartMeasure } from "./chart.js";
 import { defaultName } from "./chartText.js";
 import { clipAreaToMap, clipSegmentToMap, hullRound, ringRound } from "./polyline.js";
 
@@ -216,11 +216,11 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
   const hHour = hHourOf(ex.timeOfAttack);
   if (!hHour) return undefined;
   // The form's own measures are the ones in force and not drawn: a drawn one is the chart's, read below.
-  const formed = measuresInForce(o).filter((x) => drawnGeometry(x) === undefined);
+  const formed = o.execution.measures.filter((x) => drawnGeometry(x) === undefined);
   const m = <K extends ControlMeasure["kind"]>(k: K) => formed.find((x): x is Extract<ControlMeasure, { kind: K }> => x.kind === k);
   const chart = chartOf(ex.measures);
   // "Move up" is the form's beside a drawn assault position too: read off the one in force, drawn or not.
-  const ap = measuresInForce(o).find((x): x is Extract<ControlMeasure, { kind: "assaultPosition" }> => x.kind === "assaultPosition");
+  const ap = o.execution.measures.find((x): x is Extract<ControlMeasure, { kind: "assaultPosition" }> => x.kind === "assaultPosition");
   const cp = m("checkpoint");
   const at = cp && "suggested" in cp.at ? cp.at : undefined;
   const axis: Axis = !at ? "straight" : at.suggested === "scoutPost" ? "scoutPost" : at.suggested === "flank" ? (at.side ?? "flank") : "straight";
@@ -327,8 +327,7 @@ const LANE_NAMES = { west: "נתיב מערבי", east: "נתיב מזרחי" } 
  * outline drawn for them would show the player a place the company will not
  * use. The boundary is the one in force, wherever redraws and granted
  * requests have put it, with its sides as they now are, in the place of the
- * one it replaces, so a boundary drawn and not carried out stays drawn, and
- * marked as such (`drawnOnlyIds` reads the first one in force).
+ * one it replaces: an order has one boundary at most (`measureRefusals`).
  */
 export function battleChart(
   ground: Parameters<typeof formMarks>[0],
@@ -338,8 +337,7 @@ export function battleChart(
 ): ChartMeasure[] {
   const own = new Set((all.chart ?? []).map((m) => m.id));
   const drawn = drawSuggestions(ground, all, extent).filter((m) => own.has(m.id) || (m.kind !== "finalCoordinationLine" && m.kind !== "assaultPosition"));
-  const ignored = drawnOnlyIds(drawn);
-  const at = drawn.findIndex((m) => m.kind === "boundary" && !ignored.has(m.id));
+  const at = drawn.findIndex((m) => m.kind === "boundary");
   const was = at >= 0 ? drawn[at] : undefined;
   if (at >= 0) drawn.splice(at, 1);
   if (!boundary || !soundPoints("line", boundary.line)) return drawn;

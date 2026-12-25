@@ -21,7 +21,7 @@ import {
   type SquadDrill,
 } from "./drill.js";
 import { buildActivations } from "./hotseat.js";
-import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type HoldRelease } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type HoldRelease } from "./order.js";
 import { OrderedAttacker } from "./orderedAttacker.js";
 import { defaultChoices, orderOf, type OrderChoices } from "./orderForm.js";
 import { orderTask } from "./orderTask.js";
@@ -310,7 +310,7 @@ describe("the phase line in the order, the chart, the save and the debrief", () 
     expect(isChart(chart)).toBe(true);
     const o = order(chart);
     expect(validateOrder(o)).toEqual([]);
-    expect(drawnOnlyMeasures(o)).toEqual([]);
+    expect(refusedMeasures(o)).toEqual([]);
     expect(chartOf(o.execution.measures).map((m) => m.holdUntil)).toEqual([undefined, ...RELEASES]);
     const lines = orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 }).phaseLines!;
     expect(orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 }).orderedTasks).toEqual(o.execution.tasks);

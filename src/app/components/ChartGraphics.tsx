@@ -139,15 +139,15 @@ export function MeasureGraphic({
   z,
   selected = false,
   toward,
-  blocked = false,
+  refused = false,
 }: {
   m: ChartMeasure;
   z: number;
   selected?: boolean;
   /** Where a fire position's arrows point: the objective. */
   toward?: Point;
-  /** Not carried out by the battle yet: drawn fainter. */
-  blocked?: boolean;
+  /** The order would be refused for it (`chartRefusals`): drawn fainter, in the warning colour. */
+  refused?: boolean;
 }) {
   const shape = shapeOf(m);
   const pts = m.points;
@@ -163,7 +163,7 @@ export function MeasureGraphic({
   const font = 15 * z;
   const dashed = m.kind === "fscm" ? DASHED_FSCM.includes(m.fscm ?? "") : DASHED.includes(m.kind);
   const dash = dashed ? `${14 * z} ${8 * z}` : undefined;
-  const cls = `chart-measure chart-${m.kind}${selected ? " selected" : ""}${blocked ? " blocked" : ""}`;
+  const cls = `chart-measure chart-${m.kind}${selected ? " selected" : ""}${refused ? " refused" : ""}`;
   const label = (at: Point, text: string, key?: string) => (
     <text key={key} className="chart-label" x={at.x} y={at.y} fontSize={font} strokeWidth={4 * z} textAnchor="middle" dominantBaseline="middle">
       {text}

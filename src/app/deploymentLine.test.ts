@@ -3,7 +3,7 @@ import { Game, makeInfantry, type Point, type Terrain } from "../engine/index.js
 import { HOLD_SHORT_M, SUPPORT_SET_MAX_TURNS, ScriptedCompany, type CompanyOrders } from "./company.js";
 import { DRAWN_MEANING_HE } from "./chartText.js";
 import { DOCTRINAL_DRILL, DrillState, drillMovement, limitAlong, pastLimit, type DrillTask, type SquadDrill } from "./drill.js";
-import { drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { orderDeploymentLine, orderHoldLine, orderTask } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 
@@ -140,11 +140,11 @@ describe("the probable line of deployment: in the order", () => {
     expect(DRAWN_MEANING_HE.probableLineOfDeployment).toContain(`${HOLD_SHORT_M} מ'`);
   });
 
-  it("is in force, one a company, the first drawn", () => {
+  it("is carried out one a company: a second is refused", () => {
     const [first, second] = [pld(350), pld(400, "PLD 2")];
-    expect(drawnOnlyMeasures(withM(first))).toEqual([]);
-    expect(measuresInForce(withM(first, second))).toContain(first);
-    expect(drawnOnlyMeasures(withM(first, second))).toEqual([second]);
+    expect(refusedMeasures(withM(first))).toEqual([]);
+    expect(refusedMeasures(withM(first, second))).toEqual([second]);
+    expect(validateOrder(withM(first, second)).map((p) => [p.code, p.kind])).toEqual([["oneACompany", "probableLineOfDeployment"]]);
   });
 
   it("reaches the drill as a line past which is the enemy's side, and holds the assault at it for its support only", () => {

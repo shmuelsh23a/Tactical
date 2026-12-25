@@ -12,7 +12,7 @@ import {
   chartMeasure,
   chartMeasures,
   chartOf,
-  drawnOnlyIds,
+  chartRefusals,
   finishedPoints,
   insideArea,
   isChart,
@@ -34,7 +34,7 @@ import {
 } from "./chart.js";
 import { defaultName, kindHe, kindsByShape } from "./chartText.js";
 import { contourSegments } from "./contours.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, boundaryLanes, carriedOut, drawnOnlyMeasures, limitOfAdvanceM, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, boundaryLanes, carriedOut, limitOfAdvanceM, refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { choicesOf, defaultChoices, orderOf, type OrderChoices } from "./orderForm.js";
 import { orderParagraphsHe } from "./orderText.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
@@ -90,6 +90,8 @@ const SUPPORTING: OrderChoices = { ...CHOICES, tasks: { "BLUE-2": "support", "BL
 const withChart = (chart: ChartMeasure[]): OrderChoices => ({ ...SUPPORTING, chart });
 /** The drawn measures the battle does not carry out yet: every kind but the eight step 2 made act. */
 const notCarriedOut = (chart: ChartMeasure[]) => chart.filter((m) => !carriedOut(chartMeasure(m)));
+/** Every measure the attack carries out as drawn, one of each: an order it gives. */
+const everyCarriedOut = (): ChartMeasure[] => everyMeasure().filter((m) => carriedOut(chartMeasure(m)));
 const order = (c: OrderChoices) => orderOf(c, telAzekaAssaultListing.id, "BLUE", 60);
 
 describe("the battle chart in the order (decision 134)", () => {
@@ -118,9 +120,9 @@ describe("the battle chart in the order (decision 134)", () => {
   it("writes a drawn measure in place of the form's own of its kind, and the form's again once the drawing is gone", () => {
     // The form's lanes, limit of advance, assault position and final coordination line — and on the chart one of each, drawn.
     const laned: OrderChoices = { ...SUPPORTING, lanes: { "BLUE-1": "west", "BLUE-2": "east" }, loa: 200, moveUp: "found", holdShort: true, axis: "west", sectors: { "BLUE-2": "east", "BLUE-3": "west" } };
-    const written = order({ ...laned, chart: everyMeasure() });
+    const written = order({ ...laned, chart: everyCarriedOut() });
     expect(validateOrder(written, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    const inForce = measuresInForce(written);
+    const inForce = written.execution.measures;
     const drawn = (m: ControlMeasure) => "line" in m || "area" in m || ("at" in m && ("area" in m.at || "at" in m.at));
     // One of each, and it is the drawn one: the battle is never given the same measure twice.
     for (const kind of ["objective", "limitOfAdvance", "boundary", "assaultPosition", "finalCoordinationLine", "checkpoint", "supportByFirePosition"] as const) {
@@ -151,60 +153,40 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(nextChartId([chart[0]!, chart[2]!])).toBe("m4");
   });
 
-  it("gives the order with drawn measures the battle does not carry out yet, each marked drawn only (temporary)", () => {
+  it("refuses an order with a drawn measure the attack does not carry out, or one more of a kind than it carries out, each marked (decision 128)", () => {
     const chart = everyMeasure();
-    const o = order(withChart(chart));
-    expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // The mark is off the kinds the battle now carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance, direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line and every fire support coordination measure — and
-    // on every other still.
+    // Every kind the attack carries out as drawn — step 2's eight, and step 4's line and point of departure, phase line, axis of advance,
+    // direction of attack, probable line of deployment, attack-by-fire position, target reference point, trigger line and every fire
+    // support coordination measure; refused, the defence's own: the battle position and the engagement area.
     const acted = ["lineOfDeparture", "phaseLine", "boundary", "probableLineOfDeployment", "finalCoordinationLine", "limitOfAdvance", "triggerLine", "axisOfAdvance", "directionOfAttack", "checkpoint", "pointOfDeparture", "targetReferencePoint", "objective", "assaultPosition", "attackByFirePosition", "supportByFirePosition", "sectorOfFire", ...FSCM_TYPES.map(() => "fscm")];
-    expect(chart.filter((m) => !drawnOnlyIds(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
-    expect(drawnOnlyMeasures(o)).toEqual(chartMeasures(notCarriedOut(chart)));
-    // One more of a kind than the battle carries out is given, marked and ignored too: a second limit of advance, another objective.
-    const more: ChartMeasure[] = [...chart, { ...chart.find((m) => m.kind === "limitOfAdvance")!, id: "x1", name: "קו גבול התקדמות 2" }, { ...chart.find((m) => m.kind === "objective")!, id: "x2", name: "יעד 2" }];
-    expect([...drawnOnlyIds(more)].filter((id) => id.startsWith("x"))).toEqual(["x1", "x2"]);
-    expect(validateOrder(order(withChart(more)), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
+    expect(chart.filter((m) => !chartRefusals(chart).has(m.id)).map((m) => m.kind)).toEqual(acted);
+    expect(notCarriedOut(chart).map((m) => m.kind)).toEqual(["battlePosition", "engagementArea"]);
+    expect(refusedMeasures(order(withChart(chart)))).toEqual(chartMeasures(notCarriedOut(chart)));
+    expect(validateOrder(order(withChart(chart)), ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => [p.code, p.kind])).toEqual([
+      ["notCarriedOut", "battlePosition"],
+      ["notCarriedOut", "engagementArea"],
+    ]);
+    // One more of a kind than the battle carries out is refused too, and marked: a second limit of advance, another objective.
+    const given = everyCarriedOut();
+    const more: ChartMeasure[] = [...given, { ...given.find((m) => m.kind === "limitOfAdvance")!, id: "x1", name: "קו גבול התקדמות 2" }, { ...given.find((m) => m.kind === "objective")!, id: "x2", name: "יעד 2" }];
+    expect([...chartRefusals(more).keys()]).toEqual(["x1", "x2"]);
+    expect(validateOrder(order(withChart(more)), ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code)).toEqual(["oneLimitOfAdvance", "oneObjective"]);
+    // The battle chart in words: every measure of an order given, none marked.
+    const o = order(withChart(given));
+    expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
     const text = orderParagraphsHe(o).flatMap((p) => [p.title, ...p.lines]).join("\n");
     expect(text).toContain("מפת קרב");
-    expect(text).toContain("שטח השמדה 1 — שטח השמדה · משורטט בלבד");
-    // A trigger line is carried out, and says whose fires it lifts.
+    expect(text).not.toContain("שטח השמדה");
+    expect(text).not.toContain("משורטט בלבד");
+    // A trigger line says whose fires it lifts.
     expect(text).toContain("קו פתיחה באש 1 — קו פתיחה באש (מסיט לעומק: כל הירי העקיף)");
-    expect(text).not.toMatch(/קו פריסה משוער 1 — .*משורטט בלבד/);
-    expect(text).not.toMatch(/קו בקרה 1 — .*משורטט בלבד/);
     expect(text).toContain("(מחלקה BLUE-2)");
-    // A measure acted on carries no mark, and a boundary says who is on each of its sides.
-    expect(text).not.toMatch(/יעד 1 — יעד.*משורטט בלבד/);
+    // A boundary says who is on each of its sides.
     expect(text).toContain("גבול גזרה 1 — גבול גזרה (צד א — BLUE-1 · צד ב — BLUE-3)");
     // The form's own words are still the form's: the chart beside them does not make the order "outside the form".
     expect(text).not.toContain("מחוץ לטופס");
     expect(orderParagraphsHe(order(CHOICES)).some((p) => p.title === "מפת קרב")).toBe(false);
   });
-
-  it("plays the same battle with a chart of drawn-only measures as without it", () => {
-    const play = (c: OrderChoices) => {
-      // Seed 1001 with these lanes: the battle in which a platoon asks to move the boundary (decision 132), so the lanes are at work.
-      const built = telAzekaAssaultListing.build(1001);
-      const g = built.game;
-      const defender = new ComputerDefender(g, "RED", built);
-      defender.plan(g);
-      const ordered = new OrderedAttacker(g, "BLUE", order(c), built, telAzekaAssaultListing.brief, built.reserves ?? []);
-      g.beginTurn();
-      for (let t = 0; t < 22; t++) {
-        for (const act of buildActivations(g.initiativeOrder)) {
-          if (g.phase !== act.phase) ordered.heard(g.advanceToPhase(act.phase).resolved);
-          const side = act.side === "BLUE" ? ordered : defender;
-          if (act.phase === "targeting") side.targeting(g);
-          else if (act.phase === "movement") side.movement(g);
-          else side.combat(g);
-        }
-        ordered.heard(g.advanceToPhase("initiative").resolved);
-      }
-      return stateDigest(g);
-    };
-    // The lanes carried out from the form, and on the chart every measure the battle does not carry out yet.
-    const laned: OrderChoices = { ...CHOICES, lanes: { "BLUE-1": "west", "BLUE-2": "east" }, loa: 200 };
-    expect(play({ ...laned, chart: notCarriedOut(everyMeasure()) })).toBe(play(laned));
-  }, 240_000);
 
   it("reads a chart from a save as untrusted input", () => {
     const good = everyMeasure();

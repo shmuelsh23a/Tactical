@@ -19,8 +19,7 @@ import { renderUnitSymbol } from "../symbols.js";
 import { weaponName } from "../debriefText.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
-import { drawnOnlyIds, type ChartMeasure } from "../chart.js";
-import type { OrderTaskKind } from "../order.js";
+import type { ChartMeasure } from "../chart.js";
 
 /** The map's size on screen the chart's symbols are sized for, in pixels (the battle map does not zoom). */
 const CHART_SCREEN_PX = 900;
@@ -125,8 +124,6 @@ interface MapViewProps {
   /** The battle chart's drawn measures (decision 134), and where a fire position's arrows point. */
   chart?: readonly ChartMeasure[];
   chartToward?: Point;
-  /** The order's task: what is marked drawn only on the chart is the attack's or the defence's. */
-  chartTask?: OrderTaskKind;
   onSelectUnit: (id: string) => void;
   onFireAt: (id: string) => void;
   onMoveTo: (x: number, y: number) => void;
@@ -176,7 +173,6 @@ function clientToMap(svg: SVGSVGElement, clientX: number, clientY: number) {
 export function MapView(props: MapViewProps) {
   const { width, height, units, viewingSide, selectedId, phase, moveCap } = props;
   /** The chart's measures the battle ignores for now, drawn fainter. */
-  const chartIgnored = drawnOnlyIds(props.chart ?? [], undefined, props.chartTask);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const selected = units.find((u) => u.id === selectedId) ?? null;
@@ -315,7 +311,7 @@ export function MapView(props: MapViewProps) {
       {/* The chart under the forces: its lines never take a click. */}
       <g className="chart-on-map">
         {(props.chart ?? []).map((m) => (
-          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} blocked={chartIgnored.has(m.id)} {...(props.chartToward ? { toward: props.chartToward } : {})} />
+          <MeasureGraphic key={m.id} m={m} z={Math.max(width, height) / CHART_SCREEN_PX} {...(props.chartToward ? { toward: props.chartToward } : {})} />
         ))}
       </g>
       {(props.alternatePositions ?? []).map((p) => {

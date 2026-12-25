@@ -5,7 +5,7 @@ import { REFERENCE_DRILL, type DrillReport } from "./drill.js";
 import { buildActivations } from "./hotseat.js";
 import { briefedApproach, briefedObjective } from "./planning.js";
 import { defenceMeasures } from "./orderTask.js";
-import { drawnOnlyIds, type ChartMeasure } from "./chart.js";
+import { chartRefusals, type ChartMeasure } from "./chart.js";
 import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defencePlatoons, isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
 import { validateOrder } from "./order.js";
 import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, resumeBattle, type Session } from "./session.js";
@@ -29,9 +29,9 @@ const square = (x0: number, y0: number, x1: number, y1: number) => [
 const CHART: ChartMeasure[] = [
   { id: "m1", kind: "battlePosition", name: "עמדת קרב 1", platoon: "RED-A", points: square(450, 340, 680, 430) },
   { id: "m2", kind: "engagementArea", name: "שטח השמדה 1", points: square(400, 580, 750, 760) },
-  // Drawn only in the defence: the save carries it all the same.
-  { id: "m3", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 800, y: 700 }] },
 ];
+/** The attack's, which the defence does not carry out: a save from when it was marked drawn only. */
+const PHASE_LINE: ChartMeasure = { id: "m3", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 800, y: 700 }] };
 const CHOICES: DefenceChoices = { ...defaultDefenceChoices(), chart: CHART };
 const SEED = 1001;
 
@@ -132,15 +132,24 @@ describe("the defence's order, saved and resumed", () => {
 });
 
 describe("the defence's form", () => {
-  it("makes the defence's order, and marks drawn only what the defence does not carry out", () => {
+  it("makes the defence's order, and marks refused what the defence does not carry out", () => {
     const built = listing.build(SEED);
-    const order = defenceOrderOf(CHOICES, listing.id, "RED");
+    const order = defenceOrderOf({ ...CHOICES, chart: [...CHART, PHASE_LINE] }, listing.id, "RED");
     expect(order.mission).toEqual({ task: "defend" });
     expect(order.execution.measures.map((m) => m.kind)).toEqual(["battlePosition", "engagementArea", "phaseLine"]);
     expect(defencePlatoons(built.game, "RED")).toEqual(["RED-A"]);
-    // The phase line is the attack's: drawn only here. The battle position and the area are the attack's drawn only.
-    expect([...drawnOnlyIds(CHART, undefined, "defend")]).toEqual(["m3"]);
-    expect([...drawnOnlyIds(CHART)].sort()).toEqual(["m1", "m2"]);
+    expect(defencePlanningProblems(order, ["RED-A"]).map((p) => [p.code, p.kind])).toEqual([["notCarriedOut", "phaseLine"]]);
+    // The phase line is the attack's: refused here. The battle position and the area are the defence's: refused in an attack.
+    expect([...chartRefusals([...CHART, PHASE_LINE], undefined, "defend").keys()]).toEqual(["m3"]);
+    expect([...chartRefusals([...CHART, PHASE_LINE]).keys()].sort()).toEqual(["m1", "m2"]);
+  });
+
+  it("refuses to resume a battle saved with a measure the defence does not carry out, from when it was drawn only", () => {
+    const b = start();
+    steps(b, 0, 12);
+    expect(() => resumeBattle(parseSession(JSON.stringify(session(b))), listing)).not.toThrow();
+    const old = session(b, { ...CHOICES, chart: [...CHART, PHASE_LINE] });
+    expect(() => resumeBattle(parseSession(JSON.stringify(old)), listing)).toThrow(SessionError);
   });
 
   it("refuses a form that is not one, as a save might carry", () => {

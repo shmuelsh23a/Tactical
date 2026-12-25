@@ -27,7 +27,6 @@ import {
 import { boundaryLanes, validateOrder, type CompanyOrder } from "./order.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { battleChart, choicesOf, defaultChoices, drawSuggestions, formMarks, orderOf } from "./orderForm.js";
-import { drawnOnlyIds } from "./chart.js";
 import { telAzekaAssaultListing } from "./scenarios/telAzekaAssault.js";
 import { ComputerDefender } from "./computerSide.js";
 import { buildActivations, sideDefeated } from "./hotseat.js";
@@ -459,18 +458,15 @@ describe("the boundary in the order and on the form (decision 132)", () => {
     expect(battleChart(near, { ...held, chart: [fcl] }, extent, inForce).filter((m) => m.kind === "finalCoordinationLine")).toEqual([fcl]);
   });
 
-  it("puts the boundary in force where the chart's was, and keeps a second one drawn and not carried out, marked", () => {
+  it("puts the boundary in force where the chart's was, the chart's other measures around it untouched", () => {
     const ground = { objective: { x: 500, y: 300 }, startLine: { x: 500, y: 900 }, observationPoints: [], flanks: [], assaultPosition: undefined, planned: [], platoons: ["BLUE-1", "BLUE-2"] };
     const first = { id: "m1", kind: "boundary" as const, name: "גבול גזרה 1", points: [{ x: 500, y: 900 }, { x: 500, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] };
-    const second = { id: "m2", kind: "boundary" as const, name: "גבול גזרה 2", points: [{ x: 300, y: 900 }, { x: 300, y: 400 }], left: ["BLUE-1"], right: ["BLUE-2"] };
-    const c = { ...defaultChoices(REFERENCE_ORDERS), chart: [first, second] };
+    const line = { id: "m2", kind: "phaseLine" as const, name: "קו בקרה 1", points: [{ x: 300, y: 700 }, { x: 700, y: 700 }] };
+    const c = { ...defaultChoices(REFERENCE_ORDERS), chart: [first, line] };
     const inForce = { line: [{ x: 560, y: 900 }, { x: 560, y: 400 }], left: ["BLUE-2"], right: ["BLUE-1"] };
     const drawn = battleChart(ground, c, { width: 1000, height: 1000 }, inForce);
-    const lines = drawn.filter((m) => m.kind === "boundary");
-    expect(lines).toEqual([{ ...first, points: inForce.line, left: ["BLUE-2"], right: ["BLUE-1"] }, second]);
-    // The map marks the second as drawn only, as it did before the battle.
-    expect([...drawnOnlyIds(drawn)]).toContain("m2");
-    expect(drawnOnlyIds(drawn).has("m1")).toBe(false);
+    expect(drawn.filter((m) => m.kind === "boundary")).toEqual([{ ...first, points: inForce.line, left: ["BLUE-2"], right: ["BLUE-1"] }]);
+    expect(drawn.filter((m) => m.kind === "phaseLine")).toEqual([line]);
   });
 });
 

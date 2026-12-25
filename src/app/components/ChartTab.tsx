@@ -6,7 +6,7 @@ import {
   MAX_CHART_MEASURES,
   clampToMap,
   dist,
-  drawnOnlyIds,
+  chartRefusals,
   underDirection,
   finishedPoints,
   measureAt,
@@ -34,10 +34,11 @@ import {
   axisWidthM,
 } from "../chart.js";
 import { BYPASS_SIZES, type BypassSize } from "../axisOfAdvance.js";
-import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DEFENCE_MEANING_HE, DRAWN_MEANING_HE, DRAWN_ONLY_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, drawnOnlyWhyHe, kindHe, kindsByShape } from "../chartText.js";
+import { FSCM_MEANING_HE, TRIGGER_ALL_HE, TRIGGER_WEAPON_HE, TRIGGER_WEAPON_LABEL_HE, AXIS_COMPANY_HE, AXIS_UNIT_HE, BYPASS_ALL_HE, BYPASS_HE, BYPASS_LABEL_HE, BYPASS_NONE_DIRECTION_HE, DEFENCE_MEANING_HE, DRAWN_MEANING_HE, DRAW_HINT_HE, FSCM_HE, HOLD_KIND_HE, HOLD_LABEL_HE, HOLD_NONE_HE, HOLD_TURN_HE, REFUSED_SHORT_HE, SHAPE_HE, SIDE_FREE_HE, SIDE_HE, SNAP_HE, TOO_SMALL_HE, defaultName, kindHe, kindsByShape } from "../chartText.js";
+import { orderProblemHe } from "../debriefText.js";
 import { platoonKey } from "../company.js";
 import { contourSegments } from "../contours.js";
-import { HOLD_RELEASES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "../order.js";
+import { HOLD_RELEASES, MAX_NAME_LENGTH, carriesOut, TRIGGER_WEAPONS, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "../order.js";
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
@@ -87,7 +88,7 @@ interface ChartTabProps {
    * place it asked to go to; both absent when the commander redraws it unasked.
    */
   redraw?: { asking?: string; wanted?: Point; onDone: () => void; onCancel: () => void };
-  /** The order's task: what the battle carries out, and so what is marked drawn only, is the attack's or the defence's. */
+  /** The order's task: what the battle carries out, and so what is refused, is the attack's or the defence's. */
   task?: OrderTaskKind;
 }
 
@@ -180,8 +181,8 @@ export function ChartTab(props: ChartTabProps) {
   const renaming = useRef<string | null>(null);
   /** A chart holds no more than a save may carry. */
   const full = chart.length >= MAX_CHART_MEASURES;
-  /** The measures the battle ignores for now, drawn fainter and marked. */
-  const ignored = drawnOnlyIds(chart, undefined, props.task);
+  /** The measures the order would be refused for, drawn fainter and marked with why (decision 128). */
+  const refused = chartRefusals(chart, undefined, props.task);
   /** The defence's order: its measures mean what the defence does with them. */
   const defence = props.task === "defend";
 
@@ -495,7 +496,10 @@ export function ChartTab(props: ChartTabProps) {
   const closing = shape === "area" && draft.length >= 2;
   const handle = 5 * z;
   const tools = (sh: ChartShape) =>
-    kindsByShape(sh).map((k) => (
+    // Only what the order's task carries out is offered (decision 128): the defence's own measures in a defence, the attack's in an attack.
+    kindsByShape(sh)
+      .filter((k) => carriesOut(k, props.task))
+      .map((k) => (
       <button key={k} className={tool?.kind === k ? "on" : ""} disabled={full} onClick={() => pick(tool?.kind === k ? null : { kind: k })}>
         {kindHe(k)}
       </button>
@@ -555,7 +559,7 @@ export function ChartTab(props: ChartTabProps) {
           </g>
 
           {chart.map((m) => (
-            <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} blocked={ignored.has(m.id)} />
+            <MeasureGraphic key={m.id} m={m} z={z} selected={m.id === selectedId} toward={props.objective} refused={refused.has(m.id)} />
           ))}
 
           {/* Where the platoon asking for the boundary wants to go (decision 134, step 3). */}
@@ -668,6 +672,7 @@ export function ChartTab(props: ChartTabProps) {
               <div className="chart-tool-row">{tools(sh)}</div>
             </div>
           ))}
+          {carriesOut("fscm", props.task) && (
           <div className="chart-tools">
             <h4>תיאום אש</h4>
             <div className="chart-tool-row">
@@ -683,6 +688,7 @@ export function ChartTab(props: ChartTabProps) {
               </button>
             </div>
           </div>
+          )}
           <p className="hint">גרירה במפה מזיזה אותה, הגלגלת מקרבת. לחיצה כפולה על פינה מוחקת אותה.</p>
           {full && <p className="hint warn">במפת קרב עד {MAX_CHART_MEASURES} אמצעי בקרה.</p>}
         </div>
@@ -722,7 +728,7 @@ export function ChartTab(props: ChartTabProps) {
               שם
               <input value={selected.name} maxLength={MAX_NAME_LENGTH} onChange={(e) => rename(selected.id, e.target.value)} />
             </label>
-            {(needsPlatoon(selected.kind) || selected.kind === "triggerLine") && (
+            {(needsPlatoon(selected.kind) || (selected.kind === "triggerLine" && !defence)) && (
               <label>
                 מחלקה
                 <select
@@ -743,7 +749,7 @@ export function ChartTab(props: ChartTabProps) {
                 </select>
               </label>
             )}
-            {selected.kind === "triggerLine" && (
+            {selected.kind === "triggerLine" && !defence && (
               <label>
                 {TRIGGER_WEAPON_LABEL_HE}
                 <select
@@ -881,7 +887,7 @@ export function ChartTab(props: ChartTabProps) {
                 ))}
               </div>
             )}
-            {ignored.has(selected.id) ? <p className="hint warn">{drawnOnlyWhyHe(selected.kind, props.task) ?? DRAWN_ONLY_HE}</p> : meaning && (
+            {refused.has(selected.id) ? <p className="hint warn">{orderProblemHe(refused.get(selected.id)!)}</p> : meaning && (
                   <p className="hint">{meaning}</p>
                 )}
             <div className="chart-tool-row">
@@ -903,6 +909,11 @@ export function ChartTab(props: ChartTabProps) {
             {chart.map((m) => (
               <li key={m.id} className={m.id === selectedId ? "sel" : ""} onClick={() => (pick(null), onSelect(m.id))}>
                 {m.name || kindHe(m.kind, m.fscm)} <span className="muted">· {kindHe(m.kind, m.fscm)}</span>
+                {refused.has(m.id) && (
+                  <span className="tag tag-refused" title={orderProblemHe(refused.get(m.id)!)}>
+                    {REFUSED_SHORT_HE}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

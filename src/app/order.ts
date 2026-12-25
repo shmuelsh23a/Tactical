@@ -166,7 +166,7 @@ export type ControlMeasure =
    * A platoon's own crossing (ADP 3-90: "the point where the unit crosses the
    * line of departure"; the author, 2026-12-09): the platoon waits at it
    * before H-hour and leaves from it at H-hour, going by it first if it is
-   * not there yet. One with no platoon is drawn only.
+   * not there yet. One with no platoon is refused.
    */
   | { kind: "pointOfDeparture"; name?: string; platoon?: string; at: Place }
   | { kind: "objective"; name: string; at: Place }
@@ -185,7 +185,7 @@ export type ControlMeasure =
    * `unit`'s — any unit down to a squad, named as `unitTree.ts` names it;
    * absent, the whole company's — and every unit under it with none of its
    * own moves by it. One a unit, its line inside its superiors' (FM 3-90
-   * para A-49); one that is not is drawn only. `bypass` is the largest enemy
+   * para A-49); one that is not is refused. `bypass` is the largest enemy
    * outside it that is gone by; absent, every one is.
    */
   | { kind: "axisOfAdvance"; name?: string; via: Place[]; widthM: number; unit?: string; bypass?: BypassSize }
@@ -368,6 +368,8 @@ export interface OrderProblem {
   name?: string;
   n?: number;
   m?: number;
+  /** In the defence's order: a measure refused there is the defence's word, not the attack's. */
+  task?: "defend";
 }
 
 export type OrderProblemCode =
@@ -411,6 +413,11 @@ export type OrderProblemCode =
   | "noSuchPlatoon"
   | "noSuchWeapon"
   | "oneLineOfDeparture"
+  | "oneACompany"
+  | "onePositionAPlatoon"
+  | "wayOfAdvanceNotInForce"
+  | "pointOfDepartureOffLine"
+  | "tooManyTargetReferencePoints"
   | "securityNotOffered"
   | "supportNotTasked"
   | "attackByFireNotTasked"
@@ -424,8 +431,8 @@ const problem = (code: OrderProblemCode, text: string, more: Omit<OrderProblem, 
  * Target reference points a company's order registers (decision 134, step
  * 4): a tube holds {@link MAX_REGISTERED_TARGETS_PER_WEAPON} registered
  * targets, and the attacker's plan registers three of its own
- * (`attackerPlan`), so the first three drawn are registered and any more
- * drawn only. A test holds the two together.
+ * (`attackerPlan`), so an order registers three drawn and is refused with
+ * more. A test holds the two together.
  */
 export const TRPS_A_COMPANY = MAX_REGISTERED_TARGETS_PER_WEAPON - 3;
 
@@ -476,7 +483,7 @@ const CARRIED_OUT_IN_DEFENCE: Partial<Record<MeasureKind, (m: ControlMeasure) =>
   battlePosition: () => undefined,
   engagementArea: () => undefined,
   triggerLine: (m) => (m.kind === "triggerLine" && m.weapon === undefined && m.platoon === undefined ? undefined : "in the defence, only a line for every weapon and platoon: where the company's fire opens"),
-  // The author, 2026-12-25: carried out in the defence before the drawn-only rule goes. A point drawn, registered for every tube
+  // The author, 2026-12-25: carried out in the defence, so that the drawn-only rule could go. A point drawn, registered for every tube
   // (ATP 3-09.23 para 7-104: "to control fires, and for use of indirect fires"), up to {@link TRPS_IN_DEFENCE}.
   targetReferencePoint: (m) => (m.kind === "targetReferencePoint" && isForm(m.at, "at") ? undefined : "in the defence, only a point drawn"),
   // A platoon's primary sector, an outline drawn (ATP 3-21.10 para 3-37: "Rifle platoons orient on their respective sectors of fire").
@@ -497,23 +504,15 @@ export type OrderTaskKind = AnyOrder["mission"]["task"];
 
 const carriedOutFor = (task: OrderTaskKind) => (task === "defend" ? CARRIED_OUT_IN_DEFENCE : CARRIED_OUT);
 
+/** Whether an order of `task` carries out a measure of `kind` in any form: the chart offers only these (decision 128). */
+export function carriesOut(kind: MeasureKind, task: OrderTaskKind = "attack"): boolean {
+  return carriedOutFor(task)[kind] !== undefined;
+}
+
 /** Whether the battle carries `m` out as it is written, in an order of `task`: false for a kind not built yet, or a form of it (a drawn line) not built yet. */
 export function carriedOut(m: ControlMeasure, task: OrderTaskKind = "attack"): boolean {
   const check = carriedOutFor(task)[m.kind];
   return !!check && check(m) === undefined;
-}
-
-/**
- * A measure drawn on the battle chart that the battle does not carry out yet
- * (decision 134; the author, 2026-11-30): the order is given with it, it is
- * shown marked "drawn only" through the battle and the debrief, and the
- * battle ignores it. ⚠️ Temporary, until the chart's measures are all carried
- * out: decision 128's rule is that a measure the battle does not read is
- * refused, and it still holds for a measure with no drawing. Every reader of
- * the order's measures reads them through {@link measuresInForce}.
- */
-export function drawnOnly(m: ControlMeasure, task: OrderTaskKind = "attack"): boolean {
-  return drawnGeometry(m) !== undefined && !carriedOut(m, task);
 }
 
 /** How far a drawn point of departure may lie from the drawn line of departure and still be where its platoon crosses it (ours; the author, 2026-12-09: "must be on the LD"). */
@@ -563,88 +562,82 @@ function axesInForce(measures: readonly ControlMeasure[]): Set<number> {
   return new Set([...byUnit.values()].map((a) => a.at));
 }
 
+/** A second of these is refused with its own word (decision 128); the probable line of deployment, the generic one. */
+const ONE_A_COMPANY_CODE: Partial<Record<MeasureKind, OrderProblemCode>> = {
+  lineOfDeparture: "oneLineOfDeparture",
+  assaultPosition: "oneAssaultPosition",
+  finalCoordinationLine: "oneFinalCoordinationLine",
+  limitOfAdvance: "oneLimitOfAdvance",
+  boundary: "oneBoundary",
+};
+
 /**
- * Which of `measures` are drawn only, each by its place in the list: one
- * whose drawn form the battle does not carry out ({@link drawnOnly}), and —
- * of the drawn measures it does carry out — every one past the first where
- * the battle carries out one only (the same temporary rule: given, marked,
- * ignored): a second assault position, limit of advance, final coordination
- * line or boundary; a platoon's second support-by-fire position or sector;
+ * Why the battle would not carry out each of `measures` as written, by its
+ * place in the list; undefined for one it does. Decision 128: nothing in an
+ * order is ignored, so an order with any of these is refused, and the chart
+ * marks each where it is drawn (the author, 2026-11-30, until every drawn
+ * measure was carried out: given, marked "drawn only" and ignored; that rule
+ * is gone, 2026-12-25). Refused: a kind the order's task does not carry out,
+ * or a form of it not built (`CARRIED_OUT`, `CARRIED_OUT_IN_DEFENCE`); past
+ * the first where the battle carries out one only, a second line of
+ * departure, assault position, final coordination line, probable line of
+ * deployment, limit of advance, boundary or objective, a platoon's second
+ * point of departure, support-by-fire, attack-by-fire or battle position or
+ * sector of fire, and the defence's second engagement area or trigger line;
  * a unit's second axis of advance or direction of attack, or one outside its
- * superior's; every target reference point past the first
- * {@link TRPS_A_COMPANY};
- * and every drawn objective but the first the mission names. Checkpoints are
- * all carried out, as a route in the order drawn.
+ * superior's; a point of departure off the drawn line; and every target
+ * reference point past the company's count. Checkpoints are all carried out,
+ * as a route in the order drawn.
  */
-export function drawnOnlyAmong(measures: readonly ControlMeasure[], missionObjective: string | undefined, task: OrderTaskKind = "attack"): boolean[] {
-  if (task === "defend") return drawnOnlyInDefence(measures);
+export function measureRefusals(measures: readonly ControlMeasure[], missionObjective: string | undefined, task: OrderTaskKind = "attack"): (OrderProblem | undefined)[] {
+  const defend = task === "defend";
+  const carry = carriedOutFor(task);
   const seen = new Set<string>();
   let trps = 0;
-  // The line of departure drawn and in force — the first drawn — that a drawn point of departure must lie on (the author, 2026-12-09).
-  const ld = measures.find((m): m is Extract<ControlMeasure, { kind: "lineOfDeparture" }> => !!m && typeof m === "object" && m.kind === "lineOfDeparture" && !!m.at && typeof m.at === "object" && "points" in m.at && carriedOut(m));
+  const cap = defend ? TRPS_IN_DEFENCE : TRPS_A_COMPANY;
+  const sound = (m: unknown): m is ControlMeasure => !!m && typeof m === "object" && typeof (m as { kind?: unknown }).kind === "string";
+  // The line of departure drawn — the first — that a drawn point of departure must lie on (the author, 2026-12-09).
+  const ld = defend ? undefined : measures.find((m): m is Extract<ControlMeasure, { kind: "lineOfDeparture" }> => sound(m) && m.kind === "lineOfDeparture" && !!m.at && typeof m.at === "object" && "points" in m.at);
   const ldPoints = ld && "points" in ld.at ? ld.at.points : undefined;
-  const axes = axesInForce(measures);
+  const axes = defend ? new Set<number>() : axesInForce(measures);
+  // The objective the company is sent to: the first the mission names, else the first.
+  const objectives = measures.flatMap((m, at) => (sound(m) && m.kind === "objective" ? [at] : []));
+  const sentTo = objectives.find((at) => (measures[at] as { name?: string }).name === missionObjective) ?? objectives[0];
+  const inDefence = defend ? { task: "defend" as const } : {};
   return measures.map((m, at) => {
-    if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
-    if (!carriedOut(m)) return true;
-    if (isWayOfAdvance(m)) return !axes.has(at);
+    if (!sound(m)) return undefined;
+    const check = carry[m.kind];
+    if (!check) return problem("notCarriedOut", `${m.kind}: not yet carried out${defend ? " in the defence" : ""}`, { kind: m.kind, ...inDefence });
+    const why = check(m);
+    if (why) return problem("formNotYet", `${m.kind}: ${why}`, { kind: m.kind, ...inDefence });
+    if (isWayOfAdvance(m) && drawnGeometry(m) && !axes.has(at))
+      return problem("wayOfAdvanceNotInForce", `${m.kind} of ${axisUnit(m)}: one a unit, of either kind, inside its superior's axis`, { kind: m.kind, name: axisUnit(m) });
     // A point of departure off the drawn line is not where the platoon crosses it (ADP 3-90: "the point where the unit crosses the
-    // line of departure"; the author, 2026-12-09): drawn only. With no line drawn, any point stands in for one (ATP 3-21.10 2-164).
-    if (m.kind === "pointOfDeparture" && ldPoints && "at" in m.at && distanceToLine(ldPoints, m.at.at) > PD_OFF_LINE_M) return true;
+    // line of departure"; the author, 2026-12-09). With no line drawn, any point stands in for one (ATP 3-21.10 2-164).
+    if (m.kind === "pointOfDeparture" && ldPoints && "at" in m.at && distanceToLine(ldPoints, m.at.at) > PD_OFF_LINE_M)
+      return problem("pointOfDepartureOffLine", `pointOfDeparture of ${m.platoon}: more than ${PD_OFF_LINE_M} m off the line of departure`, { name: m.platoon, n: PD_OFF_LINE_M });
     // Registered for every tube beside the plan's own points, as many as a tube may hold (decision 134, step 4).
-    if (m.kind === "targetReferencePoint") return ++trps > TRPS_A_COMPANY;
-    const one =
-      m.kind === "objective"
-        ? m.name === missionObjective
-          ? "objective"
-          : null
-        : ONE_A_COMPANY.includes(m.kind)
-          ? m.kind
-          : m.kind === "supportByFirePosition" || m.kind === "attackByFirePosition" || m.kind === "sectorOfFire" || m.kind === "pointOfDeparture"
-            ? `${m.kind}:${m.platoon}`
-            : undefined;
-    // An objective the mission does not name is not the one the company is sent to.
-    if (one === null) return true;
-    if (one === undefined) return false;
-    if (seen.has(one)) return true;
-    seen.add(one);
-    return false;
+    if (m.kind === "targetReferencePoint") return ++trps > cap ? problem("tooManyTargetReferencePoints", `targetReferencePoint: ${cap} a company`, { n: cap, ...inDefence }) : undefined;
+    if (m.kind === "objective") return at === sentTo ? undefined : problem("oneObjective", "objective: one a company, for now");
+    const platoon = (m as { platoon?: string }).platoon;
+    const perPlatoon = m.kind === "supportByFirePosition" || m.kind === "attackByFirePosition" || m.kind === "sectorOfFire" || m.kind === "pointOfDeparture" || m.kind === "battlePosition";
+    const perCompany = defend ? m.kind === "engagementArea" || m.kind === "triggerLine" : ONE_A_COMPANY.includes(m.kind);
+    const key = perPlatoon ? `${m.kind}:${platoon}` : perCompany ? m.kind : undefined;
+    if (key === undefined) return undefined;
+    if (!seen.has(key)) {
+      seen.add(key);
+      return undefined;
+    }
+    if (m.kind === "sectorOfFire") return problem("oneSectorAPlatoon", `sectorOfFire: one primary sector a platoon, and ${platoon} has more`, { name: platoon });
+    if (perPlatoon) return problem("onePositionAPlatoon", `${m.kind}: one a platoon, and ${platoon} has more`, { kind: m.kind, name: platoon });
+    const code = ONE_A_COMPANY_CODE[m.kind];
+    return code ? problem(code, `${m.kind}: one a company`) : problem("oneACompany", `${m.kind}: one a company`, { kind: m.kind });
   });
 }
 
-/**
- * {@link drawnOnlyAmong} for the defence's order: a drawn measure the defence
- * does not carry out, and — of those it does — every one past the first
- * where it carries out one only: the company's second engagement area or
- * trigger line, a platoon's second battle position (the same temporary rule).
- */
-function drawnOnlyInDefence(measures: readonly ControlMeasure[]): boolean[] {
-  const seen = new Set<string>();
-  let trps = 0;
-  return measures.map((m) => {
-    if (!m || typeof m !== "object" || drawnGeometry(m) === undefined) return false;
-    if (!carriedOut(m, "defend")) return true;
-    // Registered up to the defence's own count, each one (decision 134, step 4).
-    if (m.kind === "targetReferencePoint") return ++trps > TRPS_IN_DEFENCE;
-    const one = m.kind === "battlePosition" || m.kind === "sectorOfFire" ? `${m.kind}:${m.platoon}` : m.kind;
-    if (seen.has(one)) return true;
-    seen.add(one);
-    return false;
-  });
-}
-
-const drawnOnlyOf = (order: AnyOrder): boolean[] =>
-  isDefenceOrder(order) ? drawnOnlyInDefence(order.execution.measures) : drawnOnlyAmong(order.execution.measures, order.mission?.objective);
-
-/** The order's measures the battle reads: all but the drawn-only ones. */
-export function measuresInForce(order: AnyOrder): ControlMeasure[] {
-  const out = drawnOnlyOf(order);
-  return order.execution.measures.filter((_, i) => !out[i]);
-}
-
-/** The order's drawn-only measures, for whoever shows the order: never dropped without a word. */
-export function drawnOnlyMeasures(order: AnyOrder): ControlMeasure[] {
-  const out = drawnOnlyOf(order);
+/** The measures an order is refused for (`measureRefusals`), for whoever explains a refusal. */
+export function refusedMeasures(order: AnyOrder): ControlMeasure[] {
+  const out = measureRefusals(order.execution.measures, isDefenceOrder(order) ? undefined : order.mission.objective, order.mission.task);
   return order.execution.measures.filter((_, i) => out[i]);
 }
 
@@ -707,20 +700,20 @@ export function drawnGeometry(m: ControlMeasure): { shape: "point" | "line" | "a
 
 /** The order's lanes, each named platoon's (decision 132); empty with no boundary, or a drawn one (its lanes are its sides). */
 export function boundaryLanes(order: CompanyOrder): Record<string, SectorHalf> {
-  const m = measuresInForce(order).find((x) => x.kind === "boundary");
+  const m = order.execution.measures.find((x) => x.kind === "boundary");
   return m && m.kind === "boundary" ? { ...m.lanes } : {};
 }
 
 /** The order's sectors of fire, each platoon's primary half (decision 131); empty with none. */
 export function sectorsOfFire(order: CompanyOrder): Record<string, SectorHalf> {
   const out: Record<string, SectorHalf> = {};
-  for (const m of measuresInForce(order)) if (m.kind === "sectorOfFire" && m.primary) out[m.platoon] = m.primary;
+  for (const m of order.execution.measures) if (m.kind === "sectorOfFire" && m.primary) out[m.platoon] = m.primary;
   return out;
 }
 
 /** The order's limit of advance, in metres past the objective; undefined with none. */
 export function limitOfAdvanceM(order: CompanyOrder): number | undefined {
-  const m = measuresInForce(order).find((x) => x.kind === "limitOfAdvance");
+  const m = order.execution.measures.find((x) => x.kind === "limitOfAdvance");
   return m && m.kind === "limitOfAdvance" ? m.beyondM : undefined;
 }
 
@@ -939,9 +932,7 @@ export function validateOrder(
   const out: OrderProblem[] = [];
   out.push(...versionProblems(order));
   const ex = order.execution;
-  // The measures the battle reads: one only drawn on the chart is kept and ignored (`drawnOnly`), so nothing below is asked of it.
-  const measures = measuresInForce(order);
-  return attackProblems(order, ex, measures, out, platoons, forces, weapons);
+  return attackProblems(order, ex, ex.measures, out, platoons, forces, weapons);
 }
 
 /** The version an order is written in: the engine's own, or one it still reads as written. */
@@ -963,16 +954,9 @@ export function battlePositionSpots(area: readonly Point[], enemy: readonly Poin
 /** What is wrong with the defence's order (the author, 2026-12-24); empty when it plays. */
 function defenceProblems(order: DefenceOrder, platoons?: readonly string[], enemy?: readonly Point[]): OrderProblem[] {
   const out = versionProblems(order);
-  const measures = measuresInForce(order);
-  // A drawn measure the defence does not carry out, or not in the form drawn, is drawn only (`drawnOnlyInDefence`); one with no
-  // drawing is in force, and refused here (decision 128: nothing in an order is ignored): a kind the defence does not carry out, or
-  // an undrawn form of one it does (a target reference point the engine would place, a sector of fire by halves).
-  for (const m of measures) {
-    const check = CARRIED_OUT_IN_DEFENCE[m.kind];
-    const why = check ? check(m) : undefined;
-    if (!check) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out in the defence`, { kind: m.kind }));
-    else if (why) out.push(problem("formNotYet", `${m.kind}: ${why}`, { kind: m.kind }));
-  }
+  const measures = order.execution.measures;
+  // Decision 128: nothing in an order is ignored, drawn or not (`measureRefusals`).
+  for (const p of measureRefusals(measures, undefined, "defend")) if (p) out.push(p);
   for (const m of measures) {
     if (m.kind === "sectorOfFire" && platoons && !platoons.includes(m.platoon))
       out.push(problem("noSuchPlatoon", `sectorOfFire: the side has no platoon ${m.platoon}`, { name: m.platoon }));
@@ -997,7 +981,6 @@ function attackProblems(
 ): OrderProblem[] {
   // 2-134's minimum: the LD and the objective (the time to initiate is `timeOfAttack`).
   if (!measures.some((m) => m.kind === "lineOfDeparture")) out.push(problem("noLineOfDeparture", "no line of departure (ATP 3-21.10 para 2-134: the minimum)"));
-  if (measures.filter((m) => m.kind === "lineOfDeparture").length > 1) out.push(problem("oneLineOfDeparture", "lineOfDeparture: one a company"));
   for (const m of measures)
     if ((m.kind === "pointOfDeparture" || m.kind === "triggerLine") && m.platoon && platoons && !platoons.includes(m.platoon))
       out.push(problem("noSuchPlatoon", `${m.kind}: the side has no platoon ${m.platoon}`, { name: m.platoon }));
@@ -1015,24 +998,13 @@ function attackProblems(
   if (!objectives.length) out.push(problem("noObjective", "no objective (ATP 3-21.10 para 2-134: the minimum)"));
   if (!objectives.some((m) => m.kind === "objective" && m.name === order.mission.objective))
     out.push(problem("objectiveUnplaced", `the mission names objective "${order.mission.objective}", which no measure places`, { name: order.mission.objective }));
-  if (objectives.length > 1) out.push(problem("oneObjective", "objective: one a company, for now"));
-  for (const m of measures) {
-    const check = CARRIED_OUT[m.kind];
-    if (!check) out.push(problem("notCarriedOut", `${m.kind}: not yet carried out`, { kind: m.kind }));
-    else {
-      const why = check(m);
-      if (why) out.push(problem("formNotYet", `${m.kind}: ${why}`, { kind: m.kind }));
-    }
-  }
+  // Decision 128: nothing in an order is ignored, drawn or not (`measureRefusals`).
+  for (const p of measureRefusals(measures, order.mission.objective)) if (p) out.push(p);
   // One checkpoint the engine offers, or a route of drawn ones (decision 134): a route through an offered place is not built.
   const checkpoints = measures.filter((m) => m.kind === "checkpoint");
   if (checkpoints.length > 1 && !checkpoints.every((m) => m.kind === "checkpoint" && isForm(m.at, "at")))
     out.push(problem("onlyOneCheckpoint", "checkpoint: one the engine offers, or drawn ones as a route; not both, for now"));
-  if (measures.filter((m) => m.kind === "assaultPosition").length > 1) out.push(problem("oneAssaultPosition", "assaultPosition: one a company"));
-  if (measures.filter((m) => m.kind === "finalCoordinationLine").length > 1) out.push(problem("oneFinalCoordinationLine", "finalCoordinationLine: one a company"));
-  if (measures.filter((m) => m.kind === "limitOfAdvance").length > 1) out.push(problem("oneLimitOfAdvance", "limitOfAdvance: one a company"));
   const boundaries = measures.filter((m) => m.kind === "boundary");
-  if (boundaries.length > 1) out.push(problem("oneBoundary", "boundary: one a company"));
   for (const m of boundaries) {
     if (m.kind !== "boundary") continue;
     const laned = m.sides ? [...m.sides.left, ...m.sides.right] : Object.keys(m.lanes);
@@ -1042,7 +1014,6 @@ function attackProblems(
   }
   const sectored = measures.flatMap((m) => (m.kind === "sectorOfFire" ? [m.platoon] : []));
   for (const key of new Set(sectored)) {
-    if (sectored.filter((k) => k === key).length > 1) out.push(problem("oneSectorAPlatoon", `sectorOfFire: one primary sector a platoon, and ${key} has more`, { name: key }));
     if (platoons && !platoons.includes(key)) out.push(problem("noSuchPlatoon", `sectorOfFire: the side has no platoon ${key}`, { name: key }));
   }
   out.push(...triggerProblems(ex.timeOfAttack, "timeOfAttack"));

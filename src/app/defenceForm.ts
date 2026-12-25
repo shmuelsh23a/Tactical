@@ -9,7 +9,8 @@ import { ORDER_VERSION, validateOrder, type DefenceOrder, type OrderProblem } fr
  * drawn on the battle chart. The battle carries out a battle position a
  * platoon, the engagement area and its trigger line, up to three target
  * reference points and a sector of fire a platoon (README decision 134,
- * step 4, *the defence's order*); the rest is drawn only, and marked so.
+ * step 4, *the defence's order*); the rest is refused (decision 128), and
+ * marked so.
  */
 export interface DefenceChoices {
   intent: { purpose: string; endState: string };

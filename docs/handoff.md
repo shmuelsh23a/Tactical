@@ -1,6 +1,6 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-25: the defence's order (decision 134, step 4) is the last piece built, headless and in the browser, now planned on the brief's direction only. Check `git log` for the commit.**
+**Start here. Current as of 2026-12-25: decision 134's step 4 is done — every drawn measure is carried out or refused, and the temporary drawn-only rule is gone (decision 128 holds again: an order with a measure the battle would not carry out as drawn is refused, the chart marking it "נדחה" with the reason; `measureRefusals`, `chartRefusals`). Next: the UX/UI pass. Check `git log` for the commit.**
 
 **Next, in one line: decision 134 step 4 goes on, one measure at a time. The author, 2026-12-24: "you can go ahead and implement all items on our plan. Test, commit and merge at your discretion. Whenever something isn't clear, use doctrine. If it is still not clear, ask me." So no card for each measure and no go-ahead for each merge; the review, the tests and the verification stay as they are. Done (the author, 2026-12-25): target reference points and sectors of fire carried out in the defence (`withTargetReferencePoints`, `defenceSectors`; tests `defenceFires.test.ts`; measured inside the noise). Next: the ⏳ temporary rule below goes; then the UX/UI pass.**
 
@@ -158,7 +158,7 @@
     39.5.
   - Nothing drawn is the same battle: parity 8 of 8.
 - **Where it lives:**
-  - `order.ts`: `CARRIED_OUT`, `drawnOnlyAmong` (the PD-on-LD rule),
+  - `order.ts`: `CARRIED_OUT`, `measureRefusals` (the PD-on-LD rule),
     `oneLineOfDeparture`.
   - `orderTask.ts`: `lineOfDeparture` via `departureAlong`;
     `pointsOfDeparture` by platoon.
@@ -169,17 +169,13 @@
   - `company.ts`: `movedUpSquads`, `suspected`, `waitInDeadGround` on
     `CompanyOrders`.
   - `session.ts` validates the new saved fields.
-- **⏳ TEMPORARY, the author's (2026-11-30), to be removed when step 4 is
-  done**:
-  - An order with drawn measures the battle does not carry out yet is
-    still given; each such measure is marked "משורטט בלבד" and ignored.
-  - This covers the kinds above, and a surplus drawing of a kind the
-    battle carries out one of: a second LD, or a second PD for a platoon.
-    It runs through `drawnOnlyAmong` / `measuresInForce` (`order.ts`) and
-    `drawnOnlyIds` (`chart.ts`).
-  - Every reader of the order's measures goes through them; a new reader
-    that does not is a bug.
-  - Do not re-propose refusing such an order.
+- **✅ The temporary drawn-only rule (the author's, 2026-11-30) is gone,
+  2026-12-25** (README 134, end of step 4): an order with a drawn measure
+  the battle would not carry out as drawn is refused (decision 128), the
+  chart marking it "נדחה" with the reason (`measureRefusals`,
+  `refusedMeasures` in `order.ts`; `chartRefusals` in `chart.ts`). Every
+  reader of the order's measures reads `order.execution.measures` as it
+  is: a valid order holds none the battle ignores.
 - **Facts a next session needs:**
   - **Order files and saves:** an order file the form wrote before
     `b8c16dc` with an LD drawn carries both the start line and the drawn
@@ -964,9 +960,9 @@ Measurements that cost real time and are already recorded:
 
 ## What I would pick up next
 
-**Now:** the drawn battle chart's step 4, the measures still drawn only,
-one at a time, then the UX/UI pass (decision 134; the header at the top of
-this note has the state and the traps). The items below are the older queue, still open.
+**Now:** the UX/UI pass (decision 134, "A serious UX/UI pass goes with it";
+step 4 and the drawn-only rule's removal are done, 2026-12-25; the header at
+the top of this note has the state and the traps). The items below are the older queue, still open.
 
 **Ammunition's follow-ups (decision 127, 2026-11-19):** (1) the computer
 seeking resupply — its squads refill only where they stand, so a player who

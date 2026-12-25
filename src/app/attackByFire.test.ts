@@ -3,7 +3,7 @@ import { Game, makeInfantry, pointInPolygon, type MapObject, type Point, type Te
 import { insideAxis, type Axis } from "./axisOfAdvance.js";
 import { ScriptedCompany, type CompanyOrders } from "./company.js";
 import { DOCTRINAL_DRILL, DrillState, REFERENCE_DRILL, designateBreachSquads, drillCombat, drillMovement, type DrillTask, type SquadDrill } from "./drill.js";
-import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure, type OrderTask } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure, type OrderTask } from "./order.js";
 import { DRAWN_MEANING_HE } from "./chartText.js";
 import { orderTask } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
@@ -35,10 +35,11 @@ describe("the attack-by-fire position: in the order", () => {
   });
   const codes = (o: CompanyOrder) => validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code);
 
-  it("is in force, one a platoon, the first drawn", () => {
+  it("is carried out one a platoon: a second is refused", () => {
     const [first, second] = [abf("BLUE-1"), abf("BLUE-1", "ABF 2")];
-    expect(drawnOnlyMeasures(withM({ "BLUE-1": "attackByFire" }, first))).toEqual([]);
-    expect(drawnOnlyMeasures(withM({ "BLUE-1": "attackByFire" }, first, second))).toEqual([second]);
+    expect(refusedMeasures(withM({ "BLUE-1": "attackByFire" }, first))).toEqual([]);
+    expect(refusedMeasures(withM({ "BLUE-1": "attackByFire" }, first, second))).toEqual([second]);
+    expect(codes(withM({ "BLUE-1": "attackByFire" }, first, second))).toEqual(["onePositionAPlatoon"]);
   });
 
   it("goes with the attack-by-fire task, each wanting the other", () => {

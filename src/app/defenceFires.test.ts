@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Game, makeCommandGroup, makeInfantry, makeMachineGunTeam, replayGame, stateDigest, type Point } from "../engine/index.js";
 import { ComputerAttacker, ComputerDefender, DOCTRINAL_DEFENDER_TARGETS, callDefenderFire, planRoles, setDefence, withTargetReferencePoints, type ComputerSnapshot } from "./computerSide.js";
-import { drawnOnlyWhyHe } from "./chartText.js";
+import { orderProblemHe } from "./debriefText.js";
 import { defaultDefenceChoices } from "./defenceForm.js";
 import { buildActivations } from "./hotseat.js";
 import { DOCTRINAL_DRILL, DrillState, drillCombat, type DrillTask } from "./drill.js";
-import { ORDER_VERSION, TRPS_IN_DEFENCE, drawnOnlyMeasures, measuresInForce, validateOrder, type ControlMeasure, type DefenceOrder } from "./order.js";
+import { ORDER_VERSION, TRPS_IN_DEFENCE, measureRefusals, refusedMeasures, validateOrder, type ControlMeasure, type DefenceOrder } from "./order.js";
 import { defenceMeasures } from "./orderTask.js";
 import { briefedApproach, briefedObjective } from "./planning.js";
 import { telAzekaAssaultListing as listing } from "./scenarios/telAzekaAssault.js";
@@ -13,7 +13,7 @@ import { SESSION_FORMAT, SESSION_VERSION, SessionError, parseSession, type Sessi
 
 /**
  * Target reference points and sectors of fire in the defence's order (the
- * author, 2026-12-25: built before the drawn-only rule goes). A point drawn is
+ * author, 2026-12-25: built before the drawn-only rule went). A point drawn is
  * registered for every tube, after the plan's final protective fire and
  * priority target (ATP 3-09.23 para 7-104: "to control fires, and for use of
  * indirect fires"); a sector drawn is its platoon's primary, as in the attack
@@ -38,10 +38,14 @@ const TRP = (x: number, y: number, name = `TRP ${x}`): ControlMeasure => ({ kind
 const SECTOR = (platoon = "RED-A", area = square(400, 580, 600, 760)): ControlMeasure => ({ kind: "sectorOfFire", name: "S1", platoon, area });
 
 describe("the defence's order: target reference points and sectors of fire, what it takes", () => {
-  it("takes up to three drawn points and one drawn sector a platoon; the rest are drawn only", () => {
-    const order = defence([TRP(500, 600), TRP(550, 650), SECTOR(), TRP(600, 700), SECTOR("RED-A", square(0, 0, 100, 100)), TRP(650, 750)]);
-    expect(measuresInForce(order)).toEqual([TRP(500, 600), TRP(550, 650), SECTOR(), TRP(600, 700)]);
-    expect(drawnOnlyMeasures(order)).toEqual([SECTOR("RED-A", square(0, 0, 100, 100)), TRP(650, 750)]);
+  it("takes up to three drawn points and one drawn sector a platoon; more are refused", () => {
+    const more = defence([TRP(500, 600), TRP(550, 650), SECTOR(), TRP(600, 700), SECTOR("RED-A", square(0, 0, 100, 100)), TRP(650, 750)]);
+    expect(refusedMeasures(more)).toEqual([SECTOR("RED-A", square(0, 0, 100, 100)), TRP(650, 750)]);
+    expect(validateOrder(more, ["RED-A"]).map((p) => [p.code, p.n ?? p.name])).toEqual([
+      ["oneSectorAPlatoon", "RED-A"],
+      ["tooManyTargetReferencePoints", TRPS_IN_DEFENCE],
+    ]);
+    const order = defence([TRP(500, 600), TRP(550, 650), SECTOR(), TRP(600, 700)]);
     expect(validateOrder(order, ["RED-A"])).toEqual([]);
     expect(defenceMeasures(order)).toEqual({
       battlePositions: {},
@@ -156,15 +160,16 @@ describe("the defence's sectors, a platoon each", () => {
   it("takes one sector for each of two platoons", () => {
     const two = defence([SECTOR("RED-A"), SECTOR("RED-B", square(0, 0, 100, 100))]);
     expect(validateOrder(two, ["RED-A", "RED-B"])).toEqual([]);
-    expect(drawnOnlyMeasures(two)).toEqual([]);
+    expect(refusedMeasures(two)).toEqual([]);
     expect(Object.keys(defenceMeasures(two).sectors ?? {})).toEqual(["RED-A", "RED-B"]);
   });
 
-  it("says why a second point or sector is drawn only in the defence's words, not the attack's", () => {
-    expect(drawnOnlyWhyHe("targetReferencePoint", "defend")).toContain(`${TRPS_IN_DEFENCE}`);
-    expect(drawnOnlyWhyHe("targetReferencePoint", "defend")).toContain("בהגנה");
-    expect(drawnOnlyWhyHe("sectorOfFire", "defend")).toBeDefined();
-    expect(drawnOnlyWhyHe("sectorOfFire", "attack")).toBeUndefined();
+  it("says why a second point or sector is refused in the defence's words, not the attack's", () => {
+    const [sector, trp] = measureRefusals([SECTOR(), SECTOR(), TRP(1, 1), TRP(2, 2), TRP(3, 3), TRP(4, 4)], undefined, "defend").filter((p) => p !== undefined);
+    expect(orderProblemHe(sector!)).toContain("RED-A");
+    expect(orderProblemHe(trp!)).toContain(`עד ${TRPS_IN_DEFENCE}`);
+    expect(orderProblemHe(trp!)).toContain("בהגנה");
+    expect(orderProblemHe(measureRefusals([TRP(1, 1), TRP(2, 2), TRP(3, 3), TRP(4, 4)], "OBJ")[3]!)).not.toContain("בהגנה");
   });
 });
 

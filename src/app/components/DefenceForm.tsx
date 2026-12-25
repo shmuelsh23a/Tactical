@@ -12,8 +12,8 @@ interface DefenceFormProps {
 /**
  * The defending company's order (the author, 2026-12-24: "Tel Azeka, roles
  * swapped"): the intent in words, the rest drawn on the battle chart. What the
- * battle carries out of the chart is said here, so a measure drawn only is
- * not a surprise.
+ * battle carries out of the chart is said here, so a measure refused is not
+ * a surprise (decision 128).
  */
 export function DefenceForm({ choices: c, onChange, problems, timeLimit, onSubmit }: DefenceFormProps) {
   return (
@@ -46,7 +46,7 @@ export function DefenceForm({ choices: c, onChange, problems, timeLimit, onSubmi
             <b>קו פתיחה באש</b>, אחד לפלוגה: האויב שחוצה אותו פותח את האש כמו כניסה לשטח ההשמדה.
           </li>
           <li>עד שהאש נפתחת, כוח יורה רק על אויב בטווח 200 מ' ממנו, להגנה עצמית.</li>
-          <li>כל אמצעי אחר משורטט בלבד, ומסומן כך.</li>
+          <li>כל אמצעי אחר נדחה ומסומן כך במפת הקרב: הפקודה לא תצא עד שיימחק.</li>
         </ul>
       </fieldset>
 

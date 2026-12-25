@@ -29,7 +29,7 @@ import {
   HELD_AT_LINE_M,
 } from "./drill.js";
 import { buildActivations } from "./hotseat.js";
-import { MAX_DRAWN_COORD_M, PD_OFF_LINE_M, drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { MAX_DRAWN_COORD_M, PD_OFF_LINE_M, refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { SUGGESTED, choicesOf, defaultChoices, drawSuggestions, formInForce, formMarks, orderOf, replacedByChart, type OrderChoices } from "./orderForm.js";
 import { orderHoldLine, orderObjective, orderTask } from "./orderTask.js";
@@ -618,7 +618,7 @@ describe("the order's drawn measures, written and checked", () => {
     expect(orderTask(withMeasures([pin(1), pin(2)]), start, objective).route).toEqual([{ x: 1, y: 300 }, { x: 2, y: 300 }]);
   });
 
-  it("sends the company to the objective the mission names where it is drawn, and holds a second one as drawn only", () => {
+  it("sends the company to the objective the mission names where it is drawn, and refuses a second one", () => {
     const area = box(400, 300, 600, 500);
     const drawn: CompanyOrder = { ...A, execution: { ...A.execution, measures: [A.execution.measures[0]!, { kind: "objective", name: A.mission.objective, at: { area } }] } };
     expect(codes(drawn)).toEqual([]);
@@ -627,17 +627,19 @@ describe("the order's drawn measures, written and checked", () => {
     expect(orderObjective(A)).toBeUndefined();
     // Drawn beside the tasking's own under the same name: two objectives in force.
     expect(codes(withMeasures([{ kind: "objective", name: A.mission.objective, at: { area } }]))).toEqual(["oneObjective"]);
-    // Under another name it is not the one the company is sent to: given, and ignored.
+    // Under another name it is not the one the company is sent to: refused all the same (decision 128).
     const other = withMeasures([{ kind: "objective", name: "OTHER", at: { area } }]);
-    expect(codes(other)).toEqual([]);
-    expect(orderObjective(other)).toBeUndefined();
+    expect(codes(other)).toEqual(["oneObjective"]);
+    expect(refusedMeasures(other)).toEqual([{ kind: "objective", name: "OTHER", at: { area } }]);
   });
 
   it("gives a support-by-fire position only to a platoon on the support task, and a platoon one position", () => {
     const sbf = (platoon: string, name = "SBF"): ControlMeasure => ({ kind: "supportByFirePosition", name, platoon, at: { area: box(0, 0, 50, 50) } });
     expect(codes(withMeasures([sbf("BLUE-1")]))).toEqual(["supportNotTasked"]);
-    const supporting: CompanyOrder = { ...A, execution: { ...A.execution, tasks: { "BLUE-1": "support" }, measures: [...A.execution.measures, sbf("BLUE-1"), sbf("BLUE-1", "SBF 2")] } };
+    const supporting: CompanyOrder = { ...A, execution: { ...A.execution, tasks: { "BLUE-1": "support" }, measures: [...A.execution.measures, sbf("BLUE-1")] } };
     expect(codes(supporting)).toEqual([]);
+    const two: CompanyOrder = { ...supporting, execution: { ...supporting.execution, measures: [...supporting.execution.measures, sbf("BLUE-1", "SBF 2")] } };
+    expect(codes(two)).toEqual(["onePositionAPlatoon"]);
     expect(Object.keys(orderTask(supporting, start, objective).supportPositions ?? {})).toEqual(["BLUE-1"]);
   });
 });
@@ -1092,29 +1094,28 @@ describe("the drawn line and point of departure (decision 134, step 4; the autho
     const o = order(choices([ld, pd]));
     expect(o.execution.measures.filter((m) => m.kind === "lineOfDeparture")).toEqual([{ kind: "lineOfDeparture", at: { name: "קו יציאה 1", points: across(700) } }]);
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    expect(drawnOnlyMeasures(o)).toEqual([]);
+    expect(refusedMeasures(o)).toEqual([]);
     const task = orderTask(o, { x: 500, y: 900 }, { x: 520, y: 445 });
     expect(task.pointsOfDeparture).toEqual({ "BLUE-1": { x: 400, y: 720 } });
     // The objective's side is past it: the company's below, the objective above.
     expect(pastLimit(task.lineOfDeparture!, { x: 500, y: 600 })).toBeGreaterThan(0);
     expect(pastLimit(task.lineOfDeparture!, { x: 500, y: 800 })).toBeLessThan(0);
-    // A point with no platoon is drawn only; a second drawn line is too; a second point for the same platoon too.
+    // A point with no platoon is refused; a second drawn line is too; a second point for the same platoon too.
     const { platoon: _p, ...free } = pd;
-    expect(drawnOnlyMeasures(order(choices([ld, free])))).toHaveLength(1);
-    expect(drawnOnlyMeasures(order(choices([ld, { ...ld, id: "m3", name: "קו יציאה 2" }])))).toHaveLength(1);
-    expect(drawnOnlyMeasures(order(choices([ld, pd, { ...pd, id: "m3", name: "נקודת יציאה 2" }])))).toHaveLength(1);
+    const refusedCodes = (c: ChartMeasure[]) => validateOrder(order(choices(c)), ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code);
+    expect(refusedCodes([ld, free])).toEqual(["formNotYet"]);
+    expect(refusedCodes([ld, { ...ld, id: "m3", name: "קו יציאה 2", points: across(650) }])).toEqual(["oneLineOfDeparture"]);
+    expect(refusedCodes([ld, pd, { ...pd, id: "m3", name: "נקודת יציאה 2" }])).toEqual(["onePositionAPlatoon"]);
     // A file with the start line and a drawn line both, or a point for a platoon the side has not, is refused.
     const both = { ...o, execution: { ...o.execution, measures: [{ kind: "lineOfDeparture" as const, at: { suggested: "startLine" as const } }, ...o.execution.measures] } };
     expect(validateOrder(both, ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code)).toEqual(["oneLineOfDeparture"]);
     expect(validateOrder(order(choices([ld, { ...pd, platoon: "BLUE-9" }])), ["BLUE-1", "BLUE-2", "BLUE-3"]).map((p) => p.code)).toEqual(["noSuchPlatoon"]);
-    // The form's own order with two lines drawn is valid: the second is drawn only, never a second line in force.
-    expect(validateOrder(order(choices([ld, { ...ld, id: "m3", name: "קו יציאה 2", points: across(650) }])), ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    // A point off the drawn line is not where the platoon crosses it: drawn only (the author, 2026-12-09); on it within PD_OFF_LINE_M it holds.
+    // A point off the drawn line is not where the platoon crosses it: refused (the author, 2026-12-09); on it within PD_OFF_LINE_M it holds.
     // With no line drawn, a point anywhere stands in for one.
     const off = { ...pd, points: [{ x: 400, y: 700 + PD_OFF_LINE_M + 30 }] };
-    expect(drawnOnlyMeasures(order(choices([ld, off])))).toHaveLength(1);
-    expect(drawnOnlyMeasures(order(choices([ld, { ...pd, points: [{ x: 400, y: 700 + PD_OFF_LINE_M - 5 }] }])))).toEqual([]);
-    expect(drawnOnlyMeasures(order(choices([off])))).toEqual([]);
+    expect(refusedCodes([ld, off])).toEqual(["pointOfDepartureOffLine"]);
+    expect(refusedCodes([ld, { ...pd, points: [{ x: 400, y: 700 + PD_OFF_LINE_M - 5 }] }])).toEqual([]);
+    expect(refusedCodes([off])).toEqual([]);
   });
 
   it("holds the main body behind a line drawn ahead until H-hour, in dead ground behind it, and lets only the scouts cross; then it goes", () => {

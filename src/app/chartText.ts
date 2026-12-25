@@ -2,7 +2,7 @@ import type { BypassSize } from "./axisOfAdvance.js";
 import { CHART_KINDS, nextNumber, shapeOf, type ChartKind, type ChartMeasure, type ChartShape, type SnapKind } from "./chart.js";
 import { MEASURE_HE } from "./debriefText.js";
 import { REFERENCE_DRILL } from "./drill.js";
-import { PD_OFF_LINE_M, TRPS_A_COMPANY, TRPS_IN_DEFENCE, type FscmType, type HoldRelease, type OrderTaskKind, type TriggerWeapon } from "./order.js";
+import { TRPS_A_COMPANY, TRPS_IN_DEFENCE, type FscmType, type HoldRelease, type TriggerWeapon } from "./order.js";
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { ADJUSTMENT_RADIUS_M } from "../engine/index.js";
 import { LIFT_AT_M } from "./computerSide.js";
@@ -54,32 +54,18 @@ export function kindsByShape(shape: ChartShape): ChartKind[] {
 }
 
 /**
- * The mark on a measure the battle does not act on yet (decision 134; the
- * author, 2026-11-30). ⚠️ Temporary: it comes off each measure the day the
- * battle carries its drawn form out.
+ * The mark on a drawn measure the order would be refused for (decision 128:
+ * nothing in an order is ignored; the author, 2026-12-25, the drawn-only rule
+ * gone): the order is not given until it is moved, changed or deleted.
  */
-export const DRAWN_ONLY_SHORT_HE = "משורטט בלבד";
+export const REFUSED_SHORT_HE = "נדחה";
+export const REFUSED_HE = "אמצעי שמסומן \"נדחה\" אינו מבוצע כפי ששורטט — הפקודה לא תצא עד שיתוקן או יימחק.";
 /** Beside a control of the order form whose measure the chart draws: the drawing is the one in force. */
 export const ON_CHART_HE = "— משורטט במפת הקרב";
 /** Beside the order form's "move up" when the chart draws the assault position: the form still says when, the drawing where. */
 export const MOVE_UP_DRAWN_HE = { up: "— אל העמדה המשורטטת במפת הקרב", by: "— העמדה המשורטטת: עוברים דרכה בדרך ליעד" } as const;
 /** A draft with the points for its shape that is still no drawing: why it cannot be finished. */
 export const TOO_SMALL_HE: Readonly<Record<"point" | "line" | "area", string>> = { point: "", line: "· הקו קצר מדי", area: "· אין שטח בתוך התחום" };
-export const DRAWN_ONLY_HE = "משורטט בלבד — עדיין לא מבוצע: מוצג בקרב ובתחקיר, אך הכוחות אינם פועלים לפיו.";
-/**
- * Why a drawn measure the battle does carry out is drawn only, for the kinds
- * whose drawn form is carried out only as the author ruled (decision 134,
- * step 4): shown beside the mark, so it is not read as "not yet".
- */
-export const DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
-  lineOfDeparture: "קו יציאה אחד לפלוגה: הראשון שמשורטט בתוקף",
-  probableLineOfDeployment: "קו פריסה משוער אחד לפלוגה: הראשון שמשורטט בתוקף",
-  targetReferencePoint: `עד ${TRPS_A_COMPANY} נקודות ייחוס לפלוגה: הראשונות שמשורטטות בתוקף`,
-  axisOfAdvance: "ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה: זה לא בתוקף, והכוחות אינם פועלים לפיו",
-  directionOfAttack: "ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה: זה לא בתוקף, והכוחות אינם פועלים לפיו",
-  pointOfDeparture: `נקודת יציאה בתוקף רק כשניתנה לה מחלקה, אחת לכל מחלקה, ועל קו היציאה המשורטט — עד ${PD_OFF_LINE_M} מ' ממנו`,
-};
-
 /**
  * A drawn boundary's two sides (decision 134, step 2; the author, 2026-12-08:
  * each side of the line is given its forces, whichever way it bends). Named
@@ -167,24 +153,6 @@ export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
   targetReferencePoint: `נרשמת לפני הקרב כמטרה מתוכננת לכל אמצעי הירי העקיף, אחרי אש ההגנה הסופית והמטרה בעדיפות, במקום המטרות האחרונות של תוכנית האש: אש עד ${ADJUSTMENT_RADIUS_M} מ' ממנה נופלת מיד לאפקט, בלי תיקון — כשכוחותינו רחוקים ממנה ${LIFT_AT_M} מ' לפחות. עד ${TRPS_IN_DEFENCE} לפלוגה.`,
   sectorOfFire: "גזרת האש הראשית של המחלקה היא קו המתאר: כל עוד יש בה אויב בטווח, המחלקה יורה עליו קודם; כל השאר — משנית. אחת לכל מחלקה.",
 };
-
-/** Why a drawn measure the defence carries out is drawn only: the one of it in force is the first drawn (2026-12-24/25). */
-const DEFENCE_DRAWN_ONLY_WHY_HE: Partial<Readonly<Record<ChartKind, string>>> = {
-  battlePosition: "עמדת קרב אחת לכל מחלקה: הראשונה שמשורטטת בתוקף",
-  engagementArea: "שטח השמדה אחד לפלוגה: הראשון שמשורטט בתוקף",
-  sectorOfFire: "גזרת אש אחת לכל מחלקה: הראשונה שמשורטטת בתוקף",
-  targetReferencePoint: `עד ${TRPS_IN_DEFENCE} נקודות ייחוס לפלוגה בהגנה: הראשונות שמשורטטות בתוקף`,
-};
-
-/** Why `kind` is drawn only in an order of `task`, where it is carried out and only its first is in force; undefined: not carried out yet. */
-export function drawnOnlyWhyHe(kind: ChartKind, task: OrderTaskKind = "attack"): string | undefined {
-  return task === "defend" ? DEFENCE_DRAWN_ONLY_WHY_HE[kind] : DRAWN_ONLY_WHY_HE[kind];
-}
-
-/** The drawn-only measures of an order just given, told to its side once. */
-export function drawnOnlyNoticeHe(names: readonly string[]): string {
-  return `במפת הקרב ${names.length === 1 ? "אמצעי אחד משורטט" : `${names.length} אמצעים משורטטים`} בלבד — הכוחות עדיין אינם פועלים לפיהם: ${names.join(", ")}`;
-}
 
 /**
  * A battle position the defence could not take up, told to its side once, when the order is given: drawn knowing

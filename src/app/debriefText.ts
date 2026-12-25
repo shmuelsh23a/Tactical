@@ -1383,7 +1383,12 @@ export function orderProblemHe(p: OrderProblem): string {
     noLineOfDeparture: () => "אין קו יציאה (המינימום: קו יציאה, שעת ש׳ ויעד)",
     noObjective: () => "אין יעד (המינימום: קו יציאה, שעת ש׳ ויעד)",
     objectiveUnplaced: () => `המשימה נותנת יעד "${p.name}", ואין אמצעי שממקם אותו`,
-    notCarriedOut: () => `${kind}: עדיין לא מבוצע במשחק`,
+    notCarriedOut: () =>
+      p.task === "defend"
+        ? `${kind}: לא מבוצע בהגנה — בהגנה מבוצעים עמדת קרב, שטח השמדה, קו פתיחה באש, נקודות ייחוס וגזרות אש`
+        : p.kind === "battlePosition" || p.kind === "engagementArea"
+          ? `${kind}: אמצעי של הגנה, לא מבוצע בהתקפה`
+          : `${kind}: עדיין לא מבוצע במשחק`,
     formNotYet: () =>
       p.kind === "limitOfAdvance"
         ? `${kind}: קו משורטט, או מרחק של ${LOA_RANGE_M.min} עד ${LOA_RANGE_M.max} מ' מעבר ליעד`
@@ -1395,6 +1400,8 @@ export function orderProblemHe(p: OrderProblem): string {
               ? `${kind} בהגנה: רק גזרה משורטטת במפת הקרב`
               : p.kind === "targetReferencePoint"
                 ? `${kind}: רק נקודה משורטטת במפת הקרב`
+                : p.kind === "triggerLine"
+                  ? `${kind} בהגנה: רק קו אחד לכל הפלוגה — שם נפתחת האש, בלי אמצעי ובלי מחלקה`
                 : `${kind}: בינתיים רק במקום שהמשחק מציע, או משורטט במפת הקרב`,
     onlyOneCheckpoint: () => "נקודת ציון אחת שהמשחק מציע, או נקודות משורטטות כמסלול — לא שתיהן",
     oneObjective: () => "יעד אחד לפלוגה, לעת עתה",
@@ -1404,6 +1411,14 @@ export function orderProblemHe(p: OrderProblem): string {
     oneSectorAPlatoon: () => `מחלקה ${p.name}: גזרת אש ראשית אחת למחלקה`,
     oneBoundary: () => "גבול גזרה אחד לפלוגה",
     oneLineOfDeparture: () => "קו יציאה אחד לפלוגה",
+    oneACompany: () => `${kind}: אחד לפלוגה`,
+    onePositionAPlatoon: () => `מחלקה ${p.name}: ${kind} אחת למחלקה`,
+    wayOfAdvanceNotInForce: () => `${kind} של ${p.name}: ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה`,
+    pointOfDepartureOffLine: () => `נקודת היציאה של מחלקה ${p.name}: יותר מ-${p.n} מ' מקו היציאה המשורטט — נקודת היציאה היא היכן שהמחלקה חוצה אותו`,
+    tooManyTargetReferencePoints: () =>
+      p.task === "defend"
+        ? `עד ${p.n} נקודות ייחוס לפלוגה בהגנה: תוכנית האש של המגן מחזיקה ${(p.n ?? 0) + 2} מטרות, שתיים מהן אש ההגנה הסופית והמטרה בעדיפות`
+        : `עד ${p.n} נקודות ייחוס לפלוגה: כל קנה מחזיק ${MAX_REGISTERED_TARGETS_PER_WEAPON} מטרות רשומות, ו-${MAX_REGISTERED_TARGETS_PER_WEAPON - (p.n ?? 0)} מהן של תוכנית האש`,
     boundaryEmpty: () => "גבול גזרה בלי מחלקה שקיבלה נתיב",
     triggerMissing: () => `${where}: לא נקבע מתי`,
     triggerEmpty: () => `${where}: תנאי ריק`,

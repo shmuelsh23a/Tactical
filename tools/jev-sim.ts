@@ -156,7 +156,7 @@ import { ORDERS } from "../src/sim/opord.js";
 import { ruleDecide } from "../src/app/ruleCommander.js";
 import { orderDecider, type IntentNote } from "../src/app/orderCommander.js";
 import { REFERENCE_ORDERS } from "../src/app/referenceOrders.js";
-import { FSCM_LINES, FSCM_TYPE_LIST, TRIGGER_WEAPONS, TRPS_A_COMPANY, type FscmType, type TriggerWeapon, boundaryLanes, drawnGeometry, drawnOnlyMeasures, isHoldRelease, measuresInForce, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
+import { FSCM_LINES, FSCM_TYPE_LIST, TRIGGER_WEAPONS, TRPS_A_COMPANY, type FscmType, type TriggerWeapon, boundaryLanes, drawnGeometry, isHoldRelease, sectorsOfFire, type CompanyOrder } from "../src/app/order.js";
 import { platoonKey, triggerWeaponsOf } from "../src/app/company.js";
 import { PLATOON_AXIS_WIDTH_M, SQUAD_AXIS_WIDTH_M, axisWidthM, type ChartMeasure } from "../src/app/chart.js";
 import { chainOf, superiorOf } from "../src/app/unitTree.js";
@@ -340,7 +340,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
   // `--trp <m past>:<m left>[,…]`: target reference points, measured from the objective along the attack.
   const trpArg = value("--trp");
   const trpParts = (trpArg ?? "").split(",").filter(Boolean).map((p) => p.split(":"));
-  // An empty part is no figure (`Number("")` is 0), and a point past the company's registered ones is drawn only: refused, not run as another battle.
+  // An empty part is no figure (`Number("")` is 0), and a point past the company's registered ones is refused, not run as another battle.
   if (trpArg !== undefined && (!opordArg || !trpParts.length || trpParts.length > TRPS_A_COMPANY || trpParts.some((p) => p.length !== 2 || p.some((x) => x.trim() === "" || !Number.isFinite(Number(x))))))
     throw new Error(`--trp: <m past the objective>:<m left>[,…], at most ${TRPS_A_COMPANY}, with --opord`);
   const trpAt = trpParts.map((p) => p.map(Number));
@@ -453,13 +453,10 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (Object.keys(sec).length) orderSectors = sec;
     const lanes = boundaryLanes(written);
     if (Object.keys(lanes).length) orderLanes = lanes;
-    const inForce = measuresInForce(written);
+    const inForce = written.execution.measures;
     if (inForce.some((x) => x.kind === "sectorOfFire" && x.area) && sectorsCli) throw new Error("--sectors: the order draws its own sectors of fire; give them in one place");
     if (inForce.some((x) => x.kind === "boundary" && x.line) && boundaryCli) throw new Error("--boundary: the order draws its own boundary; give it in one place");
     orderDraws = inForce.filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
-    // A measure drawn on the battle chart and not carried out yet is ignored, and said so (decision 134, temporary).
-    const ignored = drawnOnlyMeasures(written);
-    if (ignored.length) console.error(`--opord: ${ignored.length} drawn-only measure${ignored.length === 1 ? "" : "s"} not acted on: ${ignored.map((x) => x.kind).join(", ")}`);
     const o = written;
     // An order is for its scenario and its side: played elsewhere its platoons and places mean something else.
     if (o.scenario !== id) throw new Error(`--opord: the order was written for ${o.scenario}, not ${id}`);
@@ -483,7 +480,7 @@ if (args.includes("--jev") || args.includes("--rule") || args.includes("--claude
     if (axisM !== undefined) framing += `, ${direction ? "a direction of attack" : "an axis of advance"}${axisOf ? ` for ${/^(platoon|squad)$/.test(axisOf) ? `each ${axisOf}` : axisOf}, ending ${axisSpread} of their start apart,` : ""}${direction ? "" : ` ${axisWidth} m wide`} bent ${axisM} m left${bypass ? `, going by a ${bypass}` : ""}`;
     if (drawnForm) {
       framing += ", its form drawn";
-      orderDraws = measuresInForce(drawnOrder(o, seed)).filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
+      orderDraws = drawnOrder(o, seed).execution.measures.filter((x) => drawnGeometry(x) !== undefined).map((x) => x.kind);
     }
   } else if (args.includes("--claude")) {
     const model = value("--claude");

@@ -6,7 +6,7 @@ import { DRAWN_MEANING_HE } from "./chartText.js";
 import { ScriptedCompany, triggerWeaponsOf, type CompanyTriggerLine } from "./company.js";
 import { orderProblemHe } from "./debriefText.js";
 import type { Question } from "./companyQuestions.js";
-import { drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { orderTriggerLines } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 
@@ -37,8 +37,7 @@ describe("the trigger line: in the order", () => {
   it("is in force as a line drawn, any number a company, each with its platoon and its weapon", () => {
     const o = withM(trigger(300), trigger(400, { weapon: "lightMortar", platoon: "BLUE-2" }));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    expect(drawnOnlyMeasures(o)).toEqual([]);
-    expect(measuresInForce(o).filter((m) => m.kind === "triggerLine")).toHaveLength(2);
+    expect(refusedMeasures(o)).toEqual([]);
     const lines = orderTriggerLines(o, start, objective);
     expect(lines.map(({ crossed: _c, ...l }) => l)).toEqual([{ name: "קו פתיחה באש 1" }, { name: "קו פתיחה באש 1", platoon: "BLUE-2", weapon: "lightMortar" }]);
     // Crossed past it, toward the objective: not short of it, nor on it.

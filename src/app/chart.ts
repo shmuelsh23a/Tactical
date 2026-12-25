@@ -1,6 +1,6 @@
 import type { Point } from "../engine/index.js";
 import { BYPASS_SIZES, type BypassSize } from "./axisOfAdvance.js";
-import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, drawnGeometry, drawnOnlyAmong, isHoldRelease, type ControlMeasure, type OrderTaskKind, type FscmType, type HoldRelease, type MeasureKind, type TriggerWeapon } from "./order.js";
+import { MAX_DRAWN_POINTS, MAX_MEASURES, MAX_NAME_LENGTH, TRIGGER_WEAPONS, drawnGeometry, isHoldRelease, measureRefusals, type ControlMeasure, type OrderProblem, type OrderTaskKind, type FscmType, type HoldRelease, type MeasureKind, type TriggerWeapon } from "./order.js";
 import { against, hasGround, hasLength } from "./polyline.js";
 import { ORDERED_UNIT, chainOf, superiorOf } from "./unitTree.js";
 
@@ -492,18 +492,17 @@ export function chartObjective(chart: readonly ChartMeasure[]): ChartMeasure | u
 }
 
 /**
- * The measures of `chart` the battle ignores for now, by id: drawn, and not
- * carried out yet — or one more of a kind than the battle carries out
- * (`drawnOnlyAmong`; decision 134, temporary). Asked of the whole chart, since
- * a second limit of advance is ignored only because there is a first. The one
- * place the chart's screens ask it, so the mark comes off a measure the day
- * it is carried out. `missionObjective` is the objective an order names, where
- * the chart is read back from one.
+ * The measures of `chart` an order would be refused for, by id, each with its
+ * reason (`measureRefusals`; decision 128): drawn, and not carried out in the
+ * order's task, or one more of a kind than the battle carries out. Asked of
+ * the whole chart, since a second limit of advance is refused only because
+ * there is a first. The one place the chart's screens ask it. `missionObjective`
+ * is the objective an order names, where the chart is read back from one.
  */
-export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: string, task: OrderTaskKind = "attack"): Set<string> {
+export function chartRefusals(chart: readonly ChartMeasure[], missionObjective?: string, task: OrderTaskKind = "attack"): Map<string, OrderProblem> {
   // The objective the mission names: the first drawn, as the form writes it, unless an order written elsewhere says another.
-  const out = drawnOnlyAmong(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "", task);
-  return new Set(chart.filter((_, i) => out[i]).map((m) => m.id));
+  const out = measureRefusals(chartMeasures(chart), missionObjective ?? chartObjective(chart)?.name ?? "", task);
+  return new Map(chart.flatMap((m, i) => (out[i] ? [[m.id, out[i]!] as const] : [])));
 }
 
 /**
@@ -512,15 +511,15 @@ export function drawnOnlyIds(chart: readonly ChartMeasure[], missionObjective?: 
  */
 export function underDirection(chart: readonly ChartMeasure[], m: ChartMeasure, missionObjective?: string): boolean {
   if (m.kind !== "axisOfAdvance") return false;
-  const ignored = drawnOnlyIds(chart, missionObjective);
+  const ignored = chartRefusals(chart, missionObjective);
   if (ignored.has(m.id)) return false;
   const above = chainOf(m.unit ?? ORDERED_UNIT).slice(1);
   return chart.some((d) => d.kind === "directionOfAttack" && !ignored.has(d.id) && above.includes(d.unit ?? ORDERED_UNIT));
 }
 
-/** The measures of `chart` the battle reads. */
+/** The measures of `chart` an order would not be refused for: the first of each the battle carries out one of. */
 export function chartInForce(chart: readonly ChartMeasure[]): ChartMeasure[] {
-  const ignored = drawnOnlyIds(chart);
+  const ignored = chartRefusals(chart);
   return chart.filter((m) => !ignored.has(m.id));
 }
 

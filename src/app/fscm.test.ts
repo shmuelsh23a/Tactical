@@ -5,7 +5,7 @@ import { FSCM_TYPES } from "./chart.js";
 import { FSCM_MEANING_HE } from "./chartText.js";
 import { ScriptedCompany, type CompanyFscm } from "./company.js";
 import { CLEARED_BY, type Question } from "./companyQuestions.js";
-import { drawnOnlyMeasures, measuresInForce, validateOrder, type CompanyOrder, type ControlMeasure, type FscmType } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure, type FscmType } from "./order.js";
 import { orderFscms } from "./orderTask.js";
 import { REFERENCE_ORDERS } from "./referenceOrders.js";
 import { fireAnswer } from "./ruleCommander.js";
@@ -48,8 +48,7 @@ describe("the fire support coordination measures: in the order", () => {
   it("are in force, every type and any number of each, a line or an area as the type is drawn", () => {
     const o = withM(...FSCM_TYPES.map((t) => of(t, { x: 0, y: 500 })), fscmArea("noFireArea", { x: 200, y: 200 }));
     expect(validateOrder(o, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    expect(drawnOnlyMeasures(o)).toEqual([]);
-    expect(measuresInForce(o).filter((m) => m.kind === "fscm")).toHaveLength(FSCM_TYPES.length + 1);
+    expect(refusedMeasures(o)).toEqual([]);
   });
 
   it("are refused drawn the wrong way, or of a type that is none", () => {

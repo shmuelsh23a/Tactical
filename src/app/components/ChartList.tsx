@@ -1,6 +1,7 @@
-import { drawnOnlyIds, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
+import { chartRefusals, needsPlatoon, withMeasure, type ChartMeasure } from "../chart.js";
 import type { OrderTaskKind } from "../order.js";
-import { DRAWN_ONLY_HE, DRAWN_ONLY_SHORT_HE, drawnOnlyWhyHe, kindHe } from "../chartText.js";
+import { REFUSED_HE, REFUSED_SHORT_HE, kindHe } from "../chartText.js";
+import { orderProblemHe } from "../debriefText.js";
 import { MAX_NAME_LENGTH } from "../order.js";
 
 /**
@@ -23,11 +24,10 @@ export function ChartList({
   /** Open the chart tab on this measure. */
   onShow: (id: string | null) => void;
   platoons: readonly string[];
-  /** The order's task: what the battle carries out, and so what is marked drawn only, is the attack's or the defence's. */
+  /** The order's task: what the battle carries out, and so what is marked refused, is the attack's or the defence's. */
   task?: OrderTaskKind;
 }) {
-  const ignored = drawnOnlyIds(chart, undefined, task);
-  const anyDrawnOnly = ignored.size > 0;
+  const refused = chartRefusals(chart, undefined, task);
   return (
     <div className="chart-in-order">
       <h3>מפת קרב — אמצעי בקרה משורטטים ({chart.length})</h3>
@@ -48,12 +48,8 @@ export function ChartList({
                   ))}
                 </select>
               )}
-              {ignored.has(m.id) && (
-                <span className="tag tag-drawn-only" title={drawnOnlyWhyHe(m.kind, task)}>
-                  {DRAWN_ONLY_SHORT_HE}
-                </span>
-              )}
-              {ignored.has(m.id) && drawnOnlyWhyHe(m.kind, task) && <span className="muted">{drawnOnlyWhyHe(m.kind, task)}</span>}
+              {refused.has(m.id) && <span className="tag tag-refused">{REFUSED_SHORT_HE}</span>}
+              {refused.has(m.id) && <span className="warn">{orderProblemHe(refused.get(m.id)!)}</span>}
               <button className="btn-ghost" onClick={() => onShow(m.id)}>
                 הצג במפה
               </button>
@@ -64,7 +60,7 @@ export function ChartList({
           ))}
         </ul>
       )}
-      {anyDrawnOnly && <p className="hint warn">{DRAWN_ONLY_HE}</p>}
+      {refused.size > 0 && <p className="hint warn">{REFUSED_HE}</p>}
       <button className="btn-ghost" onClick={() => onShow(null)}>
         פתח את מפת הקרב
       </button>

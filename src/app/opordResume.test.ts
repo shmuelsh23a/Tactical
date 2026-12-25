@@ -25,11 +25,10 @@ const listing = telAzekaAssaultListing;
 const CHOICES: OrderChoices = {
   ...defaultChoices(REFERENCE_ORDERS),
   lanes: { "BLUE-1": "west", "BLUE-2": "east" },
-  // A battle chart beside the order (decision 134), of a phase line nobody halts at (step 4) and a measure drawn only for now, so the
-  // battle is the same one, and the save carries it.
+  // A battle chart beside the order (decision 134), of a phase line nobody halts at (step 4), so the battle is the same one, and
+  // the save carries it.
   chart: [
     { id: "m1", kind: "phaseLine", name: "קו בקרה 1", points: [{ x: 200, y: 700 }, { x: 500, y: 690 }, { x: 800, y: 710 }] },
-    { id: "m2", kind: "engagementArea", name: "שטח השמדה 1", points: [{ x: 450, y: 420 }, { x: 600, y: 420 }, { x: 600, y: 540 }, { x: 450, y: 540 }] },
   ],
 };
 /**
@@ -368,7 +367,7 @@ describe("an OPORD battle, saved and resumed", () => {
     }, 120_000);
 
     it("refuses a save from before they were registered: its battle has none of them", () => {
-      // Played while the point was drawn only: nothing registered there, though the order and the form name it.
+      // Played before the point was carried out: nothing registered there, though the order and the form name it.
       const plain: OrderChoices = { ...withTrp, chart: [] };
       const before = start(SEED, plain);
       steps(before, 0, 6 * 12);
@@ -441,7 +440,7 @@ describe("an OPORD battle, saved and resumed", () => {
       const at = straight.ordered.triggerLineEvents[0]!.turn;
       const b = start(SEED, withTl);
       steps(b, 0, 6 * (at + 1));
-      // As a save from when it was drawn only: nothing crossed, nothing lifted.
+      // As a save from before it was carried out: nothing crossed, nothing lifted.
       const old = JSON.parse(save(b, withTl)) as Session;
       const company = (old.opord!.attacker as unknown as { asked: { company: Record<string, unknown> } }).asked.company;
       expect(company.triggerEvents).toBeDefined();

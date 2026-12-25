@@ -5,7 +5,7 @@ import { chartMeasure, chartOf, isChart, type ChartMeasure } from "./chart.js";
 import { BYPASS_HE, BYPASS_NONE_DIRECTION_HE } from "./chartText.js";
 import type { CompanyOrders } from "./company.js";
 import { DOCTRINAL_DRILL, DrillState, boundaryAlong, designateBreachSquads, drillCombat, drillMovement, laneOf, limitAlong, phaseLineAlong, type DrillTask, type SquadDrill } from "./drill.js";
-import { drawnOnlyMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
+import { refusedMeasures, validateOrder, type CompanyOrder, type ControlMeasure } from "./order.js";
 import { defaultChoices, formInForce, orderOf } from "./orderForm.js";
 import { orderTask } from "./orderTask.js";
 import { orderParagraphsHe } from "./orderText.js";
@@ -638,22 +638,23 @@ describe("the axis in the order", () => {
   const codes = (...ms: ControlMeasure[]) => validateOrder(withM(...ms), ["BLUE-1", "BLUE-2"], ["BLUE-1-1", "BLUE-2-1"]).map((p) => p.code);
   const firstLeg = [DOGLEG[0]!, DOGLEG[1]!];
 
-  it("is in force one a unit, each inside its superior's, whichever was drawn first", () => {
+  it("is carried out one a unit, each inside its superior's, whichever was drawn first; the rest are refused", () => {
     const companys = drawn();
     const platoons = drawn({ unit: "BLUE-1" }, firstLeg);
     const squads = drawn({ unit: "BLUE-1-1" }, firstLeg);
-    expect(drawnOnlyMeasures(withM(squads, platoons, companys))).toEqual([]);
-    // A second of the company's, and a platoon's that cuts the corner, are drawn only.
+    expect(refusedMeasures(withM(squads, platoons, companys))).toEqual([]);
+    // A second of the company's, and a platoon's that cuts the corner, are refused.
     const second = drawn({ name: "FEB" });
-    expect(drawnOnlyMeasures(withM(companys, second))).toEqual([second]);
+    expect(refusedMeasures(withM(companys, second))).toEqual([second]);
     const across = drawn({ unit: "BLUE-1" }, [DOGLEG[0]!, DOGLEG[2]!]);
-    expect(drawnOnlyMeasures(withM(across, companys))).toEqual([across]);
+    expect(refusedMeasures(withM(across, companys))).toEqual([across]);
     // With no axis above it, nothing bounds it; and the next one drawn for the unit that is inside takes its place.
-    expect(drawnOnlyMeasures(withM(across))).toEqual([]);
-    expect(drawnOnlyMeasures(withM(across, platoons, companys))).toEqual([across]);
+    expect(refusedMeasures(withM(across))).toEqual([]);
+    expect(refusedMeasures(withM(across, platoons, companys))).toEqual([across]);
     // A squad's is bounded by the company's where its platoon has none.
     const stray = drawn({ unit: "BLUE-1-1" }, [DOGLEG[0]!, DOGLEG[2]!]);
-    expect(drawnOnlyMeasures(withM(companys, stray))).toEqual([stray]);
+    expect(refusedMeasures(withM(companys, stray))).toEqual([stray]);
+    expect(codes(companys, stray)).toEqual(["wayOfAdvanceNotInForce"]);
   });
 
   it("reaches the drill with its unit, its width, its size and its superiors' bounds", () => {
@@ -822,15 +823,15 @@ describe("a direction of attack", () => {
   const wide = (m: Partial<Extract<ControlMeasure, { kind: "axisOfAdvance" }>> = {}, line: readonly Point[] = straight): ControlMeasure => ({ kind: "axisOfAdvance", name: "JAN", via: line.map((at) => ({ at })), widthM: 200, ...m });
   const withM = (...ms: ControlMeasure[]): CompanyOrder => ({ ...A, execution: { ...A.execution, measures: [...A.execution.measures, ...ms] } });
 
-  it("is in force in place of an axis, one of the two a unit, the first drawn", () => {
+  it("is carried out in place of an axis, one of the two a unit, the first drawn; the other is refused", () => {
     const [direction, ax] = [route(), wide()];
-    expect(drawnOnlyMeasures(withM(direction, ax))).toEqual([ax]);
-    expect(drawnOnlyMeasures(withM(ax, direction))).toEqual([direction]);
+    expect(refusedMeasures(withM(direction, ax))).toEqual([ax]);
+    expect(refusedMeasures(withM(ax, direction))).toEqual([direction]);
     // A platoon's lies inside its company's, of either kind; a route is no wider than its unit.
     const beside = straight.map((p) => ({ x: p.x + 90, y: p.y }));
-    expect(drawnOnlyMeasures(withM(ax, route({ unit: "BLUE-1" }, beside)))).toEqual([]);
+    expect(refusedMeasures(withM(ax, route({ unit: "BLUE-1" }, beside)))).toEqual([]);
     const outside = wide({ unit: "BLUE-1" }, beside);
-    expect(drawnOnlyMeasures(withM(direction, outside))).toEqual([outside]);
+    expect(refusedMeasures(withM(direction, outside))).toEqual([outside]);
   });
 
   it("reaches the drill as a route its unit's own width, narrower than an axis", () => {

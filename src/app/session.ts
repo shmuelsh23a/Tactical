@@ -4,7 +4,7 @@ import type { PlatoonTask } from "./company.js";
 import type { Activation, LogEntry } from "./hotseat.js";
 import { battleChart, formMarks, orderOf, type OrderChoices } from "./orderForm.js";
 import { isChart } from "./chart.js";
-import { isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
+import { defenceOrderOf, defencePlanningProblems, defencePlatoons, isDefenceChoices, type DefenceChoices } from "./defenceForm.js";
 import { isPhaseLineEvent } from "./drill.js";
 import { MAX_DRAWN_POINTS, TRIGGER_WEAPONS } from "./order.js";
 import { hasLength } from "./polyline.js";
@@ -479,7 +479,13 @@ export function resumeBattle(saved: Session, ground: { mapWidth: number; mapHeig
       if (!formMakesOrder(session.opord!, session.scenarioId)) throw new SessionError("doesNotReplay");
       ordered = OrderedAttacker.restore(game, session.opord!.attacker, ground, ground.brief);
     }
-    if (session.opordDefence) defending = ComputerDefender.restore(game, session.opordDefence.defender, ground);
+    if (session.opordDefence) {
+      // The order the form makes must still be one the battle carries out whole (decision 128): one saved with a measure
+      // marked drawn only, before that rule went (2026-12-25), is refused today, as the attack's is by `orderDecider`.
+      const { choices, defender } = session.opordDefence;
+      if (defencePlanningProblems(defenceOrderOf(choices, session.scenarioId, defender.side), defencePlatoons(game, defender.side)).length) throw new SessionError("doesNotReplay");
+      defending = ComputerDefender.restore(game, defender, ground);
+    }
   } catch {
     throw new SessionError("doesNotReplay");
   }
