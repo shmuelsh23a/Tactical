@@ -49,18 +49,39 @@ describe("the defence's order, in a battle", () => {
     expect(set.mock.invocationCallOrder.at(-1)!).toBeLessThan(registered.mock.invocationCallOrder[0]!);
   });
 
-  it("sets its forces where the browser's defender does, faced the way the brief says the attack comes", () => {
+  it("plans the whole defence where the browser's defender does, toward the edge the brief names", () => {
     // The battle position alone: with no engagement area, its parapets face the direction the brief gives.
     const bpOnly: DefenceOrder = { ...order, execution: { ...order.execution, measures: [order.execution.measures[0]!] } };
+    // A trigger line alone: the platoon stays at its posts, and prepares its alternate positions from them.
+    const tlOnly: DefenceOrder = { ...order, execution: { ...order.execution, measures: [{ kind: "triggerLine", line: { name: "TL1", points: [{ x: 350, y: 650 }, { x: 850, y: 650 }] } }] } };
     const set = vi.spyOn(Game.prototype, "deployInPosition");
-    battle(bpOnly);
-    const harness = set.mock.calls.map((c) => [...c]);
-    set.mockClear();
-    const built = listing.build(1000);
-    const approach = briefedApproach(listing.approach!, built.mapWidth, built.mapHeight);
-    new ComputerDefender(built.game, "RED", { ...built, approach }, REFERENCE_DRILL, defenceMeasures(bpOnly)).plan(built.game);
-    expect(set.mock.calls.map((c) => [...c])).toEqual(harness);
-    for (const [, at, facing] of harness) expect(facing).toBeCloseTo(bearingDegrees(at as Point, approach), 6);
+    const registered = vi.spyOn(Game.prototype, "registerTarget");
+    const alternates = vi.spyOn(Game.prototype, "prepareAlternatePosition");
+    const red = () => ({
+      set: set.mock.calls.map((c) => [...c]),
+      registered: registered.mock.calls.filter(([side]) => side === "RED").map((c) => [...c]),
+      alternates: alternates.mock.calls.filter(([id]) => String(id).startsWith("RED")).map((c) => [...c]),
+    });
+    let altered = 0;
+    // A brief that names the west edge, so far off the start line that every direction-read choice moves.
+    const west = { ...listing, approach: "west" as const };
+    for (const [l, o] of [[listing, bpOnly], [listing, order], [listing, tlOnly], [west, tlOnly]] as const) {
+      for (const spy of [set, registered, alternates]) spy.mockClear();
+      runScenarioBattle(l, 1000, { drill: REFERENCE_DRILL, fire: BROWSER_ATTACK_FIRE, company: BROWSER_ATTACK_PLAN, defenceOrder: o, maxTurns: 1 });
+      const harness = red();
+      for (const spy of [set, registered, alternates]) spy.mockClear();
+      const built = listing.build(1000);
+      const approach = briefedApproach(l.approach!, built.mapWidth, built.mapHeight);
+      new ComputerDefender(built.game, "RED", { ...built, approach }, REFERENCE_DRILL, defenceMeasures(o)).plan(built.game);
+      expect(harness.registered.length).toBeGreaterThan(0);
+      expect(red()).toEqual(harness);
+      altered += harness.alternates.length;
+      if (o === bpOnly) {
+        expect(harness.set.length).toBeGreaterThan(0);
+        for (const [, at, facing] of harness.set) expect(facing).toBeCloseTo(bearingDegrees(at as Point, approach), 6);
+      }
+    }
+    expect(altered).toBeGreaterThan(0);
   });
 
   it("plays the same battle again from the same seed, and another than without it", () => {

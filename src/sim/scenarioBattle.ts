@@ -392,7 +392,8 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       ? planDefenderFires(
           g,
           defender,
-          startLine,
+          // Where the defence takes the attack to come from: the start line, or under its order the brief's edge (`defenderTask`).
+          defenderTask.objective,
           mapWidth,
           mapHeight,
           opts.defenderFirePlan === "open" ? "open" : "deadGround",
@@ -404,7 +405,7 @@ export function runScenarioBattle(listing: ScenarioListing, seed: number, opts: 
       : [];
   for (const w of tubesOf(g, defender)) for (const t of defenderTargets) g.registerTarget(defender, w, t);
   // Its alternate positions, where its drill moves to them (decision 120).
-  prepareAlternatePositions(g, defender, startLine, defenderDrill, reserves ?? [], { width: mapWidth, height: mapHeight });
+  prepareAlternatePositions(g, defender, defenderTask.objective, defenderDrill, reserves ?? [], { width: mapWidth, height: mapHeight });
   // The attacker's caches, where it starts (decision 127); the defender's stand at its positions by themselves.
   placeCaches(g, attacker);
   // Each side's plan for a fight inside (decision 101), for every infantry force of it.
