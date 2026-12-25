@@ -87,6 +87,7 @@ import {
   reinforcementHe,
   weaponName,
 } from "./debriefText.js";
+import { squareHe } from "./gridSquare.js";
 import { BOUNDARY_REDRAWN_HE, FIRE_OPENED_HE, boundaryAnswerHe, boundaryRequestHe, friendlyFireHe, friendlyRiskHe, intentNoteHe, orderProblemHe, phaseLineEventHe, phaseLineWaitHe, RELEASE_LINE_HE, triggerLineEventHe } from "./debriefText.js";
 import { DEPLOY_CLEAR_OF_ENEMY_M, type FriendlyHit, type Point } from "../engine/index.js";
 import type { Scenario, ScenarioListing } from "./scenario.js";
@@ -817,14 +818,14 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         const tube = activeTube;
         if (!tube) return;
         game.registerTarget(side, tube, { x, y });
-        pushLog(`מטרה רשומה ל${tubeHe[tube]} (${Math.round(x)}, ${Math.round(y)})`, "info", onlyFor(side));
+        pushLog(`מטרה רשומה ל${tubeHe[tube]} ב${squareHe({ x, y })}`, "info", onlyFor(side));
       } else if (activePlanTool === "alternate") {
         if (!selectedOwn) {
           pushLog("בחר כוח, ואז לחץ על המפה במקום העמדה החלופית", "info", onlyFor(side));
           return;
         }
         game.prepareAlternatePosition(selectedOwn.id, { x, y });
-        pushLog(`${selectedOwn.name}: הוכנה עמדה חלופית (${Math.round(x)}, ${Math.round(y)})`, "info", onlyFor(side));
+        pushLog(`${selectedOwn.name}: הוכנה עמדה חלופית ב${squareHe({ x, y })}`, "info", onlyFor(side));
       } else if (activePlanTool === "cache") {
         // A click on one of its own caches takes it back; anywhere else puts one out (decision 127).
         const mine = game.cachesOf(side).find((c) => Math.hypot(c.position.x - x, c.position.y - y) <= 15);
@@ -833,7 +834,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           pushLog("מטמון התחמושת בוטל", "info", onlyFor(side));
         } else {
           game.placeCache(side, { x, y });
-          pushLog(`מטמון תחמושת הוצב (${Math.round(x)}, ${Math.round(y)})`, "info", onlyFor(side));
+          pushLog(`מטמון תחמושת הוצב ב${squareHe({ x, y })}`, "info", onlyFor(side));
         }
       } else {
         return;

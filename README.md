@@ -6439,16 +6439,20 @@ Each is intended to be an independent, toggleable module:
       panel under it, the page scrolling; the order's tabs and the chart's
       palette go to one column. They had left the map a sliver and pushed
       the form past the screen's edge.
-    - ✅ **A place is the map's grid square** ("התקדם לריבוע ד5", "הוצב
-      בעמדתו בריבוע ה10"), in the log, the order's card and the debrief's
-      timeline, as a grid reference is read off a printed map: the 100 m grid
-      the map drew is lettered from the west and numbered from the north
-      along the edges of the part in view (`gridSquare.ts`). They said
-      "(829, 846)", which no map the player was shown could find, its
-      parentheses breaking the line's direction. A point on a line is in the
-      square before it, so the map's far edge is in its last square. What a
-      side is told is unchanged: a line that left the enemy's place out still
-      does (rules decision 51).
+    - ✅ **A place is the map's grid reference** ("התקדם לריבוע 0395",
+      "הוצב בעמדתו בריבוע 0298"), in the log, the order's card and the
+      debrief's timeline, read as TC 21-305-20 (2016) paras 7-8 to 7-12 reads
+      one: right to the easting, then up to the northing, the square named by
+      the grid lines at its west and south, a point on a line in the square
+      east or north of it (`gridSquare.ts`). The battle map and the debrief's
+      map number the 100 m grid they drew along the top and right of the part
+      in view. They said "(829, 846)", which no map the player was shown
+      could find, its parentheses breaking the line's direction. Ours: four
+      figures name a 100 m square (doctrine's four name a kilometre's), the
+      northings count from a false origin 100 km north of the map's top so
+      that they rise northward, and a point on the map's top edge is in its
+      top row. What a side is told is unchanged: a line that left the enemy's
+      place out still does (rules decision 51).
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a

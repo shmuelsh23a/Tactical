@@ -1,33 +1,44 @@
 import type { Point } from "../engine/index.js";
 
 /**
- * The map's grid squares, the way a place is named on it (the UX pass,
- * 2026-12-25): a point is given by the square it lies in, as a grid
- * reference is read off a printed map, where `(829, 846)` could be found on
- * no map the player was shown. Columns are lettered from the west (the
- * map's left), rows numbered from the north (its top), every 100 m, the
- * grid the battle map draws and now labels.
+ * The map's grid references, the way a place is named on it (the UX pass,
+ * 2026-12-25), as TC 21-305-20 (2016) paras 7-8 to 7-12 reads one: the
+ * square is named by the grid lines at its west and south edges, its
+ * easting read right first, then its northing read up ("grid square 1181
+ * … start from the left and read right until you come to 11 … then read
+ * up to 81"). Four figures name a 100 m square here, the grid the battle
+ * map draws and now numbers; `(829, 846)` could be found on no map the
+ * player was shown.
  */
 export const GRID_M = 100;
 
-/** The letters a column is named by, west to east; past them, two letters (כא, כב, …). */
-const LETTERS = "אבגדהוזחטיכלמנסעפצקרשת";
+/**
+ * Where the grid's northings count from: this far north of the map's top
+ * edge's south, so they rise northward as a map's do although the map's
+ * y runs south. Four figures repeat every 10 km, as a printed map's
+ * short references do; a larger map is read the same way.
+ */
+const NORTHING_ORIGIN_M = 100_000;
 
-/** The name of the column `i` (from 0): א, ב, …, ת, then אא, אב, … */
-export function columnName(i: number): string {
-  const n = LETTERS.length;
-  return i < n ? LETTERS[i]! : `${LETTERS[Math.floor(i / n) - 1] ?? "?"}${LETTERS[i % n]!}`;
-}
+const figures = (n: number) => String(((n % 100) + 100) % 100).padStart(2, "0");
+
+/** The easting of the grid line `i` (from the map's west edge): "03". */
+export const eastingLabel = (i: number): string => figures(i);
+
+/** The northing of the grid line `j` lines down from the map's top edge: "00" for the top, falling southward. */
+export const northingLabel = (j: number): string => figures(NORTHING_ORIGIN_M / GRID_M - j);
 
 /**
- * The square's index along one side. A square holds its far edge, not its
- * near one, so a point on the map's last line (a force standing on the
- * east edge) is in the last square drawn, not one past it.
+ * The square a point is in: its easting then its northing, "0395". A point
+ * on a line is in the square east or north of it, as on a printed map; on
+ * the map's top edge it is in the top row, the square north of it being off
+ * the map.
  */
-const index = (v: number) => Math.max(0, Math.ceil(v / GRID_M) - 1);
+export function gridSquare(p: Point): string {
+  const e = Math.floor(Math.max(0, p.x) / GRID_M);
+  const n = Math.min(NORTHING_ORIGIN_M / GRID_M - 1, Math.floor((NORTHING_ORIGIN_M - Math.max(0, p.y)) / GRID_M));
+  return `${figures(e)}${figures(n)}`;
+}
 
-/** The square a point is in, its column then its row: "ח5". */
-export const gridSquare = (p: Point): string => `${columnName(index(p.x))}${index(p.y) + 1}`;
-
-/** "ריבוע ח5". */
+/** "ריבוע 0395". */
 export const squareHe = (p: Point): string => `ריבוע ${gridSquare(p)}`;
