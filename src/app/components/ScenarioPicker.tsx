@@ -29,8 +29,8 @@ const MODES: readonly { mode: ComputerRole | undefined; title: string; what: str
   { mode: undefined, title: "שני שחקנים", what: "במחשב אחד, כל צד בתורו" },
   { mode: "defend", title: "תקיפה מול המחשב", what: "אתה מפקד התוקף, תור אחר תור" },
   { mode: "attack", title: "הגנה מול המחשב", what: "אתה מפקד המגן, תור אחר תור" },
-  { mode: "opord", title: "פקודת מבצע: תקיפה", what: "כתוב את פקודת הפלוגה התוקפת, וצפה בה מבוצעת" },
-  { mode: "opordDefend", title: "פקודת מבצע: הגנה", what: "כתוב את פקודת הפלוגה המגינה, וצפה בה מבוצעת" },
+  { mode: "opord", title: "פקודת מבצע: תקיפה", what: "כתוב את פקודת הפלוגה התוקפת, וצפה בה מבוצעת מול הגנת המחשב" },
+  { mode: "opordDefend", title: "פקודת מבצע: הגנה", what: "כתוב את פקודת הפלוגה המגינה, וצפה בה מבוצעת מול התקפת המחשב" },
 ];
 
 /**
@@ -71,18 +71,20 @@ export function ScenarioPicker({ scenarios, onPick, saved, onResume, savedProble
       {saved && <p className="picker-note">נשמר קרב אחד: קרב חדש יחליף אותו ברגע שיתחיל.</p>}
       {savedProblem && <p className="picker-error">{savedProblem}</p>}
       {/* Each way of playing with what the player does in it (the UX pass, 2026-12-25: five bare buttons wrapped into boxes). */}
+      {/* Native radios: one tab stop for the group, the arrow keys moving the choice. */}
       <div className="picker-modes" role="radiogroup" aria-label="אופן המשחק">
         {MODES.map((m) => (
-          <button
-            key={m.title}
-            role="radio"
-            aria-checked={vsComputer === m.mode}
-            className={`picker-mode-card${vsComputer === m.mode ? " on" : ""}`}
-            onClick={() => setVsComputer(m.mode)}
-          >
+          <label key={m.title} className={`picker-mode-card${vsComputer === m.mode ? " on" : ""}`}>
+            <input
+              type="radio"
+              name="picker-mode"
+              className="picker-mode-input"
+              checked={vsComputer === m.mode}
+              onChange={() => setVsComputer(m.mode)}
+            />
             <span className="picker-mode-title">{m.title}</span>
             <span className="picker-mode-what">{m.what}</span>
-          </button>
+          </label>
         ))}
       </div>
       {(vsComputer === "opord" || vsComputer === "opordDefend") && <p className="picker-note">בינתיים בתרחישי תל עזקה בלבד.</p>}

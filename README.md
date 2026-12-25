@@ -6386,7 +6386,8 @@ Each is intended to be an independent, toggleable module:
       cache lies at a headquarters, and the word ran over its name.
     - ✅ **The picker's ways to play** are cards, each with what the player
       does in it ("אתה מפקד התוקף, תור אחר תור"); they were five bare
-      buttons wrapped into boxes.
+      buttons wrapped into boxes. Native radios: one tab stop, the arrow
+      keys moving the choice.
 
 14. ✅ **Per-side debrief** — the debrief reads through the umpire's eyes or
     either side's. A side sees its own forces, the enemy only where it held a
