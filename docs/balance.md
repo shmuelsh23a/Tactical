@@ -6662,6 +6662,20 @@ to taking turns.
 - **A platoon whose every squad ends within 5 m of where it began**: 1
   battle of the 200 before (seed 1053), none after.
 
+**The rest of the drill's holds, the same way** (2026-12-25, the review's
+follow-up): three more places told a holding force to hold again every
+turn — the main body waiting for H-hour, a squad holding close enough to
+assault, the next squad waiting by a house being cleared. All now hold
+through the same check. Re-measured as above: A 77.0% → 76.0%, B 49.5% →
+50.0%, D 53.0% → 51.5%, inside the noise; on A 15 battles play
+differently and 8 change hands (3 to the attacker); still no platoon
+stuck. **What it was for barely shows here**: the turns from H-hour to
+each squad's first move, over plan A's 1,800 squads, are the same within
+one squad (765 → 766 moving on the first turn) — at H-hour the waiting
+squads mostly stand within 300 m of their headquarters, where they may
+be told every turn. It is for consistency, and for a company that waits
+further back.
+
 ## The trigger line, built and measured, 2026-12-24 (decision 134, step 4)
 
 FM 3-90 (2023) para A-85, ATP 3-21.10 (2026) para D-76: crossed by the

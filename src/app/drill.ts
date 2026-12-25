@@ -2938,6 +2938,16 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
     if (breakingNow.has(u.id)) return; // its order is Break Contact's (decision 107)
     if (breaching.has(u.id)) return;
     state.startingStrength(u);
+    // A hold it already has is not given again, wherever the drill holds it (ours, 2026-12-25; decision 135): an order spends the force's
+    // order cycle (the פו"ש interval: one new order every second turn, say), and spent on a hold that changes
+    // nothing it leaves the next turn's bound refused. Its chances falling on its holding turns, a squad was told
+    // to hold every time and never set off: a whole platoon on its start line for the battle (seed 1053 on Tel Azeka).
+    const stay = () => {
+      const held = game.standingOrderFor(u.id);
+      if (held && !held.destination && !held.engage && !held.holdFire && !held.withdraw) return;
+      game.setStandingOrder(u.id, { gait: "normal" });
+    };
+
     // The next squad behind one clearing a house (decision 100): up to cover
     // near the door, and, when it goes in, no nearer than within reach.
     const follow = follows.get(u.id);
@@ -2945,7 +2955,8 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       // Going in, it must be within reach of both, wherever it stopped; waiting, near its point will do.
       const inReach = distance(u.position, follow.door) <= ASSAULT_RANGE_M && distance(u.position, game.getUnit(follow.defenderId).position) <= ASSAULT_RANGE_M;
       const there = follow.goIn ? inReach : distance(u.position, follow.wait) <= 3;
-      game.setStandingOrder(u.id, there ? { gait: "normal" } : { gait: "normal", destination: { ...follow.wait } });
+      if (there) stay();
+      else game.setStandingOrder(u.id, { gait: "normal", destination: { ...follow.wait } });
       return;
     }
     const nearestKnown = pickTarget(u, enemies, axisOf(u, task), drill, Infinity);
@@ -3111,24 +3122,13 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       const way = at && nextByAxis(game, task, state, axes, u, 100, at);
       if (way) at = way.to;
       else if (upTo && !axes.length) at = routeNext(state, u, task.route, checkpointsBefore(task)) ?? at;
-      game.setStandingOrder(
-        u.id,
-        at && distance(u.position, at) > 5 ? { gait: "normal", destination: { ...at } } : { gait: "normal" },
-      );
+      if (at && distance(u.position, at) > 5) game.setStandingOrder(u.id, { gait: "normal", destination: { ...at } });
+      else stay();
       return;
     }
     // The platoon's task once the company has gone (company.ts, PlatoonTask).
     const platoon = platoonIn(company, u.id);
     const job = (platoon && company?.platoonTasks?.get(platoon)) ?? "assault";
-    // A hold it already has is not given again (ours, 2026-12-25; decision 135): an order spends the force's
-    // order cycle (the פו"ש interval: one new order every second turn, say), and spent on a hold that changes
-    // nothing it leaves the next turn's bound refused. Its chances falling on its holding turns, a squad was told
-    // to hold every time and never set off: a whole platoon on its start line for the battle (seed 1053 on Tel Azeka).
-    const stay = () => {
-      const held = game.standingOrderFor(u.id);
-      if (held && !held.destination && !held.engage && !held.holdFire && !held.withdraw) return;
-      game.setStandingOrder(u.id, { gait: "normal" });
-    };
     let platoonBounds = false;
     if (company && job === "withdraw") {
       const home = company.fallBackTo;
@@ -3380,7 +3380,7 @@ export function drillMovement(game: Game, task: DrillTask, drill: SquadDrill, st
       }
     }
     if (nearest && distance(u.position, nearest.position) <= drill.assault.range + 5) {
-      game.setStandingOrder(u.id, { gait: "normal" }); // close enough: hold, and assault in the fire phase
+      stay(); // close enough: hold, and assault in the fire phase
       return;
     }
     const bounding = !inContact || !drill.overwatch || platoonBounds || (i + game.turn) % 2 === 0;

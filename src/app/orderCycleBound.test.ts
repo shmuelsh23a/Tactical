@@ -90,3 +90,45 @@ describe("squads whose order cycle falls on their holding turns (decision 135)",
     for (const k of [0, 1]) expect(moved.slice(0, 4).reduce((n, m) => n + m[k]!, 0)).toBeGreaterThan(40);
   });
 });
+
+describe("a squad waiting for H-hour, one order in two turns (decision 135)", () => {
+  it("is not told to hold again while it waits, and bounds on its first bound turn after H-hour", () => {
+    const g = field([["BLUE-1-1", { x: -30, y: 200 }]]);
+    const state = new DrillState();
+    const waiting: DrillTask = { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company({ hold: true }) };
+    // Turns 3 to 5 at its start line under the company's hold: told to hold once, not every turn it may be told.
+    for (let t = 0; t < 3; t++) {
+      drillMovement(g, waiting, drill, state);
+      nextMovement(g);
+    }
+    expect(g.standingOrderFor("BLUE-1-1")?.issuedTurn).toBe(3);
+    // H-hour on turn 6, a lone squad's bound turn: it goes now, not a turn late.
+    expect(g.turn).toBe(6);
+    const before = { ...g.getUnit("BLUE-1-1").position };
+    drillMovement(g, { ...waiting, company: company() }, drill, state);
+    const after = g.getUnit("BLUE-1-1").position;
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(20);
+  });
+});
+
+describe("a squad holding close enough to assault, one order in two turns (decision 135)", () => {
+  it("is not told to hold again while it waits to assault, and goes on as soon as the enemy is gone", () => {
+    const g = field([["BLUE-1-1", { x: -30, y: 200 }]]);
+    const red = g.getUnit("RED-A-1");
+    red.position = { x: -30, y: 200 + DOCTRINAL_DRILL.assault.range - 10 };
+    const state = new DrillState();
+    const task: DrillTask = { side: "BLUE", attacking: true, objective: OBJECTIVE, company: company() };
+    // Turns 3 to 5 within assault range: it holds, to assault in the fire phase (not played here), told so once.
+    for (let t = 0; t < 3; t++) {
+      drillMovement(g, task, drill, state);
+      nextMovement(g);
+    }
+    expect(g.standingOrderFor("BLUE-1-1")?.issuedTurn).toBe(3);
+    // The enemy gone on turn 6: it may be told to go on at once.
+    red.surrendered = true;
+    const before = { ...g.getUnit("BLUE-1-1").position };
+    drillMovement(g, task, drill, state);
+    const after = g.getUnit("BLUE-1-1").position;
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(20);
+  });
+});

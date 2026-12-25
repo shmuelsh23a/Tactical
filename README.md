@@ -5928,7 +5928,9 @@ on the stated reasoning, still awaiting the author's word.
     2-20: "The unit moves by bounds. One element is always halted in
     position to overwatch another element while it moves." Doctrine says
     nothing of an order that cannot reach the element due to bound; how
-    the drill spends its orders is ours.
+    the drill spends its orders is ours. The same holds wherever the drill holds a
+    force: waiting for H-hour, close enough to assault, and by a house
+    being cleared (the same day, the review's follow-up).
 
 Still modelled by reasonable assumption (flag if you want them changed):
 
