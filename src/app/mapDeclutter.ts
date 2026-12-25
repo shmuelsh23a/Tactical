@@ -21,8 +21,8 @@ interface Box {
   y1: number;
 }
 const meets = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-const labelBox = (p: Point): Box => ({ x0: p.x - LABEL_LEFT, x1: p.x + LABEL_RIGHT, y0: p.y - LABEL_HALF_HEIGHT, y1: p.y + LABEL_HALF_HEIGHT });
-const frameBox = (p: Point): Box => ({ x0: p.x - FRAME_HALF, x1: p.x + FRAME_HALF, y0: p.y - FRAME_HALF, y1: p.y + FRAME_HALF });
+const labelBox = (p: Point, s: number): Box => ({ x0: p.x - LABEL_LEFT * s, x1: p.x + LABEL_RIGHT * s, y0: p.y - LABEL_HALF_HEIGHT * s, y1: p.y + LABEL_HALF_HEIGHT * s });
+const frameBox = (p: Point, s: number): Box => ({ x0: p.x - FRAME_HALF * s, x1: p.x + FRAME_HALF * s, y0: p.y - FRAME_HALF * s, y1: p.y + FRAME_HALF * s });
 
 /**
  * The forces whose text is drawn: taken in `forces`' order (the caller puts
@@ -30,17 +30,19 @@ const frameBox = (p: Point): Box => ({ x0: p.x - FRAME_HALF, x1: p.x + FRAME_HAL
  * text already kept, or the frame of any other force — or its own frame be
  * covered by a text already kept. The rest are drawn bare, their name and
  * strength in the tooltip. `always`, the selected force, keeps its text
- * whatever it crosses: the map draws it over the rest.
+ * whatever it crosses: the map draws it over the rest. `scale`: the symbols'
+ * scale in a zoomed view (`symbolScale`), their text that much smaller in
+ * metres, so forces close together are told apart once zoomed in.
  */
-export function labelledForces(forces: readonly { id: string; position: Point }[], always?: string): Set<string> {
+export function labelledForces(forces: readonly { id: string; position: Point }[], always?: string, scale = 1): Set<string> {
   const kept: Box[] = [];
   const out = new Set<string>();
   forces.forEach((f, i) => {
-    const text = labelBox(f.position);
-    const frame = frameBox(f.position);
+    const text = labelBox(f.position, scale);
+    const frame = frameBox(f.position, scale);
     const clear =
       f.id === always ||
-      (kept.every((k) => !meets(k, text) && !meets(k, frame)) && forces.every((o, j) => j === i || !meets(text, frameBox(o.position))));
+      (kept.every((k) => !meets(k, text) && !meets(k, frame)) && forces.every((o, j) => j === i || !meets(text, frameBox(o.position, scale))));
     if (!clear) return;
     kept.push(text);
     out.add(f.id);

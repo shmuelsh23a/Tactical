@@ -27,6 +27,13 @@ describe("which forces keep their text on the map", () => {
   it("keeps a label a name's length clear of the next force", () => {
     expect(ids(labelledForces([at("a", 0, 0), at("b", -(LABEL_LEFT + LABEL_RIGHT + 1), 0)]))).toEqual(["a", "b"]);
   });
+
+  it("labels the stacked squads once the map is zoomed in far enough that their names no longer cross (the UX pass)", () => {
+    const row = [at("a", 120, 0), at("b", 60, 0), at("c", 0, 0)];
+    // At a third of the size in metres, a name 146 m long runs 49 m: short of the next force 60 m away.
+    expect(ids(labelledForces(row, undefined, 1 / 3))).toEqual(["a", "b", "c"]);
+    expect(ids(labelledForces(row, undefined, 1 / 2))).toEqual(["c"]);
+  });
 });
 
 describe("registered targets on the map", () => {
