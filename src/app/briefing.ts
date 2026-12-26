@@ -1,5 +1,6 @@
 import { C2_TABLE, RESUPPLY, SUCCESSION_TURNS, type FireAllotment, type Game, type Side, type Unit } from "../engine/index.js";
 import type { BriefingSpec } from "./scenarios/types.js";
+import { platoonHe } from "./platoonName.js";
 
 export type { BriefingSpec, SideBriefingText } from "./scenarios/types.js";
 
@@ -52,7 +53,6 @@ const VEHICLE_HE: Readonly<Record<string, string>> = { mbt: "טנק", heavyApc: 
 
 const FORCE_TYPE_HE: Readonly<Record<string, string>> = { irregular: "בלתי סדיר", regular: "סדיר", elite: "עילית" };
 const EXPERIENCE_HE: Readonly<Record<string, string>> = { inexperienced: "חסר ניסיון", experienced: "בעל ניסיון", veryExperienced: "מנוסה מאוד" };
-const PLATOON_LETTER: Readonly<Record<string, string>> = { A: "א'", B: "ב'", C: "ג'", D: "ד'" };
 
 /** A force of the side as the task organization lists it: its name and what it is. */
 function forceLine(u: Unit): string {
@@ -84,7 +84,7 @@ export function taskOrganization(units: readonly Unit[]): Briefing["taskOrganiza
     const list = groups.get(key)!;
     const hq = list.find((u) => u.kind === "command");
     const rest = list.filter((u) => u !== hq);
-    const group = key ? `מחלקה ${PLATOON_LETTER[key] ?? key}` : hq?.echelon === "company" ? "מפקדת הפלוגה" : "הכוח";
+    const group = key ? platoonHe(key) : hq?.echelon === "company" ? "מפקדת הפלוגה" : "הכוח";
     return { group, units: [...(hq ? [hq] : []), ...rest].map(forceLine) };
   });
 }

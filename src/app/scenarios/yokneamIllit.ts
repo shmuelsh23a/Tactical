@@ -71,22 +71,22 @@ export function buildYokneamIllitScenario(seed = 2026): Scenario {
   game.addUnit(makeCommandGroup("BLUE-HQ", "BLUE", "platoon", { x: 400, y: 20 }, 3, "חפ\"ק מ\"מ"));
   // Dressed before it is added: addUnit records a force as it stands, so
   // a force camouflaged or covered after the fact would replay undressed.
-  const red1 = makeInfantry("RED-1", "RED", "squad", { x: 380, y: 336 }, 6, "מחלקה א'/1");
+  const red1 = makeInfantry("RED-1", "RED", "squad", { x: 380, y: 336 }, 6, "כיתה 1/1/ב'");
   red1.camouflaging = true;
   red1.camouflageTurns = CAMOUFLAGE_TURNS_AT_MAX;
   red1.canLayCharges = true;
   game.addUnit(red1);
   // The second squad holds the ridge coming down from the north-east, on the flank of the axis.
-  game.addUnit(makeInfantry("RED-2", "RED", "squad", { x: 700, y: 260 }, 8, "מחלקה א'/2"));
-  const redmg1 = makeMachineGunTeam("RED-MG1", "RED", { x: 400, y: 336 }, 3, "חולית מקלע 1/א'");
+  game.addUnit(makeInfantry("RED-2", "RED", "squad", { x: 700, y: 260 }, 8, "כיתה 2/1/ב'"));
+  const redmg1 = makeMachineGunTeam("RED-MG1", "RED", { x: 400, y: 336 }, 3, "חולית מקלע 1/1/ב'");
   redmg1.camouflaging = true;
   redmg1.camouflageTurns = CAMOUFLAGE_TURNS_AT_MAX;
   game.addUnit(redmg1);
-  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 260 }, 3, "חולית מקלע 2/א'"));
+  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 260 }, 3, "חולית מקלע 2/1/ב'"));
   // In a street on the hilltop behind the crest. It stands 4.6 m from the nearest house — outside the 3 m cover reach on purpose, since full cover would drop its eye to 0.5 m and switch the far-low-ground lesson off (src/app/scenario.test.ts pins it).
   game.addUnit(makeVehicle("RED-TANK", "RED", { x: 520, y: 500 }, 270, "טנק"));
   // In one of the houses on the reverse slope: it sees none of the shoulder.
-  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 436, y: 599 }, 3, "חפ\"ק מ\"מ א'"));
+  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 436, y: 599 }, 3, "חפ\"ק מ\"מ 1/ב'"));
 
   // Emplaced in setup, which is the only time a charge is placed rather
   // than laid by a force during the battle (rules decision 16).

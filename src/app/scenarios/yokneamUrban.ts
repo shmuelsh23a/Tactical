@@ -58,54 +58,54 @@ export function buildYokneamUrbanScenario(seed = 2027): Scenario {
     terrain: buildYokneamUrbanTerrain(),
   });
 
-  game.addUnit(makeCommandGroup("BLUE-COY", "BLUE", "company", { x: 450, y: 15 }, 5, "חפ\"ק מ\"פ"));
-  game.addUnit(makeCommandGroup("BLUE-1-HQ", "BLUE", "platoon", { x: 330, y: 30 }, 3, "חפ\"ק מ\"מ 1"));
-  game.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", { x: 280, y: 70 }, 8, "כיתה 1/1"));
-  game.addUnit(makeInfantry("BLUE-1-2", "BLUE", "squad", { x: 330, y: 80 }, 8, "כיתה 1/2"));
-  game.addUnit(makeInfantry("BLUE-1-3", "BLUE", "squad", { x: 380, y: 75 }, 8, "כיתה 1/3"));
-  game.addUnit(makeMachineGunTeam("BLUE-1-MG1", "BLUE", { x: 300, y: 70 }, 3, "חולית מקלע 1/1"));
-  game.addUnit(makeMachineGunTeam("BLUE-1-MG2", "BLUE", { x: 360, y: 75 }, 3, "חולית מקלע 2/1"));
-  game.addUnit(makeCommandGroup("BLUE-2-HQ", "BLUE", "platoon", { x: 480, y: 30 }, 3, "חפ\"ק מ\"מ 2"));
-  game.addUnit(makeInfantry("BLUE-2-1", "BLUE", "squad", { x: 430, y: 85 }, 8, "כיתה 2/1"));
-  game.addUnit(makeInfantry("BLUE-2-2", "BLUE", "squad", { x: 480, y: 90 }, 8, "כיתה 2/2"));
-  game.addUnit(makeInfantry("BLUE-2-3", "BLUE", "squad", { x: 530, y: 85 }, 8, "כיתה 2/3"));
-  game.addUnit(makeMachineGunTeam("BLUE-2-MG1", "BLUE", { x: 450, y: 85 }, 3, "חולית מקלע 1/2"));
-  game.addUnit(makeMachineGunTeam("BLUE-2-MG2", "BLUE", { x: 510, y: 85 }, 3, "חולית מקלע 2/2"));
-  game.addUnit(makeCommandGroup("BLUE-3-HQ", "BLUE", "platoon", { x: 620, y: 40 }, 3, "חפ\"ק מ\"מ 3"));
-  game.addUnit(makeInfantry("BLUE-3-1", "BLUE", "squad", { x: 580, y: 95 }, 8, "כיתה 3/1"));
-  game.addUnit(makeInfantry("BLUE-3-2", "BLUE", "squad", { x: 630, y: 100 }, 8, "כיתה 3/2"));
-  game.addUnit(makeInfantry("BLUE-3-3", "BLUE", "squad", { x: 680, y: 95 }, 8, "כיתה 3/3"));
-  game.addUnit(makeMachineGunTeam("BLUE-3-MG1", "BLUE", { x: 600, y: 95 }, 3, "חולית מקלע 1/3"));
-  game.addUnit(makeMachineGunTeam("BLUE-3-MG2", "BLUE", { x: 660, y: 95 }, 3, "חולית מקלע 2/3"));
+  game.addUnit(makeCommandGroup("BLUE-COY", "BLUE", "company", { x: 450, y: 15 }, 5, "חפ\"ק מ\"פ א'"));
+  game.addUnit(makeCommandGroup("BLUE-1-HQ", "BLUE", "platoon", { x: 330, y: 30 }, 3, "חפ\"ק מ\"מ 1/א'"));
+  game.addUnit(makeInfantry("BLUE-1-1", "BLUE", "squad", { x: 280, y: 70 }, 8, "כיתה 1/1/א'"));
+  game.addUnit(makeInfantry("BLUE-1-2", "BLUE", "squad", { x: 330, y: 80 }, 8, "כיתה 2/1/א'"));
+  game.addUnit(makeInfantry("BLUE-1-3", "BLUE", "squad", { x: 380, y: 75 }, 8, "כיתה 3/1/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-1-MG1", "BLUE", { x: 300, y: 70 }, 3, "חולית מקלע 1/1/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-1-MG2", "BLUE", { x: 360, y: 75 }, 3, "חולית מקלע 2/1/א'"));
+  game.addUnit(makeCommandGroup("BLUE-2-HQ", "BLUE", "platoon", { x: 480, y: 30 }, 3, "חפ\"ק מ\"מ 2/א'"));
+  game.addUnit(makeInfantry("BLUE-2-1", "BLUE", "squad", { x: 430, y: 85 }, 8, "כיתה 1/2/א'"));
+  game.addUnit(makeInfantry("BLUE-2-2", "BLUE", "squad", { x: 480, y: 90 }, 8, "כיתה 2/2/א'"));
+  game.addUnit(makeInfantry("BLUE-2-3", "BLUE", "squad", { x: 530, y: 85 }, 8, "כיתה 3/2/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-2-MG1", "BLUE", { x: 450, y: 85 }, 3, "חולית מקלע 1/2/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-2-MG2", "BLUE", { x: 510, y: 85 }, 3, "חולית מקלע 2/2/א'"));
+  game.addUnit(makeCommandGroup("BLUE-3-HQ", "BLUE", "platoon", { x: 620, y: 40 }, 3, "חפ\"ק מ\"מ 3/א'"));
+  game.addUnit(makeInfantry("BLUE-3-1", "BLUE", "squad", { x: 580, y: 95 }, 8, "כיתה 1/3/א'"));
+  game.addUnit(makeInfantry("BLUE-3-2", "BLUE", "squad", { x: 630, y: 100 }, 8, "כיתה 2/3/א'"));
+  game.addUnit(makeInfantry("BLUE-3-3", "BLUE", "squad", { x: 680, y: 95 }, 8, "כיתה 3/3/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-3-MG1", "BLUE", { x: 600, y: 95 }, 3, "חולית מקלע 1/3/א'"));
+  game.addUnit(makeMachineGunTeam("BLUE-3-MG2", "BLUE", { x: 660, y: 95 }, 3, "חולית מקלע 2/3/א'"));
   // Overwatch from the low ground: sees both edge houses, about 450 m off, at a man's height in full cover.
   game.addUnit(makeVehicle("BLUE-T1", "BLUE", { x: 560, y: 60 }, 90, "טנק 1"));
   game.addUnit(makeVehicle("BLUE-T2", "BLUE", { x: 640, y: 80 }, 90, "טנק 2"));
   game.addUnit(makeVehicle("BLUE-APC1", "BLUE", { x: 380, y: 40 }, 90, "נמר 1", "heavyApc"));
   game.addUnit(makeVehicle("BLUE-APC2", "BLUE", { x: 540, y: 45 }, 90, "נמר 2", "heavyApc"));
   // In a house deep in the town.
-  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 636, y: 565 }, 5, "חפ\"ק מ\"פ (אדום)"));
-  game.addUnit(makeCommandGroup("RED-A-HQ", "RED", "platoon", { x: 569, y: 525 }, 3, "חפ\"ק מ\"מ א'"));
+  game.addUnit(makeCommandGroup("RED-COY", "RED", "company", { x: 636, y: 565 }, 5, "חפ\"ק מ\"פ ב'"));
+  game.addUnit(makeCommandGroup("RED-A-HQ", "RED", "platoon", { x: 569, y: 525 }, 3, "חפ\"ק מ\"מ 1/ב'"));
   // The reserve, in a house behind the edge.
   // Dressed before it is added: addUnit records a force as it stands, so
   // a force camouflaged or covered after the fact would replay undressed.
-  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 594, y: 546 }, 8, "מחלקה א'/1");
+  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 594, y: 546 }, 8, "כיתה 1/1/ב'");
   reda1.baseCover = "full";
   reda1.front = 258;
   game.addUnit(reda1);
   // At the north face of the edge house that sees most of the low ground.
-  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 511, y: 508 }, 8, "מחלקה א'/2");
+  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 511, y: 508 }, 8, "כיתה 2/1/ב'");
   reda2.baseCover = "full";
   reda2.front = 267;
   game.addUnit(reda2);
-  const reda3 = makeInfantry("RED-A-3", "RED", "squad", { x: 552, y: 494 }, 8, "מחלקה א'/3");
+  const reda3 = makeInfantry("RED-A-3", "RED", "squad", { x: 552, y: 494 }, 8, "כיתה 3/1/ב'");
   reda3.baseCover = "full";
   reda3.front = 262;
   game.addUnit(reda3);
-  const redamg1 = makeMachineGunTeam("RED-A-MG1", "RED", { x: 614, y: 546 }, 3, "חולית מקלע 1/א'");
+  const redamg1 = makeMachineGunTeam("RED-A-MG1", "RED", { x: 614, y: 546 }, 3, "חולית מקלע 1/1/ב'");
   redamg1.baseCover = "full";
   redamg1.front = 255;
   game.addUnit(redamg1);
-  const redamg2 = makeMachineGunTeam("RED-A-MG2", "RED", { x: 532, y: 494 }, 3, "חולית מקלע 2/א'");
+  const redamg2 = makeMachineGunTeam("RED-A-MG2", "RED", { x: 532, y: 494 }, 3, "חולית מקלע 2/1/ב'");
   redamg2.baseCover = "full";
   redamg2.front = 264;
   game.addUnit(redamg2);

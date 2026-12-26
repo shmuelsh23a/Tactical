@@ -166,7 +166,7 @@ describe("the defence's sectors, a platoon each", () => {
 
   it("says why a second point or sector is refused in the defence's words, not the attack's", () => {
     const [sector, trp] = measureRefusals([SECTOR(), SECTOR(), TRP(1, 1), TRP(2, 2), TRP(3, 3), TRP(4, 4)], undefined, "defend").filter((p) => p !== undefined);
-    expect(orderProblemHe(sector!)).toContain("RED-A");
+    expect(orderProblemHe(sector!)).toContain("מחלקה 1:");
     expect(orderProblemHe(trp!)).toContain(`עד ${TRPS_IN_DEFENCE}`);
     expect(orderProblemHe(trp!)).toContain("בהגנה");
     expect(orderProblemHe(measureRefusals([TRP(1, 1), TRP(2, 2), TRP(3, 3), TRP(4, 4)], "OBJ")[3]!)).not.toContain("בהגנה");

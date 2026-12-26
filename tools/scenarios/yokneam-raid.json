@@ -149,7 +149,7 @@
     },
     {
       "id": "RED-A-1",
-      "name": "חוליה א'/1",
+      "name": "חוליה 1/1",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -168,7 +168,7 @@
     },
     {
       "id": "RED-A-2",
-      "name": "חוליה א'/2",
+      "name": "חוליה 2/1",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -186,7 +186,7 @@
     },
     {
       "id": "RED-A-3",
-      "name": "חוליה א'/3",
+      "name": "חוליה 3/1",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -206,7 +206,7 @@
     },
     {
       "id": "RED-B-1",
-      "name": "חוליה ב'/1",
+      "name": "חוליה 1/2",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -224,7 +224,7 @@
     },
     {
       "id": "RED-B-2",
-      "name": "חוליה ב'/2",
+      "name": "חוליה 2/2",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -242,7 +242,7 @@
     },
     {
       "id": "RED-B-3",
-      "name": "חוליה ב'/3",
+      "name": "חוליה 3/2",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",

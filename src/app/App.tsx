@@ -418,7 +418,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const t = setTimeout(placesNow, DRAFT_PAUSE_MS);
     return () => clearTimeout(t);
   }, [drawnKey]);
-  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
+  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map((p) => orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)) : [];
   // ---- The defence's order (the author, 2026-12-24) ----
   // The draft kept while it was written (decision 134, step 4), as the attack's is: a battle resumed carries its own.
   const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(
@@ -440,7 +440,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   );
   const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
   const defenceProblems =
-    defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
+    defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map((p) => orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)) : [];
   // Kept as it changes, until it is given, the way the attack's draft is: not on opening, once the player pauses, and
   // what is still waiting on leaving.
   const defenceDraftTouched = useRef(false);
@@ -942,7 +942,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       ordered.current = new OrderedAttacker(game, orderSide, writtenOrder, scn, scenario.brief, scn.reserves ?? []);
     } catch (e) {
       if (!(e instanceof OrderRefused)) throw e;
-      for (const p of e.problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(orderSide));
+      for (const p of e.problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)}`, "info", onlyFor(orderSide));
       force();
       return;
     }
@@ -964,7 +964,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (!defenceMode || defending.current || !defenceOrder || !defenceGround || !initRef.current) return;
     const problems = defencePlanningProblems(defenceOrder, defenceGround.platoons);
     if (problems.length) {
-      for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(defenceSide));
+      for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)}`, "info", onlyFor(defenceSide));
       force();
       return;
     }
@@ -2405,6 +2405,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <aside className="panel order-tab-chart">
                 <ChartList
                   chart={chart}
+                  nameOf={(id) => game.units.find((u) => u.id === id)?.name}
                   onChart={editChartFromList}
                   platoons={orderPlaces.platoons}
                   onShow={(id) => {
@@ -2470,6 +2471,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <aside className="panel order-tab-chart">
                 <ChartList
                   chart={defenceChart}
+                  nameOf={(id) => game.units.find((u) => u.id === id)?.name}
                   onChart={(next, renamingId) => {
                     if (!renamingId || listRenaming.current !== renamingId) setChartHistory((h) => [...h.slice(-(CHART_HISTORY - 1)), [...defenceChart]]);
                     listRenaming.current = renamingId ?? null;

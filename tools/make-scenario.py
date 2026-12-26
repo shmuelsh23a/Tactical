@@ -413,6 +413,9 @@ def check_briefing(briefing: Any) -> None:
                 isinstance(text.get(key), str) and text[key].strip() != "",
                 f"briefing.{side}.{key} must be a line of text (the side's briefing shows it)",
             )
+        # Paragraph 2 is one sentence, the deadline before the purpose (the author, 2026-12-26):
+        # the purpose is found by its ", כדי ", so the mission must have one.
+        require(", כדי " in text["mission"], f"briefing.{side}.mission must give its purpose after \", כדי \" (the deadline goes before it)")
 
 
 def parse(spec: dict[str, Any]) -> dict[str, Any]:
@@ -521,6 +524,11 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         for key in ("id", "side", "kind", "at"):
             require(key in force, f"{where}: missing {key}")
         require(force["id"] not in seen, f"{where}: duplicate id")
+        # A platoon is shown by its key's number, or one capital letter counted from 1 (platoonName.ts):
+        # in "BLUE-1-2" or "RED-A-MG1" the second part is the platoon's.
+        parts = str(force["id"]).split("-")
+        require(len(parts) < 3 or parts[1].isdigit() or re.fullmatch(r"[A-Z]", parts[1]) is not None,
+                f"{where}: the platoon's part of the id must be its number or one capital letter (it is shown as \"מחלקה N\")")
         seen.add(force["id"])
         require(force["side"] in SIDES, f"{where}: side must be RED or BLUE")
         require(force["kind"] in KINDS, f"{where}: kind must be one of {sorted(KINDS)}")

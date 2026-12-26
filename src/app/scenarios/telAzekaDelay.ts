@@ -48,14 +48,14 @@ export function buildTelAzekaDelayScenario(seed = 1967): Scenario {
   });
 
   game.addUnit(makeCommandGroup("BLUE-2-HQ", "BLUE", "platoon", { x: 640, y: 975 }, 3, "חפ\"ק מ\"מ 2"));
-  game.addUnit(makeInfantry("BLUE-2-1", "BLUE", "squad", { x: 580, y: 930 }, 8, "כיתה 2/1"));
+  game.addUnit(makeInfantry("BLUE-2-1", "BLUE", "squad", { x: 580, y: 930 }, 8, "כיתה 1/2"));
   game.addUnit(makeInfantry("BLUE-2-2", "BLUE", "squad", { x: 650, y: 925 }, 8, "כיתה 2/2"));
-  game.addUnit(makeInfantry("BLUE-2-3", "BLUE", "squad", { x: 720, y: 935 }, 8, "כיתה 2/3"));
+  game.addUnit(makeInfantry("BLUE-2-3", "BLUE", "squad", { x: 720, y: 935 }, 8, "כיתה 3/2"));
   game.addUnit(makeMachineGunTeam("BLUE-2-MG1", "BLUE", { x: 600, y: 930 }, 3, "חולית מקלע 1/2"));
   game.addUnit(makeMachineGunTeam("BLUE-2-MG2", "BLUE", { x: 700, y: 935 }, 3, "חולית מקלע 2/2"));
   // Dressed before it is added: addUnit records a force as it stands, so
   // a force camouflaged or covered after the fact would replay undressed.
-  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 650, y: 520 }, 8, "מחלקה א'/2");
+  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 650, y: 520 }, 8, "כיתה 2/1/ב'");
   reda2.baseCover = "full";
   reda2.front = 91;
   game.addUnit(reda2);

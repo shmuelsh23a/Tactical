@@ -67,7 +67,7 @@
     },
     {
       "id": "BLUE-2-1",
-      "name": "כיתה 2/1",
+      "name": "כיתה 1/2",
       "side": "BLUE",
       "kind": "infantry",
       "echelon": "squad",
@@ -91,7 +91,7 @@
     },
     {
       "id": "BLUE-2-3",
-      "name": "כיתה 2/3",
+      "name": "כיתה 3/2",
       "side": "BLUE",
       "kind": "infantry",
       "echelon": "squad",
@@ -128,7 +128,7 @@
     {
       "id": "RED-A-2",
       "facing": 91,
-      "name": "מחלקה א'/2",
+      "name": "כיתה 2/1/ב'",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",

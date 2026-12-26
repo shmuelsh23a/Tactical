@@ -54,7 +54,7 @@ describe("the trigger line: in the order", () => {
     expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"], undefined, ["lightMortar", "mortar"]).map((p) => p.code)).toEqual(["noSuchWeapon"]);
     expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"], undefined, ["lightMortar", "mortar", "artillery"])).toEqual([]);
     expect(validateOrder(guns, ["BLUE-1", "BLUE-2", "BLUE-3"])).toEqual([]);
-    expect(validateOrder(guns, undefined, undefined, ["mortar"]).map(orderProblemHe)).toEqual(["קו פתיחה באש: אין לצד ארטילריה"]);
+    expect(validateOrder(guns, undefined, undefined, ["mortar"]).map((p) => orderProblemHe(p))).toEqual(["קו פתיחה באש: אין לצד ארטילריה"]);
   });
 
   it("names the weapons a side's line may lift: its allotment, the 81 mm alone with none", () => {

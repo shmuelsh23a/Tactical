@@ -3,6 +3,7 @@ import type { Point } from "../../engine/index.js";
 import { axisWidthM, centroid, dist, minPoints, shapeOf, type ChartMeasure } from "../chart.js";
 import { SIDE_HE } from "../chartText.js";
 import { against } from "../polyline.js";
+import { platoonNumber } from "../platoonName.js";
 
 /**
  * A control measure as doctrine draws it (FM 1-02.2 (2025); the author,
@@ -50,11 +51,11 @@ export function offsetLine(points: readonly Point[], d: number): Point[] {
 /**
  * A platoon's designation beside a boundary (FM 1-02.2 table 5-3, field T;
  * the author, 2026-12-09: short, as the game names it, the echelon mark on
- * the line saying what it is): "BLUE-2" is "2".
+ * the line saying what it is): "BLUE-2" is "2", and RED's "RED-A" is "1", as
+ * every screen numbers it (the author, 2026-12-26).
  */
 export function designation(platoon: string): string {
-  const parts = platoon.split("-");
-  return parts[parts.length - 1] || platoon;
+  return platoonNumber(platoon);
 }
 
 /**

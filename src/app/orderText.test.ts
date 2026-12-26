@@ -34,10 +34,10 @@ describe("the order in the debrief", () => {
       loa: 200,
     };
     const t = text(orderOf(c, "telAzekaAssault", "BLUE", 60));
-    expect(t).toContain(`מחלקה BLUE-1: ${LANE_HE.west}`);
-    expect(t).toContain(`מחלקה BLUE-2: ${LANE_HE.east}`);
-    expect(t).toContain(`מחלקה BLUE-3: ${SECTOR_HE.east}`);
-    expect(t).toContain(`מחלקה BLUE-3: ${TASK_HE.support}`);
+    expect(t).toContain(`מחלקה 1: ${LANE_HE.west}`);
+    expect(t).toContain(`מחלקה 2: ${LANE_HE.east}`);
+    expect(t).toContain(`מחלקה 3: ${SECTOR_HE.east}`);
+    expect(t).toContain(`מחלקה 3: ${TASK_HE.support}`);
     expect(t).toContain("200 מ' מעבר ליעד");
     expect(t).toContain("עד סוף תור 60");
     expect(t).toContain(c.intent.purpose);
@@ -157,7 +157,7 @@ describe("the order in the debrief", () => {
     // A redraw is told once: by the answer it gave, or as the commander's own.
     expect(at(11, "initiative")).toEqual([0, 7, 7, 9, 11]);
     const told = eventsAgainstOrder(recorded, 11, "initiative", (id) => id).map((e) => e.text);
-    expect(told.filter((t) => t.includes("שורטט מחדש"))).toEqual(["גבול הגזרה שורטט מחדש, לבקשת מחלקה BLUE-1", "גבול הגזרה שורטט מחדש ביוזמת המפקד"]);
+    expect(told.filter((t) => t.includes("שורטט מחדש"))).toEqual(["גבול הגזרה שורטט מחדש, לבקשת מחלקה 1", "גבול הגזרה שורטט מחדש ביוזמת המפקד"]);
   });
 
   it("draws the boundary on the debrief's map as the player last redrew it by the step's turn (decision 134, step 3)", () => {
@@ -251,7 +251,7 @@ describe("the order in the debrief", () => {
       expect(words).toContain("כוונת המפקד — מטרה: להחזיק בכתף");
       expect(words).toContain("מצב סיום: ההתקפה נשברת לפניה");
       // Its chart, none of it marked as ignored: the defence's battle carries out both.
-      expect(words).toContain("BP1 — עמדת קרב (מחלקה RED-A)");
+      expect(words).toContain("BP1 — עמדת קרב (מחלקה 1)");
       expect(words).toContain("EA1 — שטח השמדה");
       expect(words).not.toContain(IGNORED_THEN_HE);
     });

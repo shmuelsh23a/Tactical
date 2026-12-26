@@ -74,7 +74,7 @@ export function buildYokneamHouseScenario(seed = 2032): Scenario {
   const blue13 = makeInfantry("BLUE-1-3", "BLUE", "squad", { x: 407, y: 584 }, 8, "כיתה 3");
   Object.assign(blue13, forceQuality({ type: "regular", experience: "experienced" }));
   game.addUnit(blue13);
-  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 381, y: 562 }, 8, "כיתה א'/1");
+  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 381, y: 562 }, 8, "כיתה 1/1/ב'");
   Object.assign(reda1, forceQuality({ type: "regular", experience: "experienced" }));
   reda1.baseCover = "full";
   reda1.front = 180;

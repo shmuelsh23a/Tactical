@@ -438,8 +438,8 @@ describe("the phase line in the order, the chart, the save and the debrief", () 
     expect(events.map(phaseLineEventHe)).toEqual([
       "הפלוגה נעצרה לפני קו בקרה 1 — עד פקודת המפקד",
       "העצירה לפני קו בקרה 1 הוסרה: בפקודת המפקד",
-      "מחלקה BLUE-1 מדווחת: חצתה את קו בקרה 1",
-      "מחלקה BLUE-2 מדווחת: חצתה את קו בקרה 1",
+      "מחלקה 1 מדווחת: חצתה את קו בקרה 1",
+      "מחלקה 2 מדווחת: חצתה את קו בקרה 1",
     ]);
     // A line named without the word is given its kind.
     expect(phaseLineEventHe({ ...events[2]!, name: "שושנה" } as PhaseLineEvent)).toContain('קו בקרה "שושנה"');

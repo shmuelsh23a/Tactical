@@ -6,6 +6,7 @@ import { TRPS_A_COMPANY, TRPS_IN_DEFENCE, type FscmType, type HoldRelease, type 
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { ADJUSTMENT_RADIUS_M } from "../engine/index.js";
 import { LIFT_AT_M } from "./computerSide.js";
+import { forceOrPlatoonHe, platoonHe } from "./platoonName.js";
 
 /**
  * The battle chart's words (decision 134), Hebrew only for now. The measures'
@@ -79,8 +80,8 @@ export const SIDE_HE = { left: "צד א", right: "צד ב" } as const;
 export const SIDE_FREE_HE = "חופשית";
 
 /** A boundary's sides in words: who is on each. */
-export function boundarySidesHe(left: readonly string[], right: readonly string[]): string {
-  const of = (side: "left" | "right", who: readonly string[]) => `${SIDE_HE[side]} — ${who.length ? who.join(", ") : "אין"}`;
+export function boundarySidesHe(left: readonly string[], right: readonly string[], nameOf?: (id: string) => string | undefined): string {
+  const of = (side: "left" | "right", who: readonly string[]) => `${SIDE_HE[side]} — ${who.length ? who.map((k) => forceOrPlatoonHe(k, nameOf)).join(", ") : "אין"}`;
   return `${of("left", left)} · ${of("right", right)}`;
 }
 
@@ -108,8 +109,8 @@ export const BYPASS_ALL_HE = "עוקפים תמיד";
 export const BYPASS_HE: Readonly<Record<BypassSize, string>> = { team: "עוקפים עד חוליה", squad: "עוקפים עד כיתה" };
 /** An axis inside a direction of attack (`underDirection`): its bypass size is not read. */
 export const BYPASS_NONE_DIRECTION_HE = "אין עוקפים — בתוך כיוון התקפה";
-export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">, inDirection = false): string =>
-  `${m.unit ?? AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${inDirection ? BYPASS_NONE_DIRECTION_HE : m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
+export const axisWordsHe = (m: Pick<ChartMeasure, "unit" | "bypass" | "widthM">, inDirection = false, nameOf?: (id: string) => string | undefined): string =>
+  `${m.unit ? forceOrPlatoonHe(m.unit, nameOf) : AXIS_COMPANY_HE}, רוחב ${m.widthM} מ', ${BYPASS_LABEL_HE}: ${inDirection ? BYPASS_NONE_DIRECTION_HE : m.bypass ? BYPASS_HE[m.bypass] : BYPASS_ALL_HE}`;
 
 /** What each fire support coordination measure does, on its card (decision 128). */
 export const FSCM_MEANING_HE: Readonly<Record<FscmType, string>> = {
@@ -161,5 +162,5 @@ export const DEFENCE_MEANING_HE: Partial<Record<ChartKind, string>> = {
  * only the direction the enemy comes from (the author, 2026-12-25), it had no ground `clearM` from the enemy.
  */
 export function battlePositionNoRoomHe(platoon: string, clearM: number): string {
-  return `${MEASURE_HE.battlePosition} של מחלקה ${platoon}: אין בה שטח ${clearM} מ' לפחות מהאויב — המחלקה נשארת בעמדותיה`;
+  return `${MEASURE_HE.battlePosition} של ${platoonHe(platoon)}: אין בה שטח ${clearM} מ' לפחות מהאויב — המחלקה נשארת בעמדותיה`;
 }

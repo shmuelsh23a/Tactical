@@ -65,13 +65,13 @@ export function buildYokneamHouseReserveScenario(seed = 2032): Scenario {
   const blue13 = makeInfantry("BLUE-1-3", "BLUE", "squad", { x: 407, y: 584 }, 8, "כיתה 3");
   Object.assign(blue13, forceQuality({ type: "regular", experience: "experienced" }));
   game.addUnit(blue13);
-  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 381, y: 562 }, 8, "כיתה א'/1");
+  const reda1 = makeInfantry("RED-A-1", "RED", "squad", { x: 381, y: 562 }, 8, "כיתה 1/1/ב'");
   Object.assign(reda1, forceQuality({ type: "regular", experience: "experienced" }));
   reda1.baseCover = "full";
   reda1.front = 180;
   game.addUnit(reda1);
   // The platoon's reserve (decision 60): 88 m south of the defended house's door, in full cover, out of sight of the platoon's start; holds fire until committed (decision 105).
-  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 364, y: 644 }, 8, "כיתה א'/2");
+  const reda2 = makeInfantry("RED-A-2", "RED", "squad", { x: 364, y: 644 }, 8, "כיתה 2/1/ב'");
   Object.assign(reda2, forceQuality({ type: "regular", experience: "experienced" }));
   reda2.baseCover = "full";
   reda2.front = 0;

@@ -38,6 +38,7 @@ import type {
 } from "../engine/index.js";
 import { RecordingLoadError, type LoadProblem } from "./recordingFile.js";
 import type { SessionProblem } from "./session.js";
+import { forceOrPlatoonHe, platoonHe } from "./platoonName.js";
 
 /** Hebrew phase names, matching the ones the hotseat UI uses. */
 const phaseHe: Record<string, string> = {
@@ -1317,7 +1318,7 @@ export const MEASURE_HE: Readonly<Record<MeasureKind, string>> = {
 
 /** A platoon's request to redraw the boundary, worded for the commander (decision 132), with whether it can be granted. */
 export function boundaryRequestHe(r: BoundaryRequest, grantable: { partly: boolean } | undefined): string {
-  const ask = `מחלקה ${r.platoon} מבקשת להזיז את גבול הגזרה: הגבול עוצר את תנועתה (תור ${r.turn}).`;
+  const ask = `${platoonHe(r.platoon)} מבקשת להזיז את גבול הגזרה: הגבול עוצר את תנועתה (תור ${r.turn}).`;
   if (!grantable) return `${ask} אי אפשר להזיז אותו — כוחות הנתיב השכן עומדים במקום. אפשר רק לדחות.`;
   return grantable.partly ? `${ask} אפשר להזיז אותו רק בחלקו: כוחות הנתיב השכן קרובים.` : ask;
 }
@@ -1326,17 +1327,17 @@ export function boundaryRequestHe(r: BoundaryRequest, grantable: { partly: boole
 export function boundaryAnswerHe(a: BoundaryAnswer): string {
   if (!a.granted)
     return a.blocked
-      ? `גבול הגזרה לא הוזז: כוחות הנתיב השכן עומדים במקום (בקשת מחלקה ${a.platoon})`
-      : `בקשת מחלקה ${a.platoon} להזיז את גבול הגזרה נדחתה`;
+      ? `גבול הגזרה לא הוזז: כוחות הנתיב השכן עומדים במקום (בקשת ${platoonHe(a.platoon)})`
+      : `בקשת ${platoonHe(a.platoon)} להזיז את גבול הגזרה נדחתה`;
   // Redrawn by the player (decision 134, step 3): a new line, not a move of so many metres.
   if (a.redrawn)
     return a.short
-      ? `גבול הגזרה שורטט מחדש לבקשת מחלקה ${a.platoon}, והמקום שביקשה נשאר מעבר לו: היא תבקש שוב בעוד ${BOUNDARY_ASK_AGAIN_TURNS} תורות לכל המוקדם`
-      : `גבול הגזרה שורטט מחדש, לבקשת מחלקה ${a.platoon}`;
+      ? `גבול הגזרה שורטט מחדש לבקשת ${platoonHe(a.platoon)}, והמקום שביקשה נשאר מעבר לו: היא תבקש שוב בעוד ${BOUNDARY_ASK_AGAIN_TURNS} תורות לכל המוקדם`
+      : `גבול הגזרה שורטט מחדש, לבקשת ${platoonHe(a.platoon)}`;
   const metres = Math.round(Math.abs(a.to - a.from));
   // A drawn boundary has no west or east (decision 134): it moved into the neighbour's lane, which is all a grant ever does.
   const where = a.drawn ? "לתוך נתיב השכן" : a.to < a.from ? "מזרחה" : "מערבה";
-  return `גבול הגזרה הוזז ${metres} מ' ${where}${a.partly ? " — רק בחלקו" : ""}, לבקשת מחלקה ${a.platoon}`;
+  return `גבול הגזרה הוזז ${metres} מ' ${where}${a.partly ? " — רק בחלקו" : ""}, לבקשת ${platoonHe(a.platoon)}`;
 }
 
 /** A boundary the player redrew unasked (decision 134, step 3); one that answered a request is worded by its answer. */
@@ -1365,7 +1366,7 @@ export function phaseLineNameHe(name: string): string {
 /** What happened at a phase line, for its own side's log and the debrief (decision 134, step 4). */
 export function phaseLineEventHe(e: PhaseLineEvent): string {
   const line = phaseLineNameHe(e.name);
-  if (e.what === "crossed") return `מחלקה ${e.platoon} מדווחת: חצתה את ${line}`;
+  if (e.what === "crossed") return `${platoonHe(e.platoon)} מדווחת: חצתה את ${line}`;
   if (e.what === "halted") return `הפלוגה נעצרה לפני ${line} — ${holdUntilHe(e.until)}`;
   const why: Record<typeof e.why, string> = {
     allUp: "כל המחלקות המסתערות הגיעו אליו",
@@ -1380,7 +1381,7 @@ export function phaseLineEventHe(e: PhaseLineEvent): string {
 /** A trigger line crossed (decision 134, step 4): who crossed it, and whose fires lift to depth. */
 export function triggerLineEventHe(e: TriggerLineEvent, clearM: number): string {
   const fires = e.weapon ? `אש ה${weaponHe[e.weapon] ?? e.weapon}` : "כל הירי העקיף";
-  return `מחלקה ${e.platoon} חצתה את ${e.name}: ${fires} ${e.weapon ? "מוסטת" : "מוסט"} לעומק — רק על מטרה רחוקה יותר מ־${clearM} מ' מהכוחות`;
+  return `${platoonHe(e.platoon)} חצתה את ${e.name}: ${fires} ${e.weapon ? "מוסטת" : "מוסט"} לעומק — רק על מטרה רחוקה יותר מ־${clearM} מ' מהכוחות`;
 }
 
 /** A phase line that waits for the commander's word, between turns: the company at it, or still on the way. */
@@ -1391,7 +1392,7 @@ export function phaseLineWaitHe(l: { name: string; halted: boolean }): string {
 export const RELEASE_LINE_HE = "הסר את העצירה";
 
 /** An order's problem, worded for the player (`validateOrder`'s codes). */
-export function orderProblemHe(p: OrderProblem): string {
+export function orderProblemHe(p: OrderProblem, nameOf?: (id: string) => string | undefined): string {
   const where = p.where ? (ORDER_FIELD_HE[p.where] ?? p.where) : "";
   const kind = p.kind ? (MEASURE_HE[p.kind as MeasureKind] ?? p.kind) : "";
   const words: Record<OrderProblemCode, () => string> = {
@@ -1427,14 +1428,14 @@ export function orderProblemHe(p: OrderProblem): string {
     oneAssaultPosition: () => "עמדת הסתערות אחת לפלוגה",
     oneFinalCoordinationLine: () => "קו תיאום אחרון אחד לפלוגה",
     oneLimitOfAdvance: () => "קו גבול התקדמות אחד לפלוגה",
-    oneSectorAPlatoon: () => `מחלקה ${p.name}: גזרת אש ראשית אחת למחלקה`,
+    oneSectorAPlatoon: () => `${platoonHe(p.name ?? "")}: גזרת אש ראשית אחת למחלקה`,
     oneBoundary: () => "גבול גזרה אחד לפלוגה",
     oneLineOfDeparture: () => "קו יציאה אחד לפלוגה",
     oneACompany: () => `${kind}: אחד לפלוגה`,
-    onePositionAPlatoon: () => `מחלקה ${p.name}: ${kind} אחת למחלקה`,
+    onePositionAPlatoon: () => `${platoonHe(p.name ?? "")}: ${kind} אחת למחלקה`,
     // The company's own (`ORDERED_UNIT`, "") in chartText's words (`AXIS_COMPANY_HE`), not imported: chartText reads this module.
-    wayOfAdvanceNotInForce: () => `${kind} של ${p.name || "כל הפלוגה"}: ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה`,
-    pointOfDepartureOffLine: () => `נקודת היציאה של מחלקה ${p.name}: יותר מ-${p.n} מ' מקו היציאה המשורטט — נקודת היציאה היא היכן שהמחלקה חוצה אותו`,
+    wayOfAdvanceNotInForce: () => `${kind} של ${p.name ? forceOrPlatoonHe(p.name, nameOf) : "כל הפלוגה"}: ציר או כיוון התקפה אחד לכל יחידה, וכולו בתוך זה של היחידה הממונה עליה`,
+    pointOfDepartureOffLine: () => `נקודת היציאה של ${platoonHe(p.name ?? "")}: יותר מ-${p.n} מ' מקו היציאה המשורטט — נקודת היציאה היא היכן שהמחלקה חוצה אותו`,
     tooManyTargetReferencePoints: () =>
       p.task === "defend"
         ? `עד ${p.n} נקודות ייחוס לפלוגה בהגנה: תוכנית האש של המגן מחזיקה ${(p.n ?? 0) + 2} מטרות, שתיים מהן אש ההגנה הסופית והמטרה בעדיפות`
@@ -1454,12 +1455,12 @@ export function orderProblemHe(p: OrderProblem): string {
     postRank: () => `נקודת התצפית של סייר ${p.n}: מספר נקודה מ-1`,
     postsTooMany: () => `${p.n} נקודות תצפית ל-${p.m} סיירים`,
     priorityNeverCalled: () => "מדיניות האש שנבחרה אינה יורה על מטרת עדיפות, כך שמטרה כזו רק מחזיקה משימות בצד — בחר \"ללא\", או אש לפי תורה או לפי הזדמנות",
-    noSuchPlatoon: () => `אין לצד מחלקה ${p.name}`,
+    noSuchPlatoon: () => `אין לצד ${platoonHe(p.name ?? "")}`,
     noSuchWeapon: () => `קו פתיחה באש: אין לצד ${weaponName(p.name ?? "")}`,
-    securityNotOffered: () => `מחלקה ${p.name}: אבטחת אגפים ועורף עדיין לא מוצעת ביציאה`,
-    supportNotTasked: () => `מחלקה ${p.name} בעמדת חיפוי באש, אך לא קיבלה משימת חיפוי`,
-    attackByFireNotTasked: () => `מחלקה ${p.name} בעמדת תקיפה באש, אך לא קיבלה משימת תקיפה באש`,
-    attackByFireNoPosition: () => `מחלקה ${p.name}: לתקיפה באש צריך לשרטט את עמדת התקיפה באש שלה במפת הקרב`,
+    securityNotOffered: () => `${platoonHe(p.name ?? "")}: אבטחת אגפים ועורף עדיין לא מוצעת ביציאה`,
+    supportNotTasked: () => `${platoonHe(p.name ?? "")} בעמדת חיפוי באש, אך לא קיבלה משימת חיפוי`,
+    attackByFireNotTasked: () => `${platoonHe(p.name ?? "")} בעמדת תקיפה באש, אך לא קיבלה משימת תקיפה באש`,
+    attackByFireNoPosition: () => `${platoonHe(p.name ?? "")}: לתקיפה באש צריך לשרטט את עמדת התקיפה באש שלה במפת הקרב`,
     battlePositionForward: () => `${MEASURE_HE.battlePosition} "${p.name}": אין בה שטח במרחק ${p.n} מ' לפחות מהאויב — עמדה מוכנה מאחורי הקווים שלנו`,
   };
   return words[p.code]();
@@ -1487,7 +1488,7 @@ export function intentNoteHe(n: IntentNote, name: (id: string) => string): strin
       break;
     }
     case "platoon": {
-      const p = `מחלקה ${parts[1] ?? ""}`;
+      const p = platoonHe(parts[1] ?? "");
       what =
         n.answer === "on"
           ? `${p} ממשיכה במשימתה`

@@ -5,6 +5,7 @@ import { choicesOf, formInForce, replacedByChart, scoutCount, effectivePosts, po
 import { MOVE_UP_DRAWN_HE, ON_CHART_HE } from "../chartText.js";
 import type { OrderGround } from "../orderedAttacker.js";
 import { AXIS_HE, HHOUR_KIND_HE, LANE_HE, MOVE_UP_HE, POLICY_HE, PRIORITY_HE, SECTOR_HE, TASK_HE, WAIT_HE } from "../orderText.js";
+import { platoonHe } from "../platoonName.js";
 
 /**
  * OPORD mode's order form (decision 128): the company order in its five
@@ -253,7 +254,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         </label>
         {ground.platoons.map((p) => (
           <label key={p}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={c.tasks[p] ?? "assault"}
               onChange={(e) => {
@@ -277,7 +278,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h5>גבול גזרה {over.boundary && onChart}</h5>
         {ground.platoons.map((p) => (
           <label key={`lane-${p}`}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={shown.lanes[p] ?? "none"}
               disabled={over.boundary}
@@ -344,7 +345,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h5>גזרות אש</h5>
         {ground.platoons.map((p) => (
           <label key={`sector-${p}`}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={shown.sectors[p] ?? "whole"}
               disabled={over.sectors.includes(p)}

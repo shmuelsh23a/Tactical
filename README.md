@@ -6523,6 +6523,21 @@ Each is intended to be an independent, toggleable module:
       company has no designation in its scenarios). Set in the scenario specs
       (`tools/scenarios/*.json`) and regenerated. A battle saved before
       replays its own recording, old names and all.
+      **Renamed 2026-12-26** (the author: "platoons are numbered and
+      companies are using letters — מחלקה 3, פלוגה כ"; and on a card the
+      same day, the recommended: each side's company its letter, carried
+      by its forces). RED's platoons are numbered (א' → 1, ב' → 2) and its
+      company is פלוגה ב'; BLUE's, where it has one, is פלוגה א'. One
+      convention for every force, the lower echelon first as the
+      machine-gun teams already were: "כיתה 2/1/ב'" (squad 2, platoon 1,
+      company B), "חולית מקלע 1/3/א'", "חפ\"ק מ\"מ 1/ב'", "חפ\"ק מ\"פ א'".
+      RED's squads had been named "מחלקה א'/1", a squad called a platoon,
+      and BLUE's "כיתה P/S", platoon first, against its own machine-gun
+      teams; both now follow the convention. A force with no company keeps
+      its plain name ("כיתה 1"); the raid's militia cells, no army's
+      company, are "חוליה 1/2". Every screen that named a platoon by its
+      id ("מחלקה BLUE-1", "מחלקה RED-A") now says "מחלקה 1" (`platoonHe`).
+      Which letter each side's company carries is ours (⚠️).
     - ✅ **Names drawn over names on the map**: where forces stand too close
       for their symbols' text (a start line, a squad stacked in a house),
       a force's name and strength are drawn only where they cross no other

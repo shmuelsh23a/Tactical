@@ -140,7 +140,7 @@
     },
     {
       "id": "RED-1",
-      "name": "מחלקה א'/1",
+      "name": "כיתה 1/1/ב'",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -154,7 +154,7 @@
     },
     {
       "id": "RED-2",
-      "name": "מחלקה א'/2",
+      "name": "כיתה 2/1/ב'",
       "side": "RED",
       "kind": "infantry",
       "echelon": "squad",
@@ -167,7 +167,7 @@
     },
     {
       "id": "RED-MG1",
-      "name": "חולית מקלע 1/א'",
+      "name": "חולית מקלע 1/1/ב'",
       "side": "RED",
       "kind": "infantry",
       "mediumMg": true,
@@ -180,7 +180,7 @@
     },
     {
       "id": "RED-MG2",
-      "name": "חולית מקלע 2/א'",
+      "name": "חולית מקלע 2/1/ב'",
       "side": "RED",
       "kind": "infantry",
       "mediumMg": true,
@@ -204,7 +204,7 @@
     },
     {
       "id": "RED-HQ",
-      "name": "חפ\"ק מ\"מ א'",
+      "name": "חפ\"ק מ\"מ 1/ב'",
       "side": "RED",
       "kind": "command",
       "echelon": "platoon",

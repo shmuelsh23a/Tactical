@@ -330,7 +330,7 @@ export function Debrief({
               )
             : opord &&
               orderShownTo(opord.order.side, side, showTruth) && (
-                <OrderPanel recorded={opord} turn={game.turn} events={eventsAgainstOrder(opord, game.turn, game.phase, nameOf)} lines={phaseLineReports(opord, game.turn, game.phase, index === total)} />
+                <OrderPanel recorded={opord} nameOf={nameOf} turn={game.turn} events={eventsAgainstOrder(opord, game.turn, game.phase, nameOf)} lines={phaseLineReports(opord, game.turn, game.phase, index === total)} />
               )}
 
           <div className="panel">
@@ -447,13 +447,13 @@ export function Debrief({
  * each boundary request and its answer. Revealed with the steps, so stepping
  * through the battle reads the order meeting it.
  */
-function OrderPanel({ recorded, turn, events, lines }: { recorded: RecordedOrder; turn: number; events: readonly OrderEvent[]; lines: readonly OrderEvent[] }) {
+function OrderPanel({ recorded, turn, events, lines, nameOf }: { recorded: RecordedOrder; turn: number; events: readonly OrderEvent[]; lines: readonly OrderEvent[]; nameOf: (id: string) => string }) {
   return (
     <div className="panel order-review">
       <h3>
         <span className={`chip chip-${recorded.order.side.toLowerCase()}`}>{recorded.order.side}</span> הפקודה
       </h3>
-      {orderParagraphsHe(recorded.order).map((p) => (
+      {orderParagraphsHe(recorded.order, nameOf).map((p) => (
         <div key={p.title} className="unit-card">
           <div className="unit-name">{p.title}</div>
           {p.lines.map((l, i) => (

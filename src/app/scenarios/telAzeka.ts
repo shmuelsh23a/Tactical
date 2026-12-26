@@ -69,20 +69,20 @@ export function buildTelAzekaScenario(seed = 1948): Scenario {
   game.addUnit(makeMachineGunTeam("BLUE-MG2", "BLUE", { x: 370, y: 900 }, 3, "חולית מקלע 2"));
   game.addUnit(makeCommandGroup("BLUE-HQ", "BLUE", "platoon", { x: 470, y: 980 }, 3, "חפ\"ק מ\"מ"));
   // On the summit: it sees the whole southern ridge and none of its own eastern face.
-  game.addUnit(makeInfantry("RED-1", "RED", "squad", { x: 620, y: 350 }, 8, "מחלקה ב'/1"));
+  game.addUnit(makeInfantry("RED-1", "RED", "squad", { x: 620, y: 350 }, 8, "כיתה 1/1/ב'"));
   // On the shoulder above the ridge, in a position prepared before the battle: it covers the southern approach from 750 m in.
   // Dressed before it is added: addUnit records a force as it stands, so
   // a force camouflaged or covered after the fact would replay undressed.
-  const red2 = makeInfantry("RED-2", "RED", "squad", { x: 560, y: 560 }, 8, "מחלקה ב'/2");
+  const red2 = makeInfantry("RED-2", "RED", "squad", { x: 560, y: 560 }, 8, "כיתה 2/1/ב'");
   red2.baseCover = "full";
   red2.front = 108;
   game.addUnit(red2);
   // On the northern spur, the only RED force that sees the valley floor — and, if BLUE comes up the ridge, the one watching the wrong ground.
-  game.addUnit(makeInfantry("RED-3", "RED", "squad", { x: 700, y: 250 }, 6, "מחלקה ב'/3"));
-  game.addUnit(makeMachineGunTeam("RED-MG1", "RED", { x: 640, y: 350 }, 3, "חולית מקלע 1/ב'"));
-  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 250 }, 3, "חולית מקלע 2/ב'"));
+  game.addUnit(makeInfantry("RED-3", "RED", "squad", { x: 700, y: 250 }, 6, "כיתה 3/1/ב'"));
+  game.addUnit(makeMachineGunTeam("RED-MG1", "RED", { x: 640, y: 350 }, 3, "חולית מקלע 1/1/ב'"));
+  game.addUnit(makeMachineGunTeam("RED-MG2", "RED", { x: 680, y: 250 }, 3, "חולית מקלע 2/1/ב'"));
   // Behind the summit, within 300 m of all three squads: this platoon is in contact every turn, which the attacker's will not be for long.
-  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 560, y: 280 }, 3, "חפ\"ק מ\"מ ב'"));
+  game.addUnit(makeCommandGroup("RED-HQ", "RED", "platoon", { x: 560, y: 280 }, 3, "חפ\"ק מ\"מ 1/ב'"));
 
   // Emplaced in setup, which is the only time a charge is placed rather
   // than laid by a force during the battle (rules decision 16).
