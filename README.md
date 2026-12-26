@@ -4090,6 +4090,16 @@ on the stated reasoning, still awaiting the author's word.
       carries out (`CompanyPlan`, `PlatoonTask`, standing orders, fire
       plans, `InteriorPlan`); then the drawn battle chart; free text parsed
       by a model last, as a layer over the same structure.
+      **Ruled 2026-12-26 (the author):** once a model reads the free text,
+      the structured form stays, as **the place to check what it
+      understood**; but in OPORD mode it is not edited by hand: "the way to
+      change them isn't manually, but by changing the opord". The player
+      rewrites the order, the model reads it again, and the form shows the
+      new reading. ⚠️ Ours, until he says otherwise: until that layer is
+      built, the form's menus stay the
+      way an order is written: there is no model to read the words yet,
+      and the free-text paragraphs (1, the intent, 4, 5; decision 136)
+      are carried and printed but read by nothing.
     - **Who carries it out, by echelon:** below company, the order is
       compiled by rule and a subordinate is asked a typed question only
       where the plan breaks; above company, a hosted LLM with RAG over the

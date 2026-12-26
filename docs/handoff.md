@@ -386,6 +386,13 @@ The 2026-10-01 version of this section, with its tables and the rulings of
 
 ## Waiting on the author
 
+### Ruled 2026-12-26: the order's form once a model reads it
+
+Recorded under decision 126 (README). When the free text is read by a
+model, the menus stay as the view of what it understood, and in OPORD mode
+they change only by rewriting the order. Nothing is built for it yet: the
+menus remain the input until the model layer exists.
+
 ### The Hebrew stage (2026-12-26)
 
 Added to the roadmap as Stage 5 (README, *Near-term*) at the author's word;
