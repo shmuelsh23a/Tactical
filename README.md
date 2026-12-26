@@ -5995,6 +5995,14 @@ on the stated reasoning, still awaiting the author's word.
       uncertain or partly wrong (the raid's militia expects the attack
       from the north and has only unconfirmed word of a force in the
       east).
+    - **The order's wording (the author, 2026-12-26: "in Hebrew you use
+      3rd person future active", "הפלוגה תתקדם אל...ותכבוש את יעד...עד
+      ש+..."):** every mission, higher's and the side's own, is written in
+      the third person future ("המחלקה תגן על...", "הגדוד יתקוף..."), and
+      paragraph 2 is one sentence: the task, then "עד סוף תור N", then the
+      purpose (`missionStatement`). The forms' fixed mission lines too
+      ("הפלוגה תתקוף ותכבוש את היעד", "הפלוגה תגן על המשלט"). A test holds
+      every scenario's missions to it.
     - **The player's own order in five paragraphs:** the OPORD form gains
       4 Sustainment and 5 Command and signal, and the defence's order 1,
       4 and 5; paragraph 1 opens as the briefing gives it (Fig B-6: the

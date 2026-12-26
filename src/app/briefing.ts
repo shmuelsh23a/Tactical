@@ -168,14 +168,6 @@ export function briefingFor(spec: BriefingSpec, game: Game, side: Side, approach
 
   // The time the mission has (decisions 58, 109): against a delay the attacker must break it before it has done its work.
   const by = game.delayUntil ?? game.timeLimit;
-  const deadline =
-    by === undefined
-      ? undefined
-      : attacking
-        ? `להשלים את המשימה עד סוף תור ${by}.`
-        : game.delayUntil !== undefined
-          ? `להשהות את התקיפה עד סוף תור ${by}.`
-          : `להחזיק עד סוף תור ${by}.`;
   const EDGE_HE = { north: "מצפון", south: "מדרום", east: "ממזרח", west: "ממערב" } as const;
 
   return {
@@ -217,7 +209,7 @@ export function briefingFor(spec: BriefingSpec, game: Game, side: Side, approach
           },
         ],
       },
-      { number: 2, heading: "משימה", parts: [{ heading: "", lines: [text.mission, ...(deadline ? [deadline] : [])] }] },
+      { number: 2, heading: "משימה", parts: [{ heading: "", lines: [missionStatement(text.mission, by)] }] },
       {
         number: 3,
         heading: "ביצוע",
@@ -251,6 +243,21 @@ export function briefingFor(spec: BriefingSpec, game: Game, side: Side, approach
       },
     ],
   };
+}
+
+/**
+ * The mission as one sentence, the deadline its "when" (the author,
+ * 2026-12-26: an order is worded in the third person future, "הפלוגה
+ * תתקדם אל... ותכבוש את יעד... עד ש..."): the written mission's task, then
+ * "by the end of turn N", then its purpose. A mission written without a
+ * purpose takes the deadline at its end.
+ */
+export function missionStatement(mission: string, by: number | undefined): string {
+  if (by === undefined) return mission;
+  const when = ` עד סוף תור ${by}`;
+  const purpose = mission.indexOf(", כדי ");
+  if (purpose >= 0) return mission.slice(0, purpose) + when + mission.slice(purpose);
+  return mission.replace(/\.?\s*$/, `${when}.`);
 }
 
 /** Where the side's commanders are: its command groups, the senior first. */

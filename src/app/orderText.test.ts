@@ -246,7 +246,7 @@ describe("the order in the debrief", () => {
       const back = recordedOrder({ opord: { order: defence } });
       expect(back).toEqual({ order: defence, byIntent: [], boundaryRequests: [], boundaryRedraws: [], phaseLines: [] });
       const words = text(defence);
-      expect(words).toContain("הפלוגה מגינה על המשלט.");
+      expect(words).toContain("הפלוגה תגן על המשלט.");
       expect(words).not.toContain("תוקפת");
       expect(words).toContain("כוונת המפקד — מטרה: להחזיק בכתף");
       expect(words).toContain("מצב סיום: ההתקפה נשברת לפניה");

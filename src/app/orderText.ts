@@ -230,7 +230,7 @@ function defenceWordsHe(order: DefenceOrder): OrderParagraph[] {
     ...(order.situation?.ground ? [`שטח: ${order.situation.ground}`] : []),
   ];
   if (situation.length) out.push({ title: "1. מצב", lines: situation });
-  out.push({ title: "2. משימה", lines: ["הפלוגה מגינה על המשלט.", ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : [])] });
+  out.push({ title: "2. משימה", lines: ["הפלוגה תגן על המשלט.", ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : [])] });
   out.push({
     title: "3. ביצוע",
     lines: [
@@ -264,7 +264,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
   out.push({
     title: "2. משימה",
     lines: [
-      `הפלוגה תוקפת וכובשת את היעד${order.mission.byTurn ? ` עד סוף תור ${order.mission.byTurn}` : ""}.`,
+      `הפלוגה תתקוף ותכבוש את היעד${order.mission.byTurn ? ` עד סוף תור ${order.mission.byTurn}` : ""}.`,
       ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : []),
     ],
   });

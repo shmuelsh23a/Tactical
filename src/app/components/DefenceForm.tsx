@@ -34,7 +34,7 @@ export function DefenceForm({ choices: c, onChange, problems, timeLimit, onSubmi
 
       <fieldset>
         <legend>2. משימה</legend>
-        <p>הפלוגה מגינה על המשלט{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
+        <p>הפלוגה תגן על המשלט{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
       </fieldset>
 
       <fieldset>

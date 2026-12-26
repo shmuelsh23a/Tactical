@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Side } from "../engine/index.js";
 import { SIDES } from "./hotseat.js";
-import { briefingFor, briefingShown, situationFromBriefing, type Briefing } from "./briefing.js";
+import { briefingFor, briefingShown, missionStatement, situationFromBriefing, type Briefing } from "./briefing.js";
 import { SCENARIOS } from "./scenario.js";
 
 /** Every line a briefing shows, its task organization included. */
@@ -70,16 +70,26 @@ describe("a side's briefing (its higher's order, ATP 3-21.10 Fig B-6)", () => {
     }
   });
 
-  it("gives the mission the battle's deadline, the attacker's to finish by and the defender's to hold or delay until", () => {
+  it("words the mission as one order sentence: the task in the future, then its deadline, then its purpose", () => {
+    // The author, 2026-12-26: "הפלוגה תתקדם אל...ותכבוש את יעד...עד ש+...".
     for (const listing of SCENARIOS) {
       const { game } = listing.build();
       const by = game.delayUntil ?? game.timeLimit;
-      if (by === undefined) continue;
-      const mission = (side: Side) => briefingFor(listing.briefing, game, side, listing.approach).paragraphs[1]!.parts[0]!.lines.join(" ");
-      const attacker = game.attackers[0]!;
-      expect(mission(attacker), listing.id).toContain(`להשלים את המשימה עד סוף תור ${by}`);
-      expect(mission(other(attacker)), listing.id).toContain(game.delayUntil !== undefined ? `להשהות את התקיפה עד סוף תור ${by}` : `להחזיק עד סוף תור ${by}`);
+      for (const side of SIDES) {
+        const lines = briefingFor(listing.briefing, game, side, listing.approach).paragraphs[1]!.parts[0]!.lines;
+        expect(lines, `${listing.id} ${side}`).toHaveLength(1);
+        if (by !== undefined) expect(lines[0], `${listing.id} ${side}`).toContain(` עד סוף תור ${by}, כדי `);
+        // Third person future: the unit, then a verb of the future (ת־ or י־), never the present tense the briefings were first written in.
+        expect(lines[0], `${listing.id} ${side}`).toMatch(/^(המחלקה|הפלוגה|הכיתה|הכוח|המיליציה) [תי]/);
+        expect(lines[0]).not.toMatch(/ (תוקפת|מגינה|מחזיקה|מטהרת|פושט|מעכבת) /);
+      }
     }
+  });
+
+  it("puts the deadline before the purpose, or at the end of a mission written without one", () => {
+    expect(missionStatement("הפלוגה תתקוף ותכבוש את היעד, כדי לפתוח את הדרך.", 60)).toBe("הפלוגה תתקוף ותכבוש את היעד עד סוף תור 60, כדי לפתוח את הדרך.");
+    expect(missionStatement("הפלוגה תגן על המשלט.", 30)).toBe("הפלוגה תגן על המשלט עד סוף תור 30.");
+    expect(missionStatement("הפלוגה תגן על המשלט.", undefined)).toBe("הפלוגה תגן על המשלט.");
   });
 
   it("tells only the defender where the attack is expected from (the avenue of approach)", () => {

@@ -97,7 +97,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
 
       <fieldset>
         <legend>2. משימה</legend>
-        <p>הפלוגה תוקפת וכובשת את היעד{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
+        <p>הפלוגה תתקוף ותכבוש את היעד{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
       </fieldset>
 
       <fieldset>
