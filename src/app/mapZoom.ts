@@ -56,3 +56,23 @@ export const symbolScale = (v: MapViewBox, width: number): number => Math.min(1,
 /** The SVG transform that scales what is drawn at `at` by `k` about that point; none at 1. */
 export const scaledAbout = (at: Point, k: number): string | undefined =>
   k === 1 ? undefined : `translate(${at.x} ${at.y}) scale(${k}) translate(${-at.x} ${-at.y})`;
+
+/**
+ * The view two fingers make of the map (the author, 2026-12-26: "lets do
+ * pinch zoom"): the map point that was between them when they came down,
+ * `mid0`, stays between them wherever they move, and the map grows as they
+ * spread apart. `spread` is how far apart they are now over how far they
+ * were (above 1 in); `midNow` is the point between them now, in screen
+ * pixels from the middle of the map's box; `per0` the map metres a screen
+ * pixel was worth when they came down. The view fits the box centred
+ * ("xMidYMid meet"), so the middle of the box is the middle of the view.
+ * Never past the whole map, nor in past {@link MAX_MAP_ZOOM}.
+ */
+export function pinchedView(v0: MapViewBox, mid0: Point, midNow: Point, per0: number, spread: number, width: number, height: number): MapViewBox {
+  const w = Math.min(width, Math.max(width / MAX_MAP_ZOOM, v0.w / Math.max(spread, 1e-6)));
+  const h = (w * height) / width;
+  const per = per0 * (w / v0.w);
+  const cx = mid0.x - midNow.x * per;
+  const cy = mid0.y - midNow.y * per;
+  return heldView({ x: cx - w / 2, y: cy - h / 2, w, h }, width, height);
+}

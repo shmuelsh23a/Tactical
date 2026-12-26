@@ -97,6 +97,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 /* The battle map and the debrief's zoom and pan (the UX pass, 2026-12-25): a drag moves it once zoomed in, so a
    finger moves the map then, not the page. */
 .map-zoomable { position: relative; width: 100%; height: 100%; }
+/* One finger scrolls the page over the whole map; two pinch the map, never the page (usePinch.ts). */
+.map-zoomable .map { touch-action: pan-x pan-y; }
 .map-zoomable.zoomed .map { touch-action: none; cursor: grab; }
 .map-zoom button:disabled { opacity: 0.4; cursor: default; }
 /* Data attribution the map's sources require on the map itself. */

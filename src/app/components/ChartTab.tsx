@@ -44,6 +44,7 @@ import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { platoonHe } from "../platoonName.js";
+import { usePinch } from "../usePinch.js";
 
 /**
  * The battle chart's own screen (decision 134; the author, 2026-11-30): the
@@ -134,7 +135,8 @@ type Drag =
   // never from the last move's result: two moves between renders would otherwise lose one.
   | { type: "vertex"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
   | { type: "insert"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
-  | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
+  // `selectedBefore`: what the press's selecting it replaced, put back if a pinch takes the press over.
+  | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean; selectedBefore: string | null }
   | { type: "draw"; from: { x: number; y: number }; raw: Point[]; freehand: boolean };
 
 /** The widths an axis of advance may be set to, in metres (ours). */
@@ -348,6 +350,15 @@ export function ChartTab(props: ChartTabProps) {
   }
   const held = (v: View): View => ({ ...v, x: Math.max(0, Math.min(width - v.w, v.x)), y: Math.max(0, Math.min(height - v.h, v.y)) });
   const centre = (): Point => ({ x: view.x + view.w / 2, y: view.y + view.h / 2 });
+  // Two fingers zoom and move the chart: what the first finger began (a point, a stroke, an edit, a measure
+  // selected) is undone, and a mark it pressed is not chosen.
+  const markPress = useRef<string | null>(null);
+  usePinch(svgRef, view, setView, width, height, () => {
+    const d = drag.current;
+    if (d?.type === "body") onSelect(d.selectedBefore);
+    markPress.current = null;
+    onPointerCancel();
+  });
 
   // ---- the pointer ----
 
@@ -356,6 +367,8 @@ export function ChartTab(props: ChartTabProps) {
   }
 
   function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    // A press that lands off the marks chooses none when it lifts over one.
+    markPress.current = null;
     const p = mapPoint(e);
     if (!p) return;
     try {
@@ -397,8 +410,8 @@ export function ChartTab(props: ChartTabProps) {
     }
     const hit = measureAt(chart, p, PICK_PX * z);
     if (hit) {
+      drag.current = { type: "body", id: hit.id, start: p, from: screen, before: [...chart], moved: false, selectedBefore: selectedId };
       onSelect(hit.id);
-      drag.current = { type: "body", id: hit.id, start: p, from: screen, before: [...chart], moved: false };
       return;
     }
     drag.current = { type: "pan", from: screen, view, moved: false };
@@ -543,6 +556,13 @@ export function ChartTab(props: ChartTabProps) {
                 onPointerDown={(e) => {
                   if (tool || e.button !== 0) return;
                   e.stopPropagation();
+                  markPress.current = m.id;
+                }}
+                // Chosen as the press lifts, not as it lands: the first finger of a pinch lands on a mark, and lifts
+                // only after the pinch has taken the press over (usePinch), so the order's choices stay as they were.
+                onPointerUp={() => {
+                  if (markPress.current !== m.id) return;
+                  markPress.current = null;
                   props.onMark(m.id);
                 }}
               >

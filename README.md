@@ -6198,6 +6198,14 @@ Still modelled by reasonable assumption (flag if you want them changed):
   `npx vite build`, `npx cap sync android`, then, in `android`,
   `gradlew.bat assembleDebug`. The package id is a debug build's: one
   for a store is the author's to choose, since Play never lets it change.
+  ✅ **Pinch zoom** (the author, 2026-12-26: "lets do pinch zoom"): two
+  fingers zoom and move the battle map, the debrief's and the chart's tab
+  about the point between them (`pinchedView`, `usePinch.ts`); one finger
+  does what it did. A pinch ends in no order, selection, mark or drawn
+  point: an order's place mark is chosen as the press lifts, and what the
+  first finger began is undone when the second lands. Over the whole map
+  one finger still scrolls the page, and two never zoom it. Driven on an
+  emulated phone; ⚠️ not yet tried on a real one.
 
 - **Stage 5 — the Hebrew: every word a player reads** (the author,
   2026-12-26: "Add a stage where we work on the Hebrew"). Not started.
