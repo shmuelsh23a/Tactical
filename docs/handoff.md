@@ -396,7 +396,7 @@ menus remain the input until the model layer exists.
 ### The Hebrew stage (2026-12-26)
 
 Added to the roadmap as Stage 5 (README, *Near-term*) at the author's word;
-not started. It is worked through with the author a screen at a time, so it begins
+not started. It is worked through with him a screen at a time, so it begins
 with the string inventory and a glossary to rule on, not with rewording.
 
 ### The briefing (2026-12-26)
