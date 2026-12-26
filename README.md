@@ -4095,7 +4095,7 @@ on the stated reasoning, still awaiting the author's word.
       understood**; but in OPORD mode it is not edited by hand: "the way to
       change them isn't manually, but by changing the opord". The player
       rewrites the order, the model reads it again, and the form shows the
-      new reading. ⚠️ Ours, until he says otherwise: until that layer is
+      new reading. ⚠️ Ours, until the author says otherwise: until that layer is
       built, the form's menus stay the
       way an order is written: there is no model to read the words yet,
       and the free-text paragraphs (1, the intent, 4, 5; decision 136)
