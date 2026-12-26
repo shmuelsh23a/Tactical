@@ -6181,6 +6181,32 @@ Still modelled by reasonable assumption (flag if you want them changed):
   `gradlew.bat assembleDebug`. The package id is a debug build's: one
   for a store is the author's to choose, since Play never lets it change.
 
+- **Stage 5 — the Hebrew: every word a player reads** (the author,
+  2026-12-26: "Add a stage where we work on the Hebrew"). Not started.
+  Every string a player reads is Hebrew, written as each feature was built,
+  across 66 files of `src/app` (the components, `debriefText.ts`,
+  `orderText.ts`, `chartText.ts`, the log lines in `App.tsx`) and the
+  scenario specs' titles, briefs and briefings (decision 136). Nobody has
+  read it through as a whole, and the author has ruled on little of it.
+  The stage, worked through with the author, a screen at a time:
+  - **An inventory first:** every player-facing string, listed by the
+    screen that shows it (the picker, planning, the briefing, the order
+    forms, the battle chart, the log, the fight inside, the debrief), so
+    it can be read in place and none is missed.
+  - **A glossary** (`docs/glossary.he.md`, to be written): one Hebrew term
+    for each thing, IDF usage where there is one (חפ"ק, פו"ש, שעת ש׳,
+    שטח השמדה…), with the term each file uses today where it differs, so
+    one force, measure or rule is not called three names.
+  - **The wording itself:** terminology, agreement of gender and number,
+    one register throughout (an order's, not a manual's), punctuation and
+    numbers in right-to-left text, and the briefings' content (what each
+    side's intelligence knows: handoff.md, *The briefing*).
+  - **What a program can hold afterwards:** a test or lint that the
+    glossary's retired terms do not come back.
+  - **Before the English version** (backlog 24): that one is translated
+    from settled Hebrew, and gathering the strings by screen is the first
+    half of moving them into one catalogue for both languages.
+
 - **Urban warfare — a design of its own, before any more code** (the
   author, 2026-10-12: "We will deal with urban warfare separately. We need
   to design a whole thing around it. It's a big chunk."). Backlog 23 is its

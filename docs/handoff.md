@@ -386,6 +386,12 @@ The 2026-10-01 version of this section, with its tables and the rulings of
 
 ## Waiting on the author
 
+### The Hebrew stage (2026-12-26)
+
+Added to the roadmap as Stage 5 (README, *Near-term*) at the author's word;
+not started. It is worked through with him a screen at a time, so it begins
+with the string inventory and a glossary to rule on, not with rewording.
+
 ### The briefing (2026-12-26)
 
 Built as decision 136 (README). Ours, to be confirmed or rewritten: the
