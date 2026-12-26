@@ -5944,6 +5944,56 @@ on the stated reasoning, still awaiting the author's word.
     re-sent every turn: a squad that has fallen back, which never acts
     again. Break Contact's holds have a check of their own, which still
     counts a change of gait alone (once, after a team's bound at a run).
+136. ✅ **Every battle opens with a briefing: higher's order, in the five
+    paragraphs** (the author, 2026-12-26: "Each mission should start with
+    a briefing. The player has no way of describing his forces and the
+    enemy. I don't think the format is according to doctrine"; two cards
+    the same day, both the recommended: the briefing *and* the player's
+    order in five paragraphs; the enemy as an intelligence estimate, not
+    its order of battle). Before a side plans — behind the handoff in
+    hotseat, in every mode — it reads its higher headquarters' order to
+    it, in the company OPORD's format (ATP 3-21.10 (2026), Fig B-6, paras
+    B-122–B-128; decision 126): the task organization, then 1 Situation
+    (a terrain, b enemy, c friendly forces, d attachments and
+    detachments), 2 Mission, 3 Execution (a higher's intent, b
+    coordinating instructions), 4 Sustainment, 5 Command and signal. A
+    **תדריך** button in the header opens it again, in planning or in the
+    battle (`src/app/briefing.ts`, `components/BriefingView.tsx`).
+    - **What is generated, from the battle as built:** the task
+      organization (every own force, grouped by platoon, vehicles under
+      the company as attached; a resumed battle is built again from its
+      seed, so the forces listed are those it began with); its fire
+      support (decision 93's allotments); its own reinforcement, with its
+      forces and window, and of the enemy's only the window (the picker
+      already told it, decision 122); the deadline (decisions 58, 109:
+      against a delay the attacker's deadline is the delay's turn); the
+      defender's avenue of approach (`approach`); paragraph 4 from the
+      ammunition rules (decision 127: the load, the caches and bearers a
+      side may set, the breach squad's charges for the attacker, decision
+      125); paragraph 5 from the command groups, the פו"ש table
+      (decision 6) and succession (decision 55).
+    - **What is written, per scenario and per side** (the spec's
+      `briefing`, written into the listing by `tools/make-scenario.py`):
+      the ground; the enemy as higher's estimate — size, kind, where, and
+      its likely course of action, hedged ("ככל הנראה", "ייתכנו"), never
+      read off the enemy's forces (`briefing.test.ts` changes them and
+      expects the briefing unchanged); higher's mission and the forces
+      beside; higher's intent, purpose and end state; the side's mission,
+      task and purpose. ⚠️ The words are ours, not the author's: the
+      enemy estimates follow each spec's `about`, at a level a battalion's
+      intelligence would plausibly have, and some are deliberately
+      uncertain or partly wrong (the raid's militia expects the attack
+      from the north and has only unconfirmed word of a force in the
+      east).
+    - **The player's own order in five paragraphs:** the OPORD form gains
+      4 Sustainment and 5 Command and signal, and the defence's order 1,
+      4 and 5; paragraph 1 opens as the briefing gives it (Fig B-6: the
+      company's paragraph 1 restates its higher's), for the player to
+      restate. 4 and 5 are the player's words, not compiled, carried in
+      the order (`sustainment`, `command`, already in its type) and
+      printed in the debrief. A form saved before them opens as it was.
+    - The picker's one-line brief stays: it is read before a side is
+      taken, as the card on the box.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

@@ -16,8 +16,22 @@ interface DefenceFormProps {
  * a surprise (decision 128).
  */
 export function DefenceForm({ choices: c, onChange, problems, timeLimit, onSubmit }: DefenceFormProps) {
+  const situation = c.situation ?? { enemy: "", friendly: "" };
   return (
     <div className="order-form">
+      <fieldset>
+        <legend>1. מצב</legend>
+        <p className="hint">נפתח כפי שבתדריך; נסח אותו מחדש לפלוגה שלך.</p>
+        <label>
+          אויב
+          <textarea rows={5} value={situation.enemy} onChange={(e) => onChange({ ...c, situation: { ...situation, enemy: e.target.value } })} />
+        </label>
+        <label>
+          כוחותינו
+          <textarea rows={5} value={situation.friendly} onChange={(e) => onChange({ ...c, situation: { ...situation, friendly: e.target.value } })} />
+        </label>
+      </fieldset>
+
       <fieldset>
         <legend>2. משימה</legend>
         <p>הפלוגה מגינה על המשלט{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
@@ -48,6 +62,17 @@ export function DefenceForm({ choices: c, onChange, problems, timeLimit, onSubmi
           <li>עד שהאש נפתחת, כוח יורה רק על אויב בטווח 200 מ' ממנו, להגנה עצמית.</li>
           <li>כל אמצעי אחר נדחה ומסומן כך במפת הקרב: הפקודה לא תצא עד שיימחק.</li>
         </ul>
+      </fieldset>
+      <fieldset>
+        <legend>4. מנהלה</legend>
+        <p className="hint">התחמושת, המטמונים וכיתת התחמושת — כפי שבתדריך; כאן במילים שלך: מה ומתי.</p>
+        <textarea value={c.sustainment ?? ""} onChange={(e) => onChange({ ...c, sustainment: e.target.value })} />
+      </fieldset>
+
+      <fieldset>
+        <legend>5. פיקוד וקשר</legend>
+        <p className="hint">היכן החפ"ק ומי מחליף מפקד שנפגע — במילים שלך.</p>
+        <textarea value={c.command ?? ""} onChange={(e) => onChange({ ...c, command: e.target.value })} />
       </fieldset>
 
       {/* What still stops the order, and the button that gives it: kept in view under a long form (the UX pass). */}

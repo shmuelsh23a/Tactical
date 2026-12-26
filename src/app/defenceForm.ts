@@ -13,8 +13,13 @@ import { ORDER_VERSION, validateOrder, type DefenceOrder, type OrderProblem } fr
  * marked so.
  */
 export interface DefenceChoices {
+  /** 1. Situation, in the player's words; it opens as the briefing gives it. Absent in a save made before it. */
+  situation?: { enemy: string; friendly: string };
   intent: { purpose: string; endState: string };
   chart: ChartMeasure[];
+  /** 4. Sustainment and 5. Command and signal, in the player's words (not compiled); absent in a save made before them. */
+  sustainment?: string;
+  command?: string;
 }
 
 /** The intent the defence's form opens with, in Hebrew, for the player to rewrite. */
@@ -23,7 +28,12 @@ export const DEFAULT_DEFENCE_INTENT = {
   endState: "התקפת האויב נשברה לפני העמדות, והפלוגה עליהן וכשירה להילחם.",
 };
 
-export const defaultDefenceChoices = (): DefenceChoices => ({ intent: { ...DEFAULT_DEFENCE_INTENT }, chart: [] });
+/** The form as it opens: the briefing's situation, if one is given, for the player to restate. */
+export const defaultDefenceChoices = (situation?: { enemy: string; friendly: string }): DefenceChoices => ({
+  ...(situation ? { situation: { ...situation } } : {}),
+  intent: { ...DEFAULT_DEFENCE_INTENT },
+  chart: [],
+});
 
 /** The order the form makes: mission `defend`, its intent and the chart's measures. */
 export function defenceOrderOf(c: DefenceChoices, scenario: string, side: Side): DefenceOrder {
@@ -31,8 +41,13 @@ export function defenceOrderOf(c: DefenceChoices, scenario: string, side: Side):
     version: ORDER_VERSION,
     scenario,
     side,
+    ...(c.situation?.enemy.trim() || c.situation?.friendly.trim()
+      ? { situation: { ...(c.situation.enemy.trim() ? { enemy: c.situation.enemy } : {}), ...(c.situation.friendly.trim() ? { friendly: c.situation.friendly } : {}) } }
+      : {}),
     mission: { task: "defend" },
     execution: { intent: { purpose: c.intent.purpose, endState: c.intent.endState }, measures: chartMeasures(c.chart) },
+    ...(c.sustainment?.trim() ? { sustainment: c.sustainment } : {}),
+    ...(c.command?.trim() ? { command: c.command } : {}),
   };
 }
 
@@ -62,6 +77,9 @@ export function isDefenceChoices(x: unknown): x is DefenceChoices {
     typeof intent === "object" &&
     typeof intent.purpose === "string" &&
     typeof intent.endState === "string" &&
-    isChart(c.chart)
+    isChart(c.chart) &&
+    (c.situation === undefined || (!!c.situation && typeof c.situation === "object" && typeof (c.situation as Record<string, unknown>).enemy === "string" && typeof (c.situation as Record<string, unknown>).friendly === "string")) &&
+    (c.sustainment === undefined || typeof c.sustainment === "string") &&
+    (c.command === undefined || typeof c.command === "string")
   );
 }

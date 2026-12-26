@@ -55,6 +55,9 @@ export interface OrderChoices {
   lanes: Record<string, SectorHalf>;
   /** The measures drawn on the battle chart (decision 134); absent in a save made before it. */
   chart?: ChartMeasure[];
+  /** 4. Sustainment and 5. Command and signal, in the player's words (not compiled); absent in a save made before them. */
+  sustainment?: string;
+  command?: string;
 }
 
 export const OBJECTIVE_NAME = "OBJ";
@@ -207,6 +210,8 @@ export function orderOf(all: OrderChoices, scenario: string, side: Side, byTurn?
       fires: { priorityTarget: c.priority, policy: c.policy, holdUntilTimeOfAttack: c.holdFireUntilHHour },
       measures,
     },
+    ...(c.sustainment?.trim() ? { sustainment: c.sustainment } : {}),
+    ...(c.command?.trim() ? { command: c.command } : {}),
   };
 }
 
@@ -226,6 +231,8 @@ export function choicesOf(o: CompanyOrder): OrderChoices | undefined {
   const axis: Axis = !at ? "straight" : at.suggested === "scoutPost" ? "scoutPost" : at.suggested === "flank" ? (at.side ?? "flank") : "straight";
   return {
     situation: { enemy: o.situation?.enemy ?? "", friendly: o.situation?.friendly ?? "" },
+    ...(o.sustainment ? { sustainment: o.sustainment } : {}),
+    ...(o.command ? { command: o.command } : {}),
     intent: { purpose: ex.intent.purpose, endState: ex.intent.endState },
     scouts: ex.recon.squads,
     posts: (ex.recon.posts ?? []).map((p) => ("suggested" in p && p.suggested === "observationPoint" ? p.rank : 0)),

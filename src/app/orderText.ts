@@ -239,7 +239,15 @@ function defenceWordsHe(order: DefenceOrder): OrderParagraph[] {
       ...(ex.intent.keyTasks?.length ? [`משימות מפתח: ${ex.intent.keyTasks.join("; ")}`] : []),
     ],
   });
-  return out;
+  return [...out, ...lastParagraphsHe(order)];
+}
+
+/** Paragraphs 4 and 5, in the player's own words, where the order has them. */
+function lastParagraphsHe(order: AnyOrder): OrderParagraph[] {
+  return [
+    ...(order.sustainment?.trim() ? [{ title: "4. מנהלה", lines: order.sustainment.trim().split("\n") }] : []),
+    ...(order.command?.trim() ? [{ title: "5. פיקוד וקשר", lines: order.command.trim().split("\n") }] : []),
+  ];
 }
 
 function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
@@ -273,7 +281,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
       title: "3. ביצוע",
       lines: [...intent, "שאר הפקודה נכתב מחוץ לטופס, ואינו מוצג כאן."],
     });
-    return out;
+    return [...out, ...lastParagraphsHe(order)];
   }
   const scouts =
     c.scouts === "onePerPlatoon"
@@ -309,7 +317,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
       ...(sectors.length ? [`גזרות אש: ${sectors.join(", ")}`] : []),
     ],
   });
-  return out;
+  return [...out, ...lastParagraphsHe(order)];
 }
 
 /**

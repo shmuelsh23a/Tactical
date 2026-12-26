@@ -133,6 +133,8 @@ import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defence
 import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
+import { BriefingView } from "./components/BriefingView.js";
+import { briefingFor, briefingShown, situationFromBriefing, type Briefing } from "./briefing.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, soundPoints, type ChartMeasure } from "./chart.js";
 import { battlePositionNoRoomHe, kindHe } from "./chartText.js";
@@ -308,6 +310,20 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   ]);
 
   const [stage, setStage] = useState<Stage>(resume?.ui.stage ?? "planning");
+  /**
+   * Each side's briefing (the author, 2026-12-26: "Each mission should start
+   * with a briefing"), read off the battle as it starts: a resumed battle is
+   * built again from its seed for it, so the forces listed are those it began
+   * with, not what is left of them.
+   */
+  const [briefings] = useState<Record<Side, Briefing>>(() => {
+    const start = resumed ? scenario.build(game.seed).game : game;
+    return { BLUE: briefingFor(scenario.briefing, start, "BLUE", scenario.approach), RED: briefingFor(scenario.briefing, start, "RED", scenario.approach) };
+  });
+  /** The sides that have read their briefing before planning; a battle resumed past planning has been briefed. */
+  const [briefingRead, setBriefingRead] = useState<readonly Side[]>(() => (resume && resume.ui.stage !== "planning" ? SIDES : []));
+  /** The briefing opened again from the header, during planning or the battle. */
+  const [briefingAgain, setBriefingAgain] = useState(false);
   // Rolled when planning ends and the first turn begins.
   const [activations, setActivations] = useState<Activation[]>(resume?.ui.activations ?? []);
   const [actIndex, setActIndex] = useState(resume?.ui.actIndex ?? 0);
@@ -321,7 +337,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const { stage: at, activations: acts, actIndex: i, planningIndex: p } = resume.ui;
     return at === "planning" ? (players[p] ?? null) : at === "activation" ? (acts[i]?.side ?? null) : null;
   });
-  const setHandoffTo = (side: Side | null) => setHandoffToRaw(human ? null : side);
+  const setHandoffTo = (side: Side | null) => {
+    // A briefing opened again is the reader's: it closes when the device is passed on.
+    if (side && !human) setBriefingAgain(false);
+    setHandoffToRaw(human ? null : side);
+  };
   /** Which side is planning, as an index into the sides a person plays (rules decision 38). */
   const [planningIndex, setPlanningIndex] = useState(resume?.ui.planningIndex ?? 0);
   const [planTool, setPlanTool] = useState<PlanTool>("target");
@@ -333,7 +353,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [orderPlaces, setOrderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
   // …or, for a fresh battle, the order as it was last being written here (its chart with it), if one was kept.
   const [orderChoices, setOrderChoices] = useState<OrderChoices>(
-    () => resume?.opord?.choices ?? (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? defaultChoices(REFERENCE_ORDERS),
+    // A fresh order opens on the briefing's situation (ATP 3-21.10 Fig B-6: paragraph 1 restated from higher's), for the player to restate.
+    () =>
+      resume?.opord?.choices ??
+      (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? { ...defaultChoices(REFERENCE_ORDERS), situation: situationFromBriefing(briefings[orderSide]) },
   );
   /** Which scout a click on an observation point places, kept to the scouts the order sends. */
   const [placingRaw, setPlacing] = useState(1);
@@ -399,7 +422,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   // ---- The defence's order (the author, 2026-12-24) ----
   // The draft kept while it was written (decision 134, step 4), as the attack's is: a battle resumed carries its own.
   const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(
-    () => resume?.opordDefence?.choices ?? (defenceMode ? loadDefenceDraft(scenario.id, defenceSide, defencePlatoons(game, defenceSide)) : null) ?? defaultDefenceChoices(),
+    () => resume?.opordDefence?.choices ?? (defenceMode ? loadDefenceDraft(scenario.id, defenceSide, defencePlatoons(game, defenceSide)) : null) ?? defaultDefenceChoices(situationFromBriefing(briefings[defenceSide])),
   );
   /**
    * The defending side's platoons, and where its brief says the attack comes from (the author, 2026-12-25): the
@@ -2250,11 +2273,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   // ---- render ----
 
   const showHandoff = (stage === "activation" || stage === "planning") && handoffTo != null;
+  const { reader: briefingReader, open: briefingOpen } = briefingShown({
+    stage,
+    showHandoff,
+    singlePlayer: !!human,
+    viewingSide,
+    read: briefingRead,
+    openedAgain: briefingAgain,
+  });
 
   if (debrief) return <Debrief recording={debrief} onClose={() => setDebrief(null)} />;
 
   return (
     <div className="app">
+      {briefingOpen && (
+        <BriefingView
+          reader={!showHandoff && briefingOpen ? briefingReader : null}
+          briefings={briefings}
+          closeLabel={stage === "planning" ? "לתכנון המשימה" : "חזרה לקרב"}
+          onClose={() => {
+            setBriefingAgain(false);
+            if (stage === "planning" && briefingReader) setBriefingRead((read) => (read.includes(briefingReader) ? read : [...read, briefingReader]));
+          }}
+        />
+      )}
       <header className="topbar">
         <h1>{scn.title}</h1>
         <div className="turn-info">
@@ -2285,6 +2327,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         >
           {leaveArmed ? (kept.current ? "הקרב יישמר להמשך — לחץ שוב" : "הקרב יאבד — לחץ שוב") : "החלף תרחיש"}
         </button>
+        {briefingReader && (
+          <button className="btn-ghost" onClick={() => setBriefingAgain(true)} title="פקודת המבצע מהדרג הממונה: המצב, המשימה והכוחות">
+            תדריך
+          </button>
+        )}
         <button className="btn-ghost" onClick={handleSaveRecording} title="שמירת הקרב לקובץ לצורך שחזור ותחקיר">
           שמור הקלטה
         </button>

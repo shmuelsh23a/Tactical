@@ -22,6 +22,11 @@ The spec, in full — everything not marked optional is required:
       "slug": "yokneamIllit",              module name: src/app/scenarios/<slug>.ts
       "title": "...",                       shown in the app
       "brief": "...",                       the picker's line on it (see below)
+      "briefing": {                         each side's briefing (see below)
+        "terrain": "...",
+        "BLUE": {"enemy": "...", "higher": "...", "intent": "...", "mission": "..."},
+        "RED": {...}
+      },
       "seed": 2026,                         default seed for the battle
       "trackIntel": true,                   optional (default true)
       "enforceC2": true,                    optional (default true)
@@ -136,6 +141,17 @@ intelligence summary: who attacks, who holds, and where. No order of battle, no
 charges, nothing a side would have to find out. `about` is the place for the
 lesson the ground teaches; it is for whoever maintains the battle, not a player.
 
+`briefing` is what each side's higher headquarters tells it before it plans, as
+the five-paragraph order gives it (`src/app/briefing.ts`, which generates the
+rest from the battle: its own forces, fire support, deadline, reinforcement,
+loads and command). Each side reads only its own. `terrain` is the ground both
+hold maps of; per side, `enemy` is higher's intelligence estimate — size, kind,
+where it is thought to be and what it is likely to do, as an estimate, never
+the battle's exact forces — `higher` the higher unit's mission and the forces
+beside this one, `intent` the higher commander's purpose and end state, and
+`mission` the side's own task and purpose (the deadline is added from the
+battle).
+
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as
 `{"lat": ..., "lon": ...}` and is converted with the window's own projection, so
@@ -205,8 +221,10 @@ COMBAT_EXPERIENCE = {"inexperienced", "experienced", "veryExperienced"}
 CHARGE_KEYS = {"side", "type", "at", "armed", "detected"}
 SPEC_KEYS = {
     "slug", "title", "brief", "seed", "trackIntel", "enforceC2", "morale", "locationError", "stillDetection", "binoculars", "keepEyesOn", "commandSuccession", "breachingCharges", "chargesCarried", "timeLimit", "delayUntil", "about", "window", "forces", "charges",
-    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach",
+    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing",
 }
+BRIEFING_KEYS = {"terrain", "BLUE", "RED"}
+SIDE_BRIEFING_KEYS = {"enemy", "higher", "intent", "mission"}
 EDGES = {"north", "south", "east", "west"}
 ALLOTMENT_KEYS = {"weapon", "missions", "roundsForEffect", "tubes"}
 # The indirect-fire weapons a side can be allotted. Whether its echelon may
@@ -379,11 +397,30 @@ def to_metres(at: Any, window: dict[str, Any], where: str) -> tuple[float, float
     return float(at[0]), float(at[1])
 
 
+def check_briefing(briefing: Any) -> None:
+    """Each side's briefing text: the ground, then per side its enemy, higher, intent and mission, all Hebrew lines."""
+    require(isinstance(briefing, dict), "spec: briefing must be an object")
+    check_keys("briefing", briefing, BRIEFING_KEYS)
+    for key in sorted(BRIEFING_KEYS):
+        require(key in briefing, f"briefing: missing {key}")
+    require(isinstance(briefing["terrain"], str) and briefing["terrain"].strip() != "", "briefing.terrain must be a line of text")
+    for side in sorted(SIDES):
+        text = briefing[side]
+        require(isinstance(text, dict), f"briefing.{side} must be an object")
+        check_keys(f"briefing.{side}", text, SIDE_BRIEFING_KEYS)
+        for key in sorted(SIDE_BRIEFING_KEYS):
+            require(
+                isinstance(text.get(key), str) and text[key].strip() != "",
+                f"briefing.{side}.{key} must be a line of text (the side's briefing shows it)",
+            )
+
+
 def parse(spec: dict[str, Any]) -> dict[str, Any]:
     """Validate the spec and resolve every position to window metres."""
     check_keys("spec", spec, SPEC_KEYS)
-    for key in ("slug", "title", "brief", "seed", "window", "forces"):
+    for key in ("slug", "title", "brief", "briefing", "seed", "window", "forces"):
         require(key in spec, f"spec: missing {key}")
+    check_briefing(spec["briefing"])
     for key in ("title", "brief"):
         require(
             isinstance(spec[key], str) and spec[key].strip() != "",
@@ -867,6 +904,13 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
         "  title: " + ts(spec["title"]) + ",",
         "  brief: " + ts(brief_with_deadline(spec)) + ",",
         *(["  approach: " + ts(spec["approach"]) + ","] if "approach" in spec else []),
+        "  briefing: {",
+        "    terrain: " + ts(spec["briefing"]["terrain"]) + ",",
+        *[
+            "    " + side + ": { " + ", ".join(k + ": " + ts(spec["briefing"][side][k]) for k in ("enemy", "higher", "intent", "mission")) + " },"
+            for side in ("BLUE", "RED")
+        ],
+        "  },",
         "  mapWidth: " + num(window["width"]) + ",",
         "  mapHeight: " + num(window["height"]) + ",",
         "  build: build" + name + "Scenario,",

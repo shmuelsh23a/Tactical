@@ -342,6 +342,25 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .handoff-blue .handoff-card { border-top: 4px solid var(--blue); }
 .handoff-red .handoff-card { border-top: 4px solid var(--red); }
 
+/* A side's briefing: its higher's order, over the whole screen, before it plans. */
+.briefing-overlay {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto;
+  background: var(--bg);
+  padding: 1.5rem 1rem 3rem;
+}
+.briefing { max-width: 46rem; margin: 0 auto; line-height: 1.5; }
+.briefing-blue { border-top: 4px solid var(--blue); }
+.briefing-red { border-top: 4px solid var(--red); }
+.briefing > header { display: flex; align-items: center; gap: 0.75rem; padding-top: 0.75rem; }
+.briefing h2 { margin: 0; font-size: 1.25rem; }
+.briefing h3 { margin: 1.25rem 0 0.4rem; font-size: 1.05rem; color: var(--accent); }
+.briefing h4 { margin: 0.6rem 0 0.2rem; font-size: 0.95rem; }
+.briefing p { margin: 0.15rem 0; }
+.briefing-part { padding-inline-start: 0.75rem; }
+.taskorg-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0 1rem; }
+.taskorg-groups ul { margin: 0; padding-inline-start: 1.1rem; font-size: 0.9rem; color: var(--muted); }
+.briefing > .btn-primary { margin-top: 1.5rem; }
+
 /* A recording whose replay no longer matches the state it was sealed with. */
 .drift-banner {
   padding: 0.5rem 1rem;

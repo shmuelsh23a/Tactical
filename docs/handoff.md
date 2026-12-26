@@ -386,6 +386,17 @@ The 2026-10-01 version of this section, with its tables and the rulings of
 
 ## Waiting on the author
 
+### The briefing (2026-12-26)
+
+Built as decision 136 (README). Ours, to be confirmed or rewritten: the
+Hebrew of every scenario's briefing (`tools/scenarios/*.json`, `briefing`),
+above all each side's enemy estimate — how much higher's intelligence knows
+in each battle, and where it is deliberately uncertain or wrong (the raid's
+militia expects the attack from the north). The format is the company
+OPORD's (ATP 3-21.10 Fig B-6) as the README already cites it; the IDF's own
+order headings were not available to check against (the corpus is on the
+Drive, too large to read from a cloud session).
+
 ### The screen for the fight inside (2026-12-25)
 
 Two departures from the 2026-10-15/20 rulings, built as ⚠️ ours and to be
