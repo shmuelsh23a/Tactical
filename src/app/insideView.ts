@@ -86,11 +86,11 @@ export const cellKey = (storey: number, cell: number): string => `${storey}:c${c
 export function knownRooms(plan: FloorPlan, frames: readonly InteriorFrame[], reader: Side, attackerSide: Side, known: ReadonlySet<string> = new Set()): Set<string> {
   const out = new Set(known);
   if (reader !== attackerSide) {
-    plan.storeys.forEach((s) => s.rooms.forEach((r) => out.add(roomKey(s.level, r.id))));
+    plan.storeys.forEach((s, k) => s.rooms.forEach((r) => out.add(roomKey(k, r.id))));
     return out;
   }
   // A room no man can reach counts as cleared from the start (`Storey.cutOff`): taken by nobody, so known to nobody outside.
-  const cutOff = new Set(plan.storeys.flatMap((s) => s.cutOff.map((r) => roomKey(s.level, r))));
+  const cutOff = new Set(plan.storeys.flatMap((s, k) => s.cutOff.map((r) => roomKey(k, r))));
   for (const f of frames) {
     f.cleared.forEach((rooms, storey) => rooms.forEach((r) => { if (!cutOff.has(roomKey(storey, r))) out.add(roomKey(storey, r)); }));
     const seen = new Set(f.seen[reader]);
@@ -194,7 +194,7 @@ export function soldierForces(units: readonly Unit[]): Map<string, { unit: Unit;
 }
 
 /** A storey's name in Hebrew. */
-export const storeyHe = (level: number): string => (level === 0 ? "קומת קרקע" : `קומה ${level}`);
+export const storeyHe = (level: number): string => (level < 0 ? "מרתף" : level === 0 ? "קומת קרקע" : `קומה ${level}`);
 
 /**
  * A tunnel fight's tab, as its label reads (decision 137): the square of

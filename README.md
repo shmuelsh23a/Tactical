@@ -6040,7 +6040,11 @@ on the stated reasoning, still awaiting the author's word.
     men firing at nothing out of the exit's face; and the buried bunker
     (step 8b): its men below at the portal fire out and are fired at, in
     full cover and out of HE's reach, and the assault goes down the portal,
-    a grenade through the aperture first. Two points of ours (⚠️) in step 4 are
+    a grenade through the aperture first; and the basement (step 8c): a
+    storey under the ground floor of a house a tunnel comes up in, cleared
+    by the house drill last, which a defender may hold, and withdraw down
+    the portal from, and whose portal the side that clears the house
+    finds. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6393,7 +6397,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done, and of step 8 the bunkers, above ground and buried**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-8 of 9 done (the bunkers, above ground and buried, and the basement)**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

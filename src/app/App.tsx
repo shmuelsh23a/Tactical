@@ -2380,7 +2380,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     return (
       <InsidePlanPanel
         plan={game.interior.orderFor(selectedOwn.id) ?? {}}
-        {...(building && plan ? { holding: { storeys: plan.storeys.length, hasStairs: plan.stairwell !== null } } : {})}
+        {...(building && plan ? { holding: { storeys: plan.storeys.length - (plan.basement ? 1 : 0), hasStairs: plan.stairwell !== null, ...(plan.basement ? { basement: true } : {}) } } : {})}
         roofPossible
         onPlan={(p) => handleInsidePlan(selectedOwn.id, p)}
       />

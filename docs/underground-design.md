@@ -1137,6 +1137,82 @@ in order under his standing word.
      defenders surrendered; the tab read "בונקר קבור בריבוע 0394 · 0/6 ·
      הסתיים". Hotseat: RED's combat panel for the fire team showed the
      bunker's line and its fire controls. The console stayed clean.
+
+   **8c, the basement, built 2026-12-31** (question 15 (c), question 16
+   (a), and the author's ruling of that day, "A real storey of the
+   house"; floorPlan.ts `FloorPlan.basement` and `groundOf`, resolver.ts,
+   coupling.ts). A house a tunnel's portal lies in (the first such, in the
+   map's order) has a basement; no other house has one.
+   - **A storey under the ground floor.** It is the plan's first storey,
+     level -1, under storeys exactly as they were: its rooms are cut as
+     any storey's, from the same outline, with the house's stairs going
+     down to it (a one-storey house gains its stairs for it), no door out
+     and no windows (⚠️ ours), and the portal on the floor cell nearest
+     it. Everything that meant "the ground floor" by storey 0 now means
+     `groundOf(plan)`: the breach and its blast, the front door, the
+     street the men at the windows see, the windows' heights, the climb
+     by the stairs, the stair lane and the security left at its foot.
+     Found by writing the tests: `breachCell` and `facingOf` read the
+     basement as the ground floor and put a breach where the basement's
+     rooms said.
+   - **Cleared by the house drill, last.** The storeys from the ground
+     floor up (or from the top down, from the roof or by the inside
+     stairs) as before, then the basement, down the stairs with a grenade
+     down the stairwell as the drill throws one. ⚠️ Ours, the order: the
+     drill says nothing of a basement; going down is the way it clears,
+     and an "underground route into the basement" is an approach the unit
+     guards once the building is taken (TC 3-21.76 (2025), para A-11).
+   - **Its defenders.** By default the house's defenders are posted a man
+     a room through every storey, the basement's rooms with the rest. A
+     defending force's plan may hold it: storey -1 (the plan card lists
+     "מרתף" with the storeys; the log words it "מחזיק בהמרתף"). A defender
+     falling back in the basement with no room left goes down the
+     portal, if the tunnel is his side's and the portal not sealed (else
+     he fights where he stands), and a defending force most of whose men
+     left that way goes below at the portal, into the tunnel, as a force
+     that went down it does (⚠️ ours, "most").
+   - **Found by clearing the house.** The side that clears the house
+     knows its basement's portal; a house with no room for stairs down
+     has no basement (⚠️ ours), the portal in its ground floor, found by
+     clearing it the same way. A force going by the house does not
+     find it, as it may a portal in the open within 20 m of its bound
+     (found by the measurement: BLUE, starting 19-23 m east of the house,
+     knew the portal at the end of 13 battles in 20, battles it lost in
+     one turn among them; the test's squad walking 14 m past the house
+     found it 10 times in 30 with the fix undone).
+   - **The tab** draws the basement as a storey of the house, named
+     "מרתף", beside the others, with its portal ringed ("פתח המנהרה"):
+     the defender's always, the attacker's once he knows its room. Its
+     rooms, men and grenades are counted by the storey's place in the
+     plan, not its level.
+   - **Checks.** `interior-sim --houses 20` the same to the byte as before
+     (no house in it has a basement). No scenario had a portal in a house
+     before this one, so no existing battle changed. The scenario
+     `yokneamBasement` is `yokneamHouse` with a RED tunnel from under the
+     house about 70 m west to a portal in the gully, neither portal known
+     to BLUE. `scenario-sim --scenario yokneamBasement --n 20` (seeds
+     1000-1019): attacker wins 60%, defender 30% (0% out of time), draws
+     10%, in 2 turns (median); `yokneamHouse` the same way: 55%, 35%, 10%,
+     in 2. Measured before the fix to finding the portal: 55%, 45%, 0%. In both the squad is mostly broken from
+     outside first (out by HE 55%): 5 battles in 20 opened a fight
+     inside, none ended in it, and no defender went below. So the figures
+     measure the house's approach, not its basement; the tests measure
+     the basement (`basement.test.ts`): over 20 houses, the defenders
+     there withdraw down an open portal and never a shut one.
+   - **Driven** in the browser on `yokneamBasement`. Hotseat: RED's plan
+     card for the house listed "מרתף", "קומת קרקע" and "קומה 1", and held
+     the basement alone ("תכנית הקרב בתוך מבנה עודכנה"). Playing RED
+     against the computer attacking (`vs=attacker`, seed 7): BLUE blew the
+     east wall and went in on turn 14; the tab read "בית בריבוע 0394 ·
+     1/24", its storeys "מרתף", "קומת קרקע", "קומה 1", the basement with
+     no windows, its stairs under the house's, RED's men in it and the
+     portal ringed. The fight went on to 9 of 24 rooms by turn 38, when
+     RED's side was out of the fight: the attack never reached the
+     basement. With the basement alone held (seed 1), the squad was
+     broken by fire from outside on turn 15 before any assault: a plan
+     inside counts only once a fight inside begins. The console stayed
+     clean. Not driven: a defender going down the portal in the browser;
+     the tests have it.
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
 
 ## Cost and determinism

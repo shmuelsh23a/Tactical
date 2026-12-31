@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { Game, makeInfantry, GOES_INSIDE, generateTunnelPlan, CELL_KIND, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
-import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, shownGrenades, shownMen, shownShots, tunnelTabLabel, heldPlanView, planViewOn, zoomedPlanView, ownMenCentre, planViewH, TUNNEL_VIEW, knownBox, KNOWN_MARGIN } from "./insideView.js";
+import { Game, makeInfantry, GOES_INSIDE, generateTunnelPlan, generateFloorPlan, CELL_KIND, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
+import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, storeyHe, shownGrenades, shownMen, shownShots, tunnelTabLabel, heldPlanView, planViewOn, zoomedPlanView, ownMenCentre, planViewH, TUNNEL_VIEW, knownBox, KNOWN_MARGIN } from "./insideView.js";
 import { squareHe } from "./gridSquare.js";
 
 /**
@@ -88,6 +88,16 @@ describe("what a side knows of the house and sees of the men", () => {
     expect([...blue].sort()).toEqual([...expected].sort());
     // What it knew before stays known.
     expect(knownRooms(plan, [], "BLUE", "BLUE", new Set(["1:99"])).has("1:99")).toBe(true);
+  });
+
+  it("counts a basement's rooms by its place in the plan, first, and names it the basement (decision 137, question 16)", () => {
+    const plan = generateFloorPlan(house, 1, { basement: { tunnelId: "t1", portalId: "p", side: "RED", at: { x: 108, y: 106 } } });
+    expect(plan.storeys[0]!.level).toBe(-1);
+    const known = knownRooms(plan, [], "RED", "BLUE");
+    expect(known.size).toBe(plan.storeys.reduce((n, s) => n + s.rooms.length, 0));
+    for (const r of plan.storeys[0]!.rooms) expect(known.has(roomKey(0, r.id))).toBe(true);
+    expect(cellKnown(plan, 0, plan.basement!.portal, known)).toBe(true);
+    expect([storeyHe(-1), storeyHe(0), storeyHe(1)]).toEqual(["מרתף", "קומת קרקע", "קומה 1"]);
   });
 
   it("does not give the attacker a room cut off from the rest, though the fight counts it cleared", () => {

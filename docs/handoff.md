@@ -426,8 +426,11 @@ bunker above ground (8a: one room, its exit, the blind spot, reinforced
 against HE; the scenario `yokneamBunker`), and 8b, the buried bunker (a
 portal's chamber that fires out through loopholes and is gone into by the
 drill, a grenade through the aperture first; the scenario
-`yokneamBuriedBunker`). Next is 8c, basements: a real storey of the house
-below its ground floor (the author, 2026-12-31).
+`yokneamBuriedBunker`), and 8c, the basement (a storey below the ground
+floor of a house a tunnel comes up in, cleared by the house drill last;
+its defenders may withdraw down the portal; the scenario
+`yokneamBasement`). Next is step 9, trenches (question 14 (c), Enter a
+Trench).
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

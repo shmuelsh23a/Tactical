@@ -8,7 +8,7 @@ import { CASUALTY_RULES } from "../data/casualties.js";
 import { BUNKER, CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
 import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
-import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
+import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, groundOf, type Facing, type FloorPlan } from "./floorPlan.js";
 import { InteriorFight, defaultDefence, plannedDefence, type DefenderPost, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
 import { generateTunnelPlan, trapSites } from "./tunnel.js";
 
@@ -129,7 +129,7 @@ export interface InteriorPlan {
   entry?: "door" | "top" | "stair";
   /** Attacking: a grenade into each room before entering it (the default). May change at any turn. */
   grenades?: boolean;
-  /** Defending: the storeys its men hold, from 0 for the ground floor. All, by default. */
+  /** Defending: the storeys its men hold, from 0 for the ground floor, -1 a basement (decision 137, question 16). All, by default. */
   holdStoreys?: number[];
   /** Defending: at the windows facing the enemy (the default), or back in the rooms. */
   atWindows?: boolean;
@@ -345,6 +345,8 @@ export class InteriorBattles {
   /** Forces that assaulted into a building this turn: they go in as it closes. */
   private readonly entering = new Map<string, string>();
   private readonly plans = new Map<string, FloorPlan>();
+  /** The tunnel's portal under a house, by the house (decision 137, question 15 (c)): found by clearing it. */
+  private readonly portalUnder = new Map<string, { tunnelId: string; portalId: string }>();
   /**
    * Breaching charges placed against a house's walls (decision 124), by
    * building: whose, the wall cell, and the force that set it. Blown as that
@@ -372,7 +374,20 @@ export class InteriorBattles {
   /** A building's plan, built once a game from its seed. */
   plan(world: InteriorWorld, building: MapObject): FloorPlan {
     let p = this.plans.get(building.id);
-    if (!p) { p = generateFloorPlan(building, world.seed); this.plans.set(building.id, p); }
+    if (!p) {
+      // A basement where a tunnel's portal lies in the house (decision 137, question 15 (c)): the first such, in the map's order.
+      let basement: { tunnelId: string; portalId: string; side: Side; at: Point } | undefined;
+      if (building.footprint.shape === "polygon" && !building.bunker) {
+        const pts = building.footprint.points;
+        for (const t of world.terrain.tunnels ?? []) {
+          const q = t.portals.find((x) => pointInPolygon(x.at, pts));
+          if (q) { basement = { tunnelId: t.id, portalId: q.id, side: t.side, at: q.at }; break; }
+        }
+      }
+      p = generateFloorPlan(building, world.seed, basement ? { basement } : {});
+      this.plans.set(building.id, p);
+      if (basement) this.portalUnder.set(building.id, { tunnelId: basement.tunnelId, portalId: basement.portalId });
+    }
     return p;
   }
 
@@ -451,7 +466,8 @@ export class InteriorBattles {
    */
   private blow(world: InteriorWorld, building: MapObject, hole: Breach): boolean {
     if (hole.blown) return false;
-    this.plan(world, building).storeys[0]!.cells[hole.cell] = CELL_KIND.door;
+    const plan = this.plan(world, building);
+    plan.storeys[groundOf(plan)]!.cells[hole.cell] = CELL_KIND.door;
     hole.blown = true;
     const kept: Breach[] = [];
     for (const b of this.breachesOf(building.id)) {
@@ -508,7 +524,7 @@ export class InteriorBattles {
 
   /** The street cell beside a ground-floor wall or door cell, on the map. */
   private streetPoint(plan: FloorPlan, cell: number): Point {
-    const cells = plan.storeys[0]!.cells, w = plan.width;
+    const cells = plan.storeys[groundOf(plan)]!.cells, w = plan.width;
     const x0 = cell % w, y0 = (cell - x0) / w;
     let gx = x0, gy = y0;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
@@ -524,7 +540,7 @@ export class InteriorBattles {
     const plan = this.plan(world, building);
     const door = plan.outsideDoors[0];
     if (door === undefined) return undefined;
-    const cells = plan.storeys[0]!.cells, w = plan.width;
+    const cells = plan.storeys[groundOf(plan)]!.cells, w = plan.width;
     // The street cell beside the door.
     const x0 = door % w, y0 = (door - x0) / w;
     let gx = x0, gy = y0;
@@ -574,7 +590,7 @@ export class InteriorBattles {
       const point = this.cellPoint(plan, m.window);
       const facing = { x: m.outward.x * plan.axis.x - m.outward.y * plan.axis.y, y: m.outward.x * plan.axis.y + m.outward.y * plan.axis.x };
       if (from && (from.x - point.x) * facing.x + (from.y - point.y) * facing.y <= 0) continue;
-      out.push({ soldierId: m.id, point, height: m.storey * STOREY_HEIGHT_M + STREET_EYE_M, facing });
+      out.push({ soldierId: m.id, point, height: (m.storey - groundOf(plan)) * STOREY_HEIGHT_M + STREET_EYE_M, facing });
     }
     const building = world.terrain.objects.find((o) => o.id === e.buildingId);
     const door = building ? this.frontDoor(world, building) : undefined;
@@ -587,7 +603,7 @@ export class InteriorBattles {
     // On the roof (decision 101, the author: "seen on the roof"): at its edge nearest the one looking, standing on it. ⚠️ Ours: the edge, and his full height.
     if (building && building.footprint.shape === "polygon") {
       const edge = from ? nearestOnOutline(building.footprint.points, from) : (building.footprint.points[0] ?? door);
-      for (const id of e.fight.onRoof()) if (mine.has(id) && edge) out.push({ soldierId: id, point: edge, height: plan.storeys.length * STOREY_HEIGHT_M + STREET_EYE_M });
+      for (const id of e.fight.onRoof()) if (mine.has(id) && edge) out.push({ soldierId: id, point: edge, height: (plan.storeys.length - groundOf(plan)) * STOREY_HEIGHT_M + STREET_EYE_M });
     }
     return out;
   }
@@ -842,7 +858,12 @@ export class InteriorBattles {
         const men = fit(u);
         if (men.length > 0 && men.every((s) => e.fight.soldiers.find((m) => m.id === s.id)?.withdrew)) {
           const door = doorOut();
+          // Down the basement's portal, where most of its men went (decision 137, question 15; ⚠️ ours, the most).
+          const down = men.filter((s) => e.fight.soldiers.find((m) => m.id === s.id)?.down).length;
+          const cellar = building ? e.fight.plan.basement : undefined;
+          const portal = cellar && world.terrain.tunnels?.find((t) => t.id === cellar.tunnelId)?.portals.find((q) => q.id === cellar.portalId);
           if (tunnel) { if (door) this.surface(u, door); } // up another portal; with every other sealed, still below
+          else if (portal && cellar && 2 * down > men.length) { moveTo(u, portal.at); u.below = cellar.tunnelId; this.wentBelow.set(u.id, world.turn); }
           else if (door) moveTo(u, door);
           e.defenderUnits = e.defenderUnits.filter((d) => d !== id);
         }
@@ -894,6 +915,10 @@ export class InteriorBattles {
             world.tunnelCleared?.(e.attackerSide, tunnel.id);
           }
         }
+        // A house cleared over a tunnel's portal: the portal is found (decision 137, question 15 (c)), in
+        // its basement, or on the ground floor of a house with no room for stairs down to one.
+        const under = building ? this.portalUnder.get(building.id) : undefined;
+        if (under && result.outcome === "cleared") world.portalFound?.(e.attackerSide, under.tunnelId, under.portalId);
       }
     }
     return reports;
@@ -944,7 +969,9 @@ export class InteriorBattles {
             plan,
             defenders.map((u) => {
               const order = this.orders.get(u.id);
-              return { ids: fit(u).map((s) => s.id), ...(order?.holdStoreys ? { storeys: order.holdStoreys } : {}), atWindows: order?.atWindows ?? true };
+              // Storeys as the order counts them, from the ground floor, -1 a basement (the plan's first where there is one).
+              const storeys = order?.holdStoreys?.map((k) => k + groundOf(plan)).filter((k) => k >= 0 && k < plan.storeys.length);
+              return { ids: fit(u).map((s) => s.id), ...(storeys?.length ? { storeys } : {}), atWindows: order?.atWindows ?? true };
             }),
             rng,
             prepared,
@@ -975,14 +1002,17 @@ export class InteriorBattles {
       // (decision 101): the way in is the first assaulting force's
       // (⚠️ ours, when two go in at once with different plans); the roof needs stairs.
       const first = this.orders.get(attackers[0]!.id);
-      const stairs = plan.stairwell !== null && plan.storeys.length > 1;
+      const stairs = plan.stairwell !== null && plan.storeys.length - groundOf(plan) > 1;
       const entry = stairs && (first?.entry === "top" || first?.entry === "stair") ? first.entry : "door";
       const expects = defenders.map((u) => this.orders.get(u.id)?.expects).find((x) => x !== undefined);
       // The breach (decision 124): blown now if still a charge — the room
       // behind stunned — and gone in by; the hole stays a way in after.
       const breach = hole && entry !== "top" ? hole.cell : undefined;
       const stuns = hole !== undefined && breach !== undefined && this.blow(world, b, hole);
-      const fight = new InteriorFight({ plan, attack: { entry, grenades: true, teams, squads, ...(security.length ? { security } : {}), ...(breach !== undefined ? { breach, blast: stuns } : {}) }, defence, attackerSide, ...(expects ? { defenderExpects: expects } : {}), ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(world.ammoSupply ? { ammo: this.ammoFor(world, b.id) } : {}) }, rng);
+      // The basement's portal (decision 137, question 15): a way out for a defender whose side's tunnel it is, not sealed.
+      const cellar = plan.basement;
+      const basementOpen = !!cellar && cellar.side === defenderSide && !world.portalSealed?.(cellar.tunnelId, cellar.portalId);
+      const fight = new InteriorFight({ plan, attack: { entry, grenades: true, teams, squads, ...(security.length ? { security } : {}), ...(breach !== undefined ? { breach, blast: stuns } : {}) }, defence, attackerSide, ...(basementOpen ? { basementOpen } : {}), ...(expects ? { defenderExpects: expects } : {}), ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(world.ammoSupply ? { ammo: this.ammoFor(world, b.id) } : {}) }, rng);
       const opened: { facing: Facing; blown: boolean }[] = [];
       for (const u of attackers) {
         const h = apart.get(u.id);

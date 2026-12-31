@@ -11,7 +11,7 @@ import { storeyHe } from "../insideView.js";
 export function InsidePlanPanel(props: {
   plan: InteriorPlan;
   /** Holding a house: the defender's plan, with the house's storeys. Else the attacker's. */
-  holding?: { storeys: number; hasStairs: boolean };
+  holding?: { storeys: number; hasStairs: boolean; basement?: boolean };
   /**
    * Offer the roof. The app always does: which house the force will go into, and whether it has stairs, is not
    * known when the plan is written. An assault from the roof on a house with no stairs is refused, saying so
@@ -23,7 +23,9 @@ export function InsidePlanPanel(props: {
   const { plan, holding } = props;
   const set = (p: Partial<InteriorPlan>) => props.onPlan({ ...plan, ...p });
   if (holding) {
-    const held = plan.holdStoreys ?? Array.from({ length: holding.storeys }, (_, k) => k);
+    // Counted from the ground floor; a basement, where a tunnel comes up in the house, is -1 (decision 137, question 16).
+    const levels = [...(holding.basement ? [-1] : []), ...Array.from({ length: holding.storeys }, (_, k) => k)];
+    const held = plan.holdStoreys ?? levels;
     return (
       <div className="inside-plan-panel">
         <label>תכנית להגנה על המבנה</label>
@@ -53,9 +55,9 @@ export function InsidePlanPanel(props: {
             להחזיק עד הסוף
           </button>
         </div>
-        {holding.storeys > 1 && (
+        {levels.length > 1 && (
           <p className="inside-storeys">
-            {Array.from({ length: holding.storeys }, (_, k) => (
+            {levels.map((k) => (
               <label key={k}>
                 <input
                   type="checkbox"

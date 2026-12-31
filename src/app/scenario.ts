@@ -11,6 +11,7 @@ import { yokneamHouseReserveListing } from "./scenarios/yokneamHouseReserve.js";
 import { yokneamTunnelListing } from "./scenarios/yokneamTunnel.js";
 import { yokneamBunkerListing } from "./scenarios/yokneamBunker.js";
 import { yokneamBuriedBunkerListing } from "./scenarios/yokneamBuriedBunker.js";
+import { yokneamBasementListing } from "./scenarios/yokneamBasement.js";
 import type { Scenario, ScenarioListing } from "./scenarios/types.js";
 
 export type { Scenario, ScenarioListing };
@@ -40,6 +41,7 @@ export const SCENARIOS: readonly ScenarioListing[] = [
   yokneamTunnelListing,
   yokneamBunkerListing,
   yokneamBuriedBunkerListing,
+  yokneamBasementListing,
 ];
 
 /** The listing a `?scenario=` id names, or undefined for none or an unknown one. */

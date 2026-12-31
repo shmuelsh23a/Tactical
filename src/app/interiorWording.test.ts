@@ -66,6 +66,7 @@ describe("a fight inside a building, in Hebrew", () => {
     expect(describeInteriorPlan({ holdStoreys: [0, 1], atWindows: false, expects: "above", fallBack: false })).toBe(
       "מחזיק בקרקע, קומה 1 · בעומק החדרים · מצפה לתקיפה מלמעלה · מחזיק עד הסוף",
     );
+    expect(describeInteriorPlan({ holdStoreys: [-1, 0] })).toBe("מחזיק בהמרתף, קרקע"); // decision 137, question 16
     expect(describeInteriorPlan({})).toBe("כברירת המחדל");
     expect(reasonHe("no way in from the roof")).not.toBe("no way in from the roof"); // worded, not raw
   });

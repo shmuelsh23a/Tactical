@@ -1,0 +1,186 @@
+{
+  "slug": "yokneamBasement",
+  "title": "יקנעם — הבית שמעל המנהרה",
+  "brief": "כחול: מחלקה מטהרת את הבית שבקצה המערבי של יקנעם עילית, בלי סיוע אש. אדום: כיתה מחזיקה בבית; מתחתיו מרתף, וממנו מנהרה מערבה אל הוואדי. לפני הקרב כל צד מתכנן את משימתו.",
+  "briefing": {
+    "terrain": "הבית שבקצה המערבי של יקנעם עילית: שתי קומות ומדרגות ביניהן, כ־130 מ\"ר. ממערב לו שטח פתוח של 250 מ' ויותר; ממזרח לו בתי השכונה, במרחק של עשרים מטרים ומעלה. מתחת לבית מרתף, ומהמרתף מנהרה צרה מערבה, כ־70 מ', אל פתח בוואדי.",
+    "BLUE": {
+      "enemy": "כוח בסדר גודל כיתה, צבא סדיר, מחזיק בבית, ככל הנראה עם פניו אל השטח הפתוח במערב. האויב צפוי להגן מתוך הבית, חדר אחר חדר, ולא לצאת ממנו. ייתכן שתגיע לו תגבורת. לפי המודיעין ייתכן שמתחת לבית מרתף שממנו יוצאת מנהרה; פתחיה לא ידועים.",
+      "higher": "הפלוגה תטהר את השוליים המערביים של השכונה; המחלקה תטהר את הבית שבקצה. כוחות הפלוגה האחרים בבתים שממזרח. אין סיוע אש.",
+      "intent": "לשלול מהאויב את התצפית מהשכונה על השטח הפתוח. מצב סיום: הבית מטוהר ובידינו.",
+      "mission": "המחלקה תתקוף ותטהר את הבית שבקצה המערבי של יקנעם עילית, כדי לשלול מהאויב את התצפית על השטח הפתוח שממערב."
+    },
+    "RED": {
+      "enemy": "כוח בסדר גודל מחלקה, חי\"ר בלבד, בלי סיוע אש, ככל הנראה כבר בשכונה, בבתים שממזרח לבית.",
+      "higher": "המחלקה תחזיק בשוליים המערביים של השכונה; הכיתה תחזיק בבית שבקצה.",
+      "intent": "לשמור על התצפית מהבית על השטח הפתוח. מצב סיום: הבית בידינו עם תום הזמן. המנהרה מהמרתף היא דרך הנסיגה, אם יאלץ הבית לפול.",
+      "mission": "הכיתה תגן על הבית שבקצה המערבי של השכונה, כדי לשמור על התצפית על השטח הפתוח."
+    }
+  },
+  "attackers": [
+    "BLUE"
+  ],
+  "seed": 2044,
+  "timeLimit": 90,
+  "trackIntel": true,
+  "enforceC2": true,
+  "morale": true,
+  "commandEchelon": {
+    "BLUE": "platoon",
+    "RED": "platoon"
+  },
+  "window": {
+    "lat": 32.645,
+    "lon": 35.085,
+    "width": 900,
+    "height": 800,
+    "spacing": 10,
+    "place": "The southern edge of Yokneam Illit on Ramat Menashe (יקנעם עילית, רמת מנשה): the town's houses on the hill in the south-east, Route 6 (כביש 6) in the west, low ground to the north.",
+    "heightfield": "ramatMenashe",
+    "objects": "ramatMenasheObjects",
+    "constant": "RAMAT_MENASHE"
+  },
+  "about": [
+    "The house at the edge of Yokneam (yokneamHouse) with a basement under it",
+    "(decision 137, questions 15 (c) and 16 (a); the author's ruling: \"A real",
+    "storey of the house\"): a RED tunnel comes up in it, so the house has one",
+    "storey more, under the ground floor, cleared by the house drill like any",
+    "other, last; its defenders may withdraw down the portal into the tunnel.",
+    "The tunnel runs about 70 m west from the house, under the open ground, to a",
+    "portal in the gully. Neither portal is known to BLUE.",
+    "",
+    "Everything else is yokneamHouse's. ⚠️ Ours: the tunnel's course and its",
+    "portals, and the seed."
+  ],
+  "forces": [
+    {
+      "id": "BLUE-1-HQ",
+      "name": "חפ\"ק מחלקה",
+      "side": "BLUE",
+      "kind": "command",
+      "echelon": "platoon",
+      "personnel": 3,
+      "at": [
+        419,
+        551
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-1",
+      "name": "כיתה 1",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        557
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-2",
+      "name": "כיתה 2",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        569
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-3",
+      "name": "כיתה 3",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        407,
+        584
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "RED-A-1",
+      "name": "כיתה 1/1/ב'",
+      "side": "RED",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        381,
+        562
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      },
+      "facing": 180,
+      "baseCover": "full"
+    }
+  ],
+  "charges": [],
+  "tunnels": [
+    {
+      "id": "t1",
+      "side": "RED",
+      "legs": [
+        {
+          "points": [
+            [
+              386,
+              561
+            ],
+            [
+              360,
+              561
+            ],
+            [
+              360,
+              570
+            ],
+            [
+              318,
+              570
+            ]
+          ],
+          "mobility": "semiRestricted",
+          "widthM": 1
+        }
+      ],
+      "portals": [
+        {
+          "id": "cellar",
+          "at": [
+            386,
+            561
+          ]
+        },
+        {
+          "id": "gully",
+          "at": [
+            318,
+            570
+          ]
+        }
+      ]
+    }
+  ]
+}

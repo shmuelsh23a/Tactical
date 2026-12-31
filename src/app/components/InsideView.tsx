@@ -128,22 +128,23 @@ function InsideScreen(props: {
   };
   const zoomBy = (factor: number, at = { x: view.x + view.w / 2, y: view.y + planViewH(view) / 2 }) => setView((v) => zoomedPlanView(v, at, factor, boxRef.current));
   // Side by side, right to left as the page reads: the ground floor on the right.
-  const offsetX = (level: number) => (stacked ? 0 : (storeys - 1 - level) * (w + GAP));
-  const offsetY = (level: number) => (stacked ? (storeys - 1 - level) * pitch : 0);
+  const offsetX = (k: number) => (stacked ? 0 : (storeys - 1 - k) * (w + GAP));
+  const offsetY = (k: number) => (stacked ? (storeys - 1 - k) * pitch : 0);
 
   // The plan's cells, drawn again only when what is known or cleared changes, not every second of the playback.
   const knownKey = [...known].sort().join(",");
   const clearedKey = JSON.stringify(frame?.cleared ?? []);
   const cellLayer = useMemo(
     () =>
-      plan.storeys.map((s) =>
+      // By the storey's place in the plan, not its level: a basement is the first, level -1 (decision 137, question 15).
+      plan.storeys.map((s, k) =>
         Array.from(s.cells, (kind, i) => {
           if (kind === CELL_KIND.outside) return null;
-          const shown = cellKnown(plan, s.level, i, known, !attacking);
+          const shown = cellKnown(plan, k, i, known, !attacking);
           // Below, nothing at all where the reader knows nothing: a fill would show the plan's extent.
           if (!shown && tunnel) return null;
           const room = s.roomOf[i]!;
-          const isCleared = room >= 0 && !!frame?.cleared[s.level]?.includes(room);
+          const isCleared = room >= 0 && !!frame?.cleared[k]?.includes(room);
           const cls = !shown
             ? "unknown"
             : kind === CELL_KIND.wall
@@ -238,21 +239,28 @@ function InsideScreen(props: {
             }
           : {})}
       >
-        {plan.storeys.map((s) => (
-          <g key={s.level} transform={`translate(${offsetX(s.level)} ${offsetY(s.level)})`}>
+        {plan.storeys.map((s, k) => (
+          <g key={k} transform={`translate(${offsetX(k)} ${offsetY(k)})`}>
             {!tunnel && (
               <text x={w / 2} y={h + 1.6} className="inside-storey" textAnchor="middle">
                 {storeyHe(s.level)}
               </text>
             )}
-            {cellLayer[s.level]}
+            {cellLayer[k]}
+            {/* A basement's way down into the tunnel (decision 137, question 15): the defender's always, the attacker's once he knows its room. */}
+            {plan.basement && k === 0 && cellKnown(plan, 0, plan.basement.portal, known, !attacking) && (
+              <g className="inside-portal">
+                <title>פתח המנהרה</title>
+                <circle cx={cx(plan.basement.portal)} cy={cy(plan.basement.portal)} r={0.9} />
+              </g>
+            )}
             {grenades
-              .filter((g) => g.storey === s.level)
+              .filter((g) => g.storey === k)
               .map((g, k) => (
                 <circle key={`g${k}`} cx={g.x} cy={g.y} r={1.6} className="inside-grenade" />
               ))}
             {shots
-              .filter((sh) => manAt.get(sh.from)?.storey === s.level)
+              .filter((sh) => manAt.get(sh.from)?.storey === k)
               .map((sh, k) => {
                 const a = manAt.get(sh.from)!, b = manAt.get(sh.at)!;
                 // Fire from a man the reader cannot see comes from the dark: drawn only at its end.
@@ -264,7 +272,7 @@ function InsideScreen(props: {
                 );
               })}
             {men
-              .filter((m) => m.storey === s.level && m.state !== "waiting" && m.state !== "withdrew")
+              .filter((m) => m.storey === k && m.state !== "waiting" && m.state !== "withdrew")
               .map((m) =>
                 m.side === reader ? (
                   <g key={m.id} transform={`translate(${cx(m.cell)} ${cy(m.cell)})`} className={`inside-man ${m.side === "BLUE" ? "blue" : "red"}${m.state === "in" ? "" : " down"}${m.broken ? " broken" : ""}`}>

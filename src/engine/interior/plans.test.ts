@@ -44,7 +44,9 @@ describe("plans inside, as data (decision 101)", () => {
   it("takes an order, not a soldier's place, and refuses one it cannot carry out", () => {
     const { g } = battle(1);
     g.addUnit(makeVehicle("B-T", "BLUE", { x: 0, y: 0 }));
-    expect(() => g.setInteriorPlan("R-1", { holdStoreys: [-1] })).toThrow();
+    expect(() => g.setInteriorPlan("R-1", { holdStoreys: [-2] })).toThrow();
+    expect(() => g.setInteriorPlan("R-1", { holdStoreys: [1.5] })).toThrow();
+    expect(() => g.setInteriorPlan("R-1", { holdStoreys: [-1, 0] })).not.toThrow(); // -1: a basement (decision 137, question 16)
     expect(() => g.setInteriorPlan("R-1", { holdStoreys: [] })).toThrow();
     expect(() => g.setInteriorPlan("B-T", { entry: "top" })).toThrow();
     expect(() => g.setInteriorPlan("B-1", { entry: "top", grenades: false })).not.toThrow();

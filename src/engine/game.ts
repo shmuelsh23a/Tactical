@@ -10,7 +10,7 @@ import {
   segmentIntersectsCircle,
   type Point,
 } from "./geometry.js";
-import { FACINGS } from "./interior/floorPlan.js";
+import { FACINGS, groundOf } from "./interior/floorPlan.js";
 import { alongRoute, tunnelRoute, type TunnelRoute } from "./interior/tunnel.js";
 import { BUNKER, TUNNEL_MOVE } from "./data/interior.js";
 import type {
@@ -1456,7 +1456,8 @@ export class Game {
    * the gait's chance for a hidden charge — 30% at a walk, 5% at a run — as
    * the mover's eyes make it (`detectByMovement`'s rule for a charge). ⚠️ Ours,
    * the figures for a portal. Draws only for a portal in reach, so a map
-   * without tunnels draws as before.
+   * without tunnels draws as before. Not a portal in a house's basement
+   * (question 15): under the house, it is found by clearing the house.
    */
   private findPortals(unit: Unit, from: Point, gait: MovementMode): PortalRef[] {
     const found: PortalRef[] = [];
@@ -1468,6 +1469,7 @@ export class Game {
       for (const p of t.portals) {
         const ref = { tunnelId: t.id, portalId: p.id };
         if (this.knowsPortal(unit.side, ref)) continue;
+        if (this.underAHouse(p.at)) continue;
         const near = sweeping ? segmentIntersectsCircle(from, unit.position, p.at, reach) : distance(unit.position, p.at) <= reach;
         if (!near) continue;
         if (this.rng.chance(Math.min(1, profile.hiddenDetectChance * eyesFactor(unit) * this.alertness(unit)))) {
@@ -1477,6 +1479,11 @@ export class Game {
       }
     }
     return found;
+  }
+
+  /** Whether a point is under a house, where a portal opens into its basement (decision 137, question 15 (c)). */
+  private underAHouse(at: Point): boolean {
+    return this.terrain.objects.some((o) => o.kind === "building" && !o.bunker && o.footprint.shape === "polygon" && pointInPolygon(at, o.footprint.points));
   }
 
   /** A side comes to know a portal: found, or cleared its way to (questions 3, 4). Derived, never journalled. */
@@ -3775,7 +3782,7 @@ export class Game {
     if (unit.kind === "vehicle") throw new Error(`${unitId} does not fight inside buildings`);
     if (plan.entry !== undefined && plan.entry !== "door" && plan.entry !== "top" && plan.entry !== "stair") throw new Error(`no such way in: ${String(plan.entry)}`);
     if (plan.expects !== undefined && plan.expects !== "below" && plan.expects !== "above") throw new Error(`no such direction: ${String(plan.expects)}`);
-    if (plan.holdStoreys !== undefined && !(Array.isArray(plan.holdStoreys) && plan.holdStoreys.length > 0 && plan.holdStoreys.every((k) => Number.isInteger(k) && k >= 0))) throw new Error("storeys are counted from 0, the ground floor");
+    if (plan.holdStoreys !== undefined && !(Array.isArray(plan.holdStoreys) && plan.holdStoreys.length > 0 && plan.holdStoreys.every((k) => Number.isInteger(k) && k >= -1))) throw new Error("storeys are counted from 0, the ground floor, and -1 a basement");
     this.interior.setOrder(unitId, plan, this.turn);
     this.journal({ kind: "setInteriorPlan", unitId, plan: cloneForRecord(plan) });
   }
@@ -4496,7 +4503,7 @@ export class Game {
       // From the roof, as planned (decision 101): only down a house's stairs.
       if (fighting === undefined && this.interior.orderFor(attackerId)?.entry === "top") {
         const floors = this.interior.plan(this, inside);
-        if (!floors.stairwell || floors.storeys.length < 2) return { ...this.noAssault(attackerId, defenderId), reason: INTERIOR_REFUSAL.noWayFromRoof };
+        if (!floors.stairwell || floors.storeys.length - groundOf(floors) < 2) return { ...this.noAssault(attackerId, defenderId), reason: INTERIOR_REFUSAL.noWayFromRoof };
       }
       // The way to the door is the assault's last bound: it must be within the assault's reach.
       if (distance(attacker.position, door) > ASSAULT_RANGE_M) return { ...this.noAssault(attackerId, defenderId), reason: "out of range" };

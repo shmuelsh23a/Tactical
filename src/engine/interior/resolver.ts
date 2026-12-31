@@ -5,7 +5,7 @@ import { UNREADY } from "../data/directFire.js";
 import { CLOSE_QUARTERS, TUNNEL_BLAST, TUNNEL_DARK, TUNNEL_DRILL, TUNNEL_TRAPS } from "../data/interior.js";
 import { MOVEMENT_PROFILES } from "../data/movement.js";
 import { ENCLOSED_BLAST_FACTOR } from "../data/structures.js";
-import { CELL_KIND, type FloorPlan } from "./floorPlan.js";
+import { CELL_KIND, groundOf, type FloorPlan } from "./floorPlan.js";
 
 /**
  * The fight inside a building, soldier by soldier (README, rules decision
@@ -61,6 +61,8 @@ export interface InteriorSoldier {
   aim?: { target: string; since: number };
   /** A defender who fell back out of the building (decision 96's top-down ruling): gone from this fight, not hit. */
   withdrew?: boolean;
+  /** Withdrew down a basement's portal, into the tunnel under the house (decision 137, question 15), not out of its door. */
+  down?: boolean;
   /** An attacker not yet in — on the roof, waiting for the hatch: neither seen nor seeing. */
   waiting?: boolean;
   /** Caught unready until this second: an enemy came in by a way he was not watching (decision 85's figures). */
@@ -161,6 +163,12 @@ export interface InteriorFightInput {
   defenderExpects?: "below" | "above";
   /** Fall back from a room whose neighbour is taken (the default), or hold to the last. */
   defenderFallback?: "fallBack" | "hold";
+  /**
+   * The basement's portal is a way out for the defender (decision 137,
+   * question 15): his side's tunnel, and not sealed. Without it a man in
+   * the basement with no room left fights where he stands.
+   */
+  basementOpen?: boolean;
   attackerSide?: Side;
   /** Decision 104: a defender not holding goes back into a room beside his that the attacker took and has left. */
   defenderRetakes?: boolean;
@@ -344,6 +352,8 @@ export function woundSoldier(m: InteriorSoldier, rng: Rng, cause: "smallArms" | 
  */
 export class InteriorFight {
   readonly plan: FloorPlan;
+  /** The ground floor's index in the plan's storeys: 1 under a basement, else 0 (decision 137, question 15). */
+  private readonly ground: number;
   readonly soldiers: InteriorSoldier[] = [];
   readonly cleared: Uint8Array[];
   private readonly teams: Team[] = [];
@@ -373,6 +383,7 @@ export class InteriorFight {
   private readonly watched = new Map<string, number[]>();
   private readonly defenderSide: Side;
   private readonly retakes: boolean;
+  private readonly basementOpen: boolean;
   private retaken = 0;
   /** Per storey, how many times a room on it changed hands: what a defender looks at to see whether anything is new. */
   private readonly changes: number[];
@@ -389,15 +400,17 @@ export class InteriorFight {
 
   constructor(input: InteriorFightInput, rng: Rng) {
     this.plan = input.plan;
+    this.ground = groundOf(input.plan);
     this.rng = rng;
     this.ammo = input.ammo;
     this.attackerSide = input.attackerSide ?? "BLUE";
     const defenderSide: Side = this.attackerSide === "BLUE" ? "RED" : "BLUE";
     this.defenderSide = defenderSide;
     this.retakes = input.defenderRetakes ?? false;
+    this.basementOpen = (input.basementOpen ?? false) && input.plan.basement !== undefined;
     this.entry = input.attack.entry;
     this.breach = input.attack.breach;
-    if (this.breach !== undefined && this.plan.storeys[0]!.cells[this.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
+    if (this.breach !== undefined && this.plan.storeys[this.ground]!.cells[this.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
     this.grenadesPlanned = input.attack.grenades;
     this.apertureLeft = input.attack.aperture === true;
     if (this.plan.underground) {
@@ -418,9 +431,14 @@ export class InteriorFight {
     this.roomsCutOff = cutOff;
     const top = this.plan.storeys.length - 1;
     this.order = [];
-    for (let k = 0; k <= top; k++) this.order.push(this.entry === "door" ? k : top - k);
+    const g = this.ground;
+    for (let k = g; k <= top; k++) this.order.push(this.entry === "door" ? k : top - (k - g));
+    // A basement last, whichever way in (⚠️ ours: the house drill says nothing of one; going down is the
+    // way the drill prefers to clear, and the cellar is the "underground route" to the house the
+    // followthrough secures, TC 3-21.76 (2025), para A-11).
+    for (let k = g - 1; k >= 0; k--) this.order.push(k);
     // By the inside stairs: the way to the stairs on the ground floor first, then the top down.
-    if (this.entry === "stair" && top === 0) throw new Error("InteriorFight: a climb by the inside stairs needs a storey above");
+    if (this.entry === "stair" && top === g) throw new Error("InteriorFight: a climb by the inside stairs needs a storey above");
 
     // The defenders where their plan puts them.
     for (const post of input.defence) {
@@ -438,7 +456,7 @@ export class InteriorFight {
     if (this.breach !== undefined && input.attack.blast && this.entry !== "top") this.stunBehind(this.breach);
     // The attackers at their way in: outside the front door, or at the head of the stairs.
     const start = this.entryCell();
-    const firstStorey = this.entry === "stair" ? 0 : this.order[0]!;
+    const firstStorey = this.entry === "stair" ? this.ground : this.order[0]!;
     input.attack.teams.forEach((ids, k) => {
       const members = ids.map((id) => {
         const m = this.man(id, this.attackerSide, firstStorey, start, false);
@@ -552,13 +570,13 @@ export class InteriorFight {
     const inside = (door: number) => this.around(door).find((j) => p.roomOf[j] === room);
     const st = this.plan.stairwell;
     // The climb by the inside stairs holds the stair foot first: the open lane (C-110; decision 124).
-    if (st && this.entry === "stair" && storey === 0 && this.stairRoom(0) === room && this.cleared.some((c, k) => k > 0 && !c.every((v) => v === 1))) return st.y * this.plan.width + st.x;
+    if (st && this.entry === "stair" && storey === this.ground && this.stairRoom(this.ground) === room && this.cleared.some((c, k) => k > this.ground && !c.every((v) => v === 1))) return st.y * this.plan.width + st.x;
     for (let i = 0; i < p.cells.length; i++) {
       if (p.cells[i] !== DOOR) continue;
       const [a, b] = this.sidesOf(storey, i);
       const other = a === room ? b : b === room ? a : undefined;
       if (other === undefined) continue;
-      const open = other === OUT_OF_DOORS ? storey === 0 : other >= 0 && !cleared[other] && !p.cutOff.includes(other);
+      const open = other === OUT_OF_DOORS ? storey === this.ground : other >= 0 && !cleared[other] && !p.cutOff.includes(other);
       if (open) {
         const c = inside(i);
         if (c !== undefined) return c;
@@ -669,7 +687,7 @@ export class InteriorFight {
     const walk = MOVEMENT_PROFILES.normal, w = this.plan.width, cellM = this.plan.cellM;
     for (const trap of this.trapsLeft) {
       for (const m of this.soldiers) {
-        if (trap.found || m.side !== this.attackerSide || !this.active(m) || m.waiting || m.storey !== 0) continue;
+        if (trap.found || m.side !== this.attackerSide || !this.active(m) || m.waiting || m.storey !== this.ground) continue;
         if (m.cell === trap.cell || this.around(trap.cell).includes(m.cell)) { // underfoot: a passage a metre wide is two cells
           trap.found = true; // gone off: no longer there to find
           this.trapsFired++;
@@ -747,7 +765,7 @@ export class InteriorFight {
     const p = this.plan, w = p.width, cells = p.storeys[storey]!.cells;
     const n = cells.length;
     const sources: number[] = [];
-    if (!stairs && storey === 0 && this.expects === "below") sources.push(...p.outsideDoors);
+    if (!stairs && storey === this.ground && this.expects === "below") sources.push(...p.outsideDoors);
     else if (p.stairwell) for (let y = p.stairwell.y; y < p.stairwell.y + p.stairwell.h; y++)
       for (let x = p.stairwell.x; x < p.stairwell.x + p.stairwell.w; x++) sources.push(y * w + x);
     if (sources.length === 0) sources.push(...p.outsideDoors);
@@ -817,17 +835,17 @@ export class InteriorFight {
 
   /** The street cell outside a ground-floor way through the wall. */
   private streetSide(door: number): number {
-    const cells = this.plan.storeys[0]!.cells;
+    const cells = this.plan.storeys[this.ground]!.cells;
     for (const j of this.around(door)) if (cells[j] === OUTSIDE) return j;
     return door;
   }
 
   /** A breach's blast (decision 124, the author: "a grenade's stun in that room"): the defenders in the room behind the wall. */
   private stunBehind(breach: number): void {
-    const p0 = this.plan.storeys[0]!;
+    const p0 = this.plan.storeys[this.ground]!;
     const behind = this.around(breach).map((j) => p0.roomOf[j]!).find((r) => r >= 0);
     for (const m of this.soldiers) {
-      if (m.side === this.defenderSide && !m.out && !m.withdrew && m.storey === 0 && p0.roomOf[m.cell] === behind) m.stunnedUntil = Math.max(m.stunnedUntil, this.second + CLOSE_QUARTERS.stunSeconds);
+      if (m.side === this.defenderSide && !m.out && !m.withdrew && m.storey === this.ground && p0.roomOf[m.cell] === behind) m.stunnedUntil = Math.max(m.stunnedUntil, this.second + CLOSE_QUARTERS.stunSeconds);
     }
   }
 
@@ -962,11 +980,11 @@ export class InteriorFight {
     // retaken), the team takes back the way first.
     const climb = this.climbing(team);
     const s0 = this.plan.stairwell;
-    const upNow = climb && s0 !== null && this.cleared[0]![this.stairRoom(0)] === 1
-      && this.distances(0, s0.y * this.plan.width + s0.x, -1, team.side)[leader.cell]! >= 0;
+    const upNow = climb && s0 !== null && this.cleared[this.ground]![this.stairRoom(this.ground)] === 1
+      && this.distances(this.ground, s0.y * this.plan.width + s0.x, -1, team.side)[leader.cell]! >= 0;
     // Through held ground only, so the way to the door is the way the team can walk.
     const field = this.distances(storey, leader.cell, -1, team.side);
-    const toStairs0 = climb ? this.stairsField(0) : undefined;
+    const toStairs0 = climb ? this.stairsField(this.ground) : undefined;
     let best = -1, bestRoom = -1, bestD = Infinity, bestNear = Infinity;
     for (let i = 0; i < plan.cells.length; i++) {
       if (plan.cells[i] !== DOOR) continue;
@@ -975,7 +993,7 @@ export class InteriorFight {
         if (room === undefined || held === undefined || room < 0) continue;
         // Climbing, the way to the stairs is one: a room on it another team is taking is waited for, not gone round.
         if (!this.toTake(team, storey, room) || (!climb && claimed.has(room))) continue;
-        if (!(held === OUT_OF_DOORS ? storey === 0 : this.holdsRoom(team.side, storey, held))) continue;
+        if (!(held === OUT_OF_DOORS ? storey === this.ground : this.holdsRoom(team.side, storey, held))) continue;
         const d = field[i]!;
         if (d < 0) continue;
         const near = toStairs0 ? toStairs0[i]! : 0;
@@ -988,7 +1006,7 @@ export class InteriorFight {
     let next: number | undefined;
     if (team.side === this.attackerSide && climb) {
       if (!upNow) return; // another team is taking the way to the stairs: wait for it
-      next = this.order.find((k) => k > 0 && !this.cleared[k]!.every((v) => v === 1));
+      next = this.order.find((k) => k > this.ground && !this.cleared[k]!.every((v) => v === 1));
     } else if (team.side === this.attackerSide) {
       if (!this.cleared[storey]!.every((v) => v === 1)) return; // another team's rooms open the way: wait for them
       next = this.order[this.order.indexOf(storey) + 1];
@@ -1051,8 +1069,8 @@ export class InteriorFight {
     const down = to < from;
     // The climb by the inside stairs (decision 124): the security men stay
     // and hold the stair foot, C-110's "open lane to resupply and reinforce".
-    if (this.entry === "stair" && from === 0 && !down && team.side === this.attackerSide) {
-      for (const m of (team.trail ?? []).filter((x) => this.active(x) && x.storey === 0)) m.post = { storey: 0, cell: stairs };
+    if (this.entry === "stair" && from === this.ground && !down && team.side === this.attackerSide) {
+      for (const m of (team.trail ?? []).filter((x) => this.active(x) && x.storey === this.ground)) m.post = { storey: this.ground, cell: stairs };
       team.trail = (team.trail ?? []).filter((x) => !x.post);
     }
     for (const m of [...men, ...(team.trail ?? []).filter((x) => this.active(x) && x.storey === from)]) { m.storey = to; m.cell = stairs; m.aim = undefined; m.fromAbove = down; }
@@ -1311,7 +1329,7 @@ export class InteriorFight {
     const may = (j: number) => {
       const k = cells[j];
       if (k === DOOR) return true;
-      if (k === OUTSIDE) return storey === 0;
+      if (k === OUTSIDE) return storey === this.ground;
       if (k !== FLOOR && k !== STAIR) return false;
       const r = roomOf[j]!;
       return r === room || (r >= 0 && this.holdsRoom(side, storey, r));
@@ -1543,7 +1561,7 @@ export class InteriorFight {
       }
       this.defenderWalk(m, m.retreat.goal);
       if (m.cell !== m.retreat.goal) return;
-      if (m.retreat.kind === "out") { m.withdrew = true; m.aim = undefined; return; }
+      if (m.retreat.kind === "out") { m.withdrew = true; m.aim = undefined; if (m.storey < this.ground) m.down = true; return; }
       if (m.retreat.kind === "stairs") {
         m.retreat = { ...m.retreat, offStairs: this.second + (this.downward ? CLOSE_QUARTERS.stairDownSeconds : CLOSE_QUARTERS.stairUpSeconds) };
         m.waiting = true; // on the flight: out of sight of both storeys
@@ -1576,12 +1594,20 @@ export class InteriorFight {
     const top = this.plan.storeys.length - 1;
     const away = this.downward ? -1 : 1;
     const s = this.plan.stairwell;
-    if (away < 0 && m.storey === 0) {
+    // In a basement (decision 137, question 15): his way out is down its portal into the tunnel,
+    // whichever way the attack comes (⚠️ ours, that he takes it once pressed with no room left).
+    if (m.storey < this.ground) {
+      const portal = this.plan.basement!.portal;
+      if (this.basementOpen && reach[portal]! >= 0) this.setRetreat(m, portal, "out", taken);
+      else m.lookedAt = taken;
+      return;
+    }
+    if (away < 0 && m.storey === this.ground) {
       const door = this.plan.outsideDoors.find((d) => reach[d]! >= 0);
       if (door !== undefined) this.setRetreat(m, door, "out", taken);
       return; // no way out now: he looks again next second
     }
-    if (!s || m.storey + away < 0 || m.storey + away > top) { m.lookedAt = taken; return; } // cornered: he fights where he stands
+    if (!s || m.storey + away < this.ground || m.storey + away > top) { m.lookedAt = taken; return; } // cornered: he fights where he stands
     const stairs = s.y * this.plan.width + s.x;
     if (reach[stairs]! >= 0) this.setRetreat(m, stairs, "stairs", taken);
   }
@@ -1753,7 +1779,7 @@ export class InteriorFight {
     const s = this.plan.stairwell;
     if (this.entry !== "stair" || !s) return false;
     const foot = s.y * this.plan.width + s.x;
-    return this.soldiers.some((m) => m.side === this.attackerSide && this.active(m) && m.storey === 0 && m.post?.storey === 0 && m.post.cell === foot);
+    return this.soldiers.some((m) => m.side === this.attackerSide && this.active(m) && m.storey === this.ground && m.post?.storey === this.ground && m.post.cell === foot);
   }
 
   /**
@@ -1771,8 +1797,8 @@ export class InteriorFight {
 
   /** An attacking team on the ground floor before the climb by the inside stairs: some storey above is not cleared yet. */
   private climbing(team: Team): boolean {
-    return this.entry === "stair" && team.side === this.attackerSide && team.storey === 0
-      && this.order.some((k) => k > 0 && !this.cleared[k]!.every((v) => v === 1));
+    return this.entry === "stair" && team.side === this.attackerSide && team.storey === this.ground
+      && this.order.some((k) => k > this.ground && !this.cleared[k]!.every((v) => v === 1));
   }
 
   /** The teams these men are in throw a grenade into each room first, or not: their force's plan (decision 101). */
@@ -1837,13 +1863,13 @@ export class InteriorFight {
   join(teams: readonly string[][], security: readonly string[] = [], by?: { breach: number; blast: boolean }): void {
     if (this.finished) throw new Error("InteriorFight: the fight is over");
     if (this.entry === "top") throw new Error("InteriorFight: a fight entered from the roof is not joined");
-    if (by && this.plan.storeys[0]!.cells[by.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
+    if (by && this.plan.storeys[this.ground]!.cells[by.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
     const squad = this.squadsIn++;
     if (by?.blast) this.stunBehind(by.breach);
     const start = by ? this.streetSide(by.breach) : this.entryCell();
     for (const ids of teams) {
       const members = ids.map((id) => this.comeIn(id, 0, start));
-      this.teams.push({ side: this.attackerSide, members, storey: 0, phase: "pick", room: -1, approach: -1, points: [], until: 0, entered: 0, searching: false, contact: false, halted: 0, grenades: this.grenadesPlanned, squad });
+      this.teams.push({ side: this.attackerSide, members, storey: this.ground, phase: "pick", room: -1, approach: -1, points: [], until: 0, entered: 0, searching: false, contact: false, halted: 0, grenades: this.grenadesPlanned, squad });
     }
     // Its leader and odd men come in behind the first of its new teams (drill audit, I5).
     this.addTrail(security, 0, start, teams.length ? this.teams[this.teams.length - teams.length] : undefined);
@@ -1866,7 +1892,7 @@ export class InteriorFight {
         const back = this.soldiers.find((x) => x.id === id);
         if (back) {
           if (back.side === this.attackerSide || !back.withdrew || back.out) throw new Error(`InteriorFight: ${id} is already in the fight`);
-          Object.assign(back, { withdrew: false, waiting: false, storey: 0, cell: start, fromAbove: false, counter: true, prepared: false });
+          Object.assign(back, { withdrew: false, waiting: false, storey: this.ground, cell: start, fromAbove: false, counter: true, prepared: false });
           if (this.ammo) back.grenades = this.ammo.grenadesOf(id); // what he has now (decision 127)
           back.aim = undefined;
           back.retreat = undefined;
@@ -1880,7 +1906,7 @@ export class InteriorFight {
         this.soldiers.push(m);
         return m;
       });
-      this.teams.push({ side: this.defenderSide, members, storey: 0, phase: "pick", room: -1, approach: -1, points: [], until: 0, entered: 0, searching: false, contact: false, halted: 0, grenades: true });
+      this.teams.push({ side: this.defenderSide, members, storey: this.ground, phase: "pick", room: -1, approach: -1, points: [], until: 0, entered: 0, searching: false, contact: false, halted: 0, grenades: true });
     }
     this.lastProgress = Math.max(this.lastProgress, this.second);
   }
@@ -1953,7 +1979,7 @@ export class InteriorFight {
   /** The men in the street outside: attackers not yet through the door, and defenders who fell back out of it. */
   inStreet(): string[] {
     return this.soldiers
-      .filter((m) => !m.out && (m.withdrew ? m.side !== this.attackerSide : this.active(m) && m.storey === 0 && this.plan.storeys[0]!.cells[m.cell] === OUTSIDE))
+      .filter((m) => !m.out && (m.withdrew ? m.side !== this.attackerSide : this.active(m) && m.storey === this.ground && this.plan.storeys[this.ground]!.cells[m.cell] === OUTSIDE))
       .map((m) => m.id);
   }
 

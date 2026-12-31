@@ -59,7 +59,7 @@ export interface Room {
 
 /** One storey's plan, on the building's grid. */
 export interface Storey {
-  /** 0 is the ground floor. */
+  /** 0 is the ground floor; -1 a basement (decision 137, question 15), which comes first in `storeys`. */
   level: number;
   /** `CELL_KIND` per cell, row by row (`y * width + x`). */
   cells: Uint8Array;
@@ -105,6 +105,18 @@ export interface FloorPlan {
   outsideDoors: number[];
   /** Set when the plan is a tunnel's (decision 137); absent for a building. */
   underground?: Underground;
+  /**
+   * A basement (decision 137, question 15 (c); the author, 2026-12-31: "a
+   * real storey of the house"): `storeys[0]`, under the ground floor, where a
+   * tunnel's portal lies in the house. `portal` is its cell there, the way
+   * down into the tunnel. Absent for a house with none.
+   */
+  basement?: { tunnelId: string; portalId: string; side: Side; portal: number };
+}
+
+/** The index in `storeys` of the ground floor: 1 under a basement, else 0. */
+export function groundOf(plan: FloorPlan): number {
+  return plan.basement ? 1 : 0;
 }
 
 /** What a tunnel's plan adds to a building's (interior/tunnel.ts). */
@@ -141,7 +153,7 @@ function isRoomCell(kind: number): boolean {
  * Build the plan of a building. Throws for anything that is not a building
  * with a polygon footprint: that is a caller's mistake, not a game state.
  */
-export function generateFloorPlan(building: MapObject, gameSeed: number): FloorPlan {
+export function generateFloorPlan(building: MapObject, gameSeed: number, opts: { basement?: { tunnelId: string; portalId: string; side: Side; at: Point } } = {}): FloorPlan {
   if (building.kind !== "building") throw new Error(`generateFloorPlan: ${building.id} is a ${building.kind}, not a building`);
   if (building.footprint.shape !== "polygon") throw new Error(`generateFloorPlan: ${building.id} has no polygon footprint`);
   const rng = new Rng(floorPlanSeed(gameSeed, building.id));
@@ -190,7 +202,9 @@ export function generateFloorPlan(building: MapObject, gameSeed: number): FloorP
   // The stairwell, where a building has more than one storey.
   let storeys = buildingStoreys(building);
   let stairwell: Stairwell | null = null;
-  if (storeys > 1) {
+  // A basement needs stairs down to it, in a house of one storey too (⚠️ ours: in one with no room for
+  // a stairwell, there is no basement, and the portal opens on the ground floor).
+  if (storeys > 1 || opts.basement) {
     stairwell = placeStairwell(base, width, height, rng);
     if (stairwell === null) storeys = 1;
   }
@@ -220,6 +234,33 @@ export function generateFloorPlan(building: MapObject, gameSeed: number): FloorP
     for (let r = 0; r < count; r++) if (!reached[r]) cutOff.push(r);
     glaze(cells, width, height, outsideWall, rng);
     plans.push({ level, cells, roomOf, rooms: describeRooms(roomOf, count, stairwell, width, cell), cutOff });
+  }
+  // The basement, drawn after the house above so that a house's storeys are the same with one or without.
+  // Its rooms are cut as any storey's; it has no door out and no windows (⚠️ ours), only its stairs and
+  // the portal: the floor cell nearest it.
+  if (opts.basement && stairwell) {
+    const cells = base.slice();
+    for (let y = stairwell.y; y < stairwell.y + stairwell.h; y++)
+      for (let x = stairwell.x; x < stairwell.x + stairwell.w; x++) cells[y * width + x] = STAIR;
+    cutRooms(cells, width, height, stairwell, rng);
+    const { roomOf, count } = labelRooms(cells, width, height);
+    const stairRoom = roomOf[stairwell.y * width + stairwell.x]!;
+    joinRooms(cells, roomOf, count, width, height, outerWall, [stairRoom]);
+    const reached = reach(cells, roomOf, count, width, height, [stairRoom]);
+    const cutOff: number[] = [];
+    for (let r = 0; r < count; r++) if (!reached[r]) cutOff.push(r);
+    const g = toGrid(opts.basement.at);
+    const px = (g.x - corner.x) / cell, py = (g.y - corner.y) / cell;
+    let portal = -1, near = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (cells[i] !== FLOOR || cutOff.includes(roomOf[i]!)) continue;
+      const dx = (i % width) + 0.5 - px, dy = Math.floor(i / width) + 0.5 - py, d = dx * dx + dy * dy;
+      if (d < near) { near = d; portal = i; }
+    }
+    if (portal >= 0) {
+      plans.unshift({ level: -1, cells, roomOf, rooms: describeRooms(roomOf, count, stairwell, width, cell), cutOff });
+      return { buildingId: building.id, cellM: cell, origin, axis, width, height, storeys: plans, stairwell, outsideDoors, basement: { tunnelId: opts.basement.tunnelId, portalId: opts.basement.portalId, side: opts.basement.side, portal } };
+    }
   }
   return { buildingId: building.id, cellM: cell, origin, axis, width, height, storeys: plans, stairwell, outsideDoors };
 }
@@ -268,7 +309,7 @@ const FACING_VECTOR: Record<Facing, Point> = { north: { x: 0, y: -1 }, east: { x
  * unbroken stretch. Undefined where no wall faces that way.
  */
 export function breachCell(plan: FloorPlan, facing: Facing): number | undefined {
-  const cells = plan.storeys[0]!.cells, w = plan.width, h = plan.height;
+  const cells = plan.storeys[groundOf(plan)]!.cells, w = plan.width, h = plan.height;
   const f = FACING_VECTOR[facing];
   const ways = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
   // The grid way out (dx, dy) that faces nearest the face asked for, on the map.
@@ -300,7 +341,7 @@ export function breachCell(plan: FloorPlan, facing: Facing): number | undefined 
 
 /** The face a ground-floor wall or door cell looks out of: the compass way nearest its way out to the street. */
 export function facingOf(plan: FloorPlan, cell: number): Facing | undefined {
-  const cells = plan.storeys[0]!.cells, w = plan.width, h = plan.height;
+  const cells = plan.storeys[groundOf(plan)]!.cells, w = plan.width, h = plan.height;
   const x = cell % w, y = (cell - x) / w;
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
     const ox = x + dx, oy = y + dy;

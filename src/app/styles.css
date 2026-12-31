@@ -573,6 +573,7 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .inside-shot-in { fill: none; stroke: var(--accent); stroke-width: 0.12; }
 .inside-shot-in.hit { stroke: #ff7a59; }
 .inside-grenade { fill: rgba(251, 146, 60, 0.35); stroke: #fb923c; stroke-width: 0.15; }
+.inside-portal circle { fill: #111; stroke: #a3a3a3; stroke-width: 0.2; stroke-dasharray: 0.4 0.25; }
 .inside-play { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .inside-play input[type="range"] { flex: 1; min-width: 8rem; }
 .inside-clock { color: var(--muted); font-variant-numeric: tabular-nums; }
