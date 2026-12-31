@@ -119,3 +119,106 @@ describe("a tunnel's plan (decision 137, step 2)", () => {
     expect(["cleared", "repulsed"]).toContain(fight.result().outcome);
   });
 });
+
+describe("the passage drill (decision 137, step 3)", () => {
+  const plan = generateTunnelPlan(PROTOTYPE_TUNNEL, 7);
+  const u = plan.underground!;
+  const teams = (n: number) => Array.from({ length: Math.ceil(n / 4) }, (_, t) => Array.from({ length: Math.min(4, n - t * 4) }, (_, k) => `a${t * 4 + k + 1}`));
+  type Inside = { teams: { side: string; phase: string }[]; halt(room: number, area: number): number; pointsOfDomination(storey: number, room: number, approach: number): number[] };
+
+  it("puts the defence at the turns, the junctions and the chambers first (ATP 3-21.51, para 2-27)", () => {
+    const ground = new Set([...u.turns, ...u.junctions, ...u.chambers]);
+    for (let seed = 1; seed <= 10; seed++) {
+      const posts = defaultDefence(plan, ["d1", "d2", "d3", "d4"], new Rng(seed));
+      for (const p of posts) expect(ground.has(plan.storeys[0]!.roomOf[p.cell]!)).toBe(true);
+    }
+  });
+
+  it("clears one direction at a time: one team of the whole force going in at once (para 4-133)", () => {
+    const rng = new Rng(9002);
+    const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: teams(12) }, defence: defaultDefence(plan, ["d1", "d2"], rng) }, rng);
+    const inside = fight as unknown as Inside;
+    let most = 0;
+    while (!fight.finished) {
+      fight.tick();
+      most = Math.max(most, inside.teams.filter((t) => t.side === "BLUE" && ["stack", "enter", "consolidate"].includes(t.phase)).length);
+    }
+    expect(most).toBe(1);
+  });
+
+  it("leaves a control point of two at each junction it clears past, and keeps it (paras 5-19, 4-133)", () => {
+    const rng = new Rng(9003);
+    const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: teams(12) }, defence: defaultDefence(plan, ["d1"], rng) }, rng);
+    while (!fight.finished) fight.tick();
+    expect(fight.result().outcome).toBe("cleared");
+    const roomOf = plan.storeys[0]!.roomOf;
+    for (const j of u.junctions) {
+      const held = fight.soldiers.filter((m) => m.side === "BLUE" && !m.out && m.post && roomOf[m.post.cell] === j);
+      expect(held.length, `junction ${j}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("runs out of men for control points with too small a force, and holds (para 1-30)", () => {
+    let over = 0, cleared4 = 0, cleared12 = 0;
+    for (let r = 0; r < 10; r++) {
+      for (const n of [4, 12]) {
+        const rng = new Rng(9100 + r);
+        const res = resolve(n, rng);
+        if (n === 4) { if (res.overExtended) over++; if (res.outcome === "cleared") cleared4++; }
+        else if (res.outcome === "cleared") cleared12++;
+      }
+    }
+    expect(over).toBeGreaterThanOrEqual(8);
+    expect(cleared4).toBe(0);
+    expect(cleared12).toBeGreaterThanOrEqual(8);
+    function resolve(n: number, rng: Rng) {
+      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: teams(n) }, defence: defaultDefence(plan, ["d1"], rng) }, rng);
+      while (!fight.finished) fight.tick();
+      return fight.result();
+    }
+  });
+
+  it("halts at turns and junctions, searches only chambers, and goes on through plain passage (para 5-26)", () => {
+    const rng = new Rng(1);
+    const inside = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: teams(4) }, defence: [] }, rng) as unknown as Inside;
+    const plain = plan.storeys[0]!.rooms.find((r) => !u.turns.includes(r.id) && !u.junctions.includes(r.id) && !u.chambers.includes(r.id))!;
+    expect(inside.halt(plain.id, plain.areaM2)).toBe(0);
+    expect(inside.halt(u.turns[0]!, 4)).toBeGreaterThan(0);
+    expect(inside.halt(u.chambers[0]!, 16)).toBeGreaterThan(inside.halt(u.turns[0]!, 16));
+  });
+
+  it("takes a passage in file, the lead at its far end and the #2 at his back (ATTP 3-06.11, para 7-242)", () => {
+    const rng = new Rng(1);
+    const inside = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: teams(4) }, defence: [] }, rng) as unknown as Inside;
+    const s = plan.storeys[0]!, w = plan.width;
+    const room = s.rooms.filter((r) => !u.turns.includes(r.id) && !u.junctions.includes(r.id) && !u.chambers.includes(r.id)).sort((a, b) => b.cells - a.cells)[0]!.id;
+    let door = -1;
+    s.cells.forEach((k, i) => { if (door < 0 && k === DOOR && [i - 1, i + 1, i - w, i + w].some((j) => s.roomOf[j] === room)) door = i; });
+    const points = inside.pointsOfDomination(0, room, door);
+    const dist = (i: number) => Math.abs((i % w) - (door % w)) + Math.abs(Math.floor(i / w) - Math.floor(door / w));
+    expect(points.every((p) => s.roomOf[p] === room)).toBe(true);
+    expect(dist(points[0]!)).toBeGreaterThan(dist(points[1]!));
+    expect(dist(points[1]!)).toBeGreaterThan(dist(points[2]!));
+    expect(dist(points[2]!)).toBeGreaterThanOrEqual(dist(points[3]!));
+  });
+});
+
+describe("masked fire underground (decision 137, step 3)", () => {
+  it("lets a file fire only from its front: a man of his own side between masks a man's fire (ATP 3-21.51, paras 5-8, 5-12)", () => {
+    // A straight passage 30 m long, a portal at its west end.
+    const straight: Tunnel = { id: "s", side: "RED", legs: [{ points: [{ x: 0, y: 5 }, { x: 30, y: 5 }], mobility: "restricted", widthM: 0.5 }], portals: [{ id: "w", at: { x: 0, y: 5 } }] };
+    const plan = generateTunnelPlan(straight, 1);
+    const row = plan.outsideDoors[0]! - (plan.outsideDoors[0]! % plan.width);
+    const at = (xm: number) => row + Math.floor((xm - plan.origin.x) / plan.cellM);
+    const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams: [["a1", "a2"]] }, defence: [{ id: "d1", storey: 0, cell: at(25), prepared: false }] }, new Rng(1));
+    fight.keepFrames = true;
+    const [a1, a2] = ["a1", "a2"].map((id) => fight.soldiers.find((m) => m.id === id)!);
+    const d1 = fight.soldiers.find((m) => m.id === "d1")!;
+    Object.assign(a1!, { cell: at(10), waiting: false });
+    Object.assign(a2!, { cell: at(8), waiting: false });
+    for (const m of [a1!, a2!, d1]) m.aim = { target: m === d1 ? "a1" : "d1", since: -10 };
+    (fight as unknown as { fire(): void }).fire();
+    const shots = fight.frame().shots.map((s) => s.from).sort();
+    expect(shots).toEqual(["a1", "d1"]);
+  });
+});

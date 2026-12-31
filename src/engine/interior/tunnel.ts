@@ -16,7 +16,9 @@ import { CELL_KIND, describeRooms, labelRooms, reach, squareRoot, type FloorPlan
  *   passing a door, so an uncut network is one room, and the house's drill
  *   took the whole of it for one (the prototype, step 1). The plan cuts each
  *   passage `TUNNEL.cutM` from every junction, turn and chamber, with a line
- *   of door cells across it: a narrow point, not a door that shuts.
+ *   of door cells across it: a narrow point, not a door that shuts. A cut
+ *   the resolver could not pass (two close together, on a slant) is dug back
+ *   to passage, so a segment may then run past a turn.
  * - **Seeded** on a stream of its own (`tunnelSeed`), as a house is: what the
  *   spec leaves out (a leg's width, a wandering leg's turns) is drawn there,
  *   the same for the same tunnel in the same game.
@@ -188,8 +190,11 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     if (!line.some(through)) {
       for (const j of line) {
         const a = cells[j - along], b = cells[j + along];
-        if (a === FLOOR && b === WALL) { cells[j + along] = FLOOR; break; }
-        if (b === FLOOR && a === WALL) { cells[j - along] = FLOOR; break; }
+        // Only rock beside no other cut and no portal. Another passage beyond it is not looked for: at 2 m
+        // from a junction or turn none runs that close but the one this cut is on.
+        const solid = (k: number) => [k - 1, k + 1, k - width, k + width].filter((q) => q !== j).every((q) => cells[q] === WALL || cells[q] === FLOOR) && cells[k] === WALL;
+        if (a === FLOOR && b === WALL && solid(j + along)) { cells[j + along] = FLOOR; break; }
+        if (b === FLOOR && a === WALL && solid(j - along)) { cells[j - along] = FLOOR; break; }
       }
     }
   }
@@ -250,6 +255,7 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     }
     if (undone === 0) break;
     ({ roomOf, count } = labelRooms(cells, width, height));
+    if (pass === 7) throw new Error(`tunnel ${t.id}: cuts not repaired (generator)`);
   }
   const entry = portals.flatMap((p) => [p.cell - 1, p.cell + 1, p.cell - width, p.cell + width].map((j) => roomOf[j]!)).filter((r) => r >= 0);
   const reached = reach(cells, roomOf, count, width, height, entry);

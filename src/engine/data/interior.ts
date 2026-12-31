@@ -194,3 +194,19 @@ export const TUNNEL = {
   wanderTurns: [1, 2],
   wanderShare: 0.12,
 } as const;
+
+/**
+ * The passage drill (decision 137; docs/underground-design.md, step 3): how a
+ * team clears a tunnel, where it differs from a house's room by room.
+ */
+export const TUNNEL_DRILL = {
+  /** "At least a two Soldier team" holds each control point (ATP 3-21.51, para 5-19). */
+  controlPointMen: 2,
+  /** The men a team keeps to clear on: the lead and his #2 (paras 5-1, 5-8). */
+  keepClearing: 2,
+  /** "the point man moves about 10 meters in front of the team leader. Other squad members maintain 5-meter intervals" (ATTP 3-06.11, para 7-242). */
+  pointLeadM: 10,
+  intervalM: 5,
+  /** The #2 at the lead's back, in metres: ours (⚠️). */
+  numberTwoM: 1,
+} as const;

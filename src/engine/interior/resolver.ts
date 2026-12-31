@@ -2,7 +2,7 @@ import type { Rng } from "../rng.js";
 import type { Side } from "../types.js";
 import { ASSAULT, CASUALTY_RULES, WOUND_SEVERITY } from "../data/casualties.js";
 import { UNREADY } from "../data/directFire.js";
-import { CLOSE_QUARTERS } from "../data/interior.js";
+import { CLOSE_QUARTERS, TUNNEL_DRILL } from "../data/interior.js";
 import { ENCLOSED_BLAST_FACTOR } from "../data/structures.js";
 import { CELL_KIND, type FloorPlan } from "./floorPlan.js";
 
@@ -184,6 +184,8 @@ export interface InteriorResult {
   grenadesThrown: number;
   /** Rooms the defender took back from the attacker (decision 104), counted each time. */
   roomsRetaken: number;
+  /** Underground: a team ran out of men for control points and held where it was (decision 137, ATP 3-21.51, para 1-30). */
+  overExtended?: boolean;
 }
 
 /** A man in a frame of the fight, as the screen draws him (urban design, step 5). */
@@ -534,6 +536,7 @@ export class InteriorFight {
    * clearing squad" — it does. ⚠️ Ours: the two a team keeps.
    */
   private postGuard(team: Team): void {
+    if (this.plan.underground) return this.controlPoint(team);
     const cell = this.wayToHold(team.storey, team.room);
     if (cell === undefined) return;
     const trail = (team.trail ?? []).filter((m) => this.active(m) && m.storey === team.storey);
@@ -544,6 +547,44 @@ export class InteriorFight {
     team.members = team.members.filter((m) => m !== guard);
     guard.post = { storey: team.storey, cell };
   }
+
+  /**
+   * Underground, a junction just cleared with a passage still to clear off it
+   * is held by a control point: "At least a two Soldier team" (ATP 3-21.51,
+   * para 5-19), kept until "the entire element has to evacuate" (para 4-133).
+   * The plain passage behind is not held man by man as a house's rooms are
+   * (`postGuard`): the control points and the security at the portal hold the
+   * way back. The men come from the trail, then the team's last men while two
+   * are left to clear; a control point is never stood down to man the next,
+   * since it is abandoned only "if the entire element has to evacuate". A team
+   * that cannot find them has run out of men for control points, the over-
+   * extension of para 1-30: it holds the junction itself and goes no further.
+   */
+  private controlPoint(team: Team): void {
+    const u = this.plan.underground!;
+    if (!u.junctions.includes(team.room)) return;
+    const cell = this.wayToHold(team.storey, team.room);
+    if (cell === undefined) return;
+    const trail = (team.trail ?? []).filter((m) => this.active(m) && m.storey === team.storey);
+    const clearing = team.members.filter((m) => !m.out);
+    const need = TUNNEL_DRILL.controlPointMen;
+    const guards = trail.slice(0, need);
+    for (let k = clearing.length - 1; guards.length < need && k >= TUNNEL_DRILL.keepClearing; k--) guards.push(clearing[k]!);
+    if (guards.length < need) {
+      for (const m of [...clearing, ...trail]) m.post = { storey: team.storey, cell };
+      team.members = [];
+      team.trail = [];
+      team.phase = "done";
+      this.overExtended = true;
+      return;
+    }
+    if (team.trail) team.trail = team.trail.filter((m) => !guards.includes(m));
+    team.members = team.members.filter((m) => !guards.includes(m));
+    for (const m of guards) m.post = { storey: team.storey, cell };
+  }
+
+  /** A team ran out of men for control points underground (`controlPoint`). */
+  private overExtended = false;
 
   /** How many squads have come in: a joining one is the next (drill audit, I4). */
   private squadsIn = 1;
@@ -724,7 +765,7 @@ export class InteriorFight {
           // 6: a room a defender already went back into is not taken back twice.
           this.changes[team.storey]!++;
           this.lastProgress = Math.max(this.lastProgress, this.second);
-          team.phase = "pick";
+          if ((team.phase as Phase) !== "done") team.phase = "pick"; // done: it holds a control point it had no men to leave (controlPoint)
         }
         return;
       case "stairs":
@@ -756,7 +797,11 @@ export class InteriorFight {
     // squad's teams on a storey, half at most go in at once, and a lone team
     // goes in by itself. Another squad's teams take their own turns ("multiple
     // teams can clear different rooms simultaneously"). ⚠️ Ours: the half.
-    if (team.side === this.attackerSide) {
+    if (team.side === this.attackerSide && this.plan.underground) {
+      // Underground, "The clearing force should only clear one direction at a time, while the control points
+      // secure the remaining passageways" (ATP 3-21.51, para 4-133): one team of the whole force goes in at once.
+      if (this.teams.some((t) => t !== team && t.side === team.side && (t.phase === "stack" || t.phase === "enter" || t.phase === "consolidate"))) return;
+    } else if (team.side === this.attackerSide) {
       const here = this.teams.filter((t) => t.side === team.side && t.squad === team.squad && t.storey === storey && t.phase !== "done" && t.phase !== "stairs" && t.members.some((m) => !m.out));
       const going = here.filter((t) => t !== team && (t.phase === "stack" || t.phase === "enter")).length;
       if (going >= Math.max(1, Math.floor(here.length / 2))) return;
@@ -921,11 +966,23 @@ export class InteriorFight {
     if (inside && enemies.length === 0) {
       team.phase = "consolidate";
       const area = this.plan.storeys[team.storey]!.rooms[team.room]!.areaM2;
-      team.until = this.second + CLOSE_QUARTERS.consolidateSeconds + area * CLOSE_QUARTERS.searchSecondsPerM2 +
-        (team.contact ? CLOSE_QUARTERS.reorganiseSeconds : 0) + (team.owed ?? 0);
+      team.until = this.second + this.halt(team.room, area) + (team.contact ? CLOSE_QUARTERS.reorganiseSeconds : 0) + (team.owed ?? 0);
       team.owed = 0;
       this.lastProgress = Math.max(this.lastProgress, team.until); // holding a room on the clock is not a stall
     }
+  }
+
+  /**
+   * The seconds a team holds a room it has just taken before the next. In a
+   * house, a pause and a search by its floor. Underground, "never stop in a
+   * long straight stretch of the passageway. Move to a turn or corner to
+   * conduct halts" (ATP 3-21.51, para 5-26): no halt in a plain passage, the
+   * pause at a turn or junction, and the search only in a chamber.
+   */
+  private halt(room: number, areaM2: number): number {
+    const u = this.plan.underground;
+    if (!u || u.chambers.includes(room)) return CLOSE_QUARTERS.consolidateSeconds + areaM2 * CLOSE_QUARTERS.searchSecondsPerM2;
+    return u.turns.includes(room) || u.junctions.includes(room) ? CLOSE_QUARTERS.consolidateSeconds : 0;
   }
 
   private grenade(team: Team, men: InteriorSoldier[], factor: number, selfFactor = 1): void {
@@ -955,6 +1012,8 @@ export class InteriorFight {
    * the far corner stands in for it.
    */
   private pointsOfDomination(storey: number, room: number, approach: number): number[] {
+    const u = this.plan.underground;
+    if (u && !u.chambers.includes(room) && !u.junctions.includes(room)) return this.inFile(storey, room, approach);
     const plan = this.plan.storeys[storey]!;
     const w = this.plan.width;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -997,6 +1056,38 @@ export class InteriorFight {
     };
     const left = wall(1), right = wall(-1);
     return [byNear[0]!, byNear[1]!, left ?? byNear[2]!, right ?? byNear[3]!];
+  }
+
+  /**
+   * A passage taken in file, the lead to its far end: "the point man moves
+   * about 10 meters in front of the team leader. Other squad members maintain
+   * 5-meter intervals" (ATTP 3-06.11, para 7-242), with "A number two Soldier"
+   * at the lead's back (ATP 3-21.51, para 5-8) — "No Soldier should move
+   * through a passageway alone" (para 5-1). Measured back from the far end
+   * along the passage, and short of the way in where the segment is shorter.
+   */
+  private inFile(storey: number, room: number, approach: number): number[] {
+    const p = this.plan.storeys[storey]!;
+    const d = new Int32Array(p.cells.length).fill(-1);
+    const queue: number[] = [];
+    for (const j of [approach, ...this.around(approach)]) if (p.roomOf[j] === room && d[j] === -1) { d[j] = 0; queue.push(j); }
+    let far = queue[0] ?? approach;
+    for (let h = 0; h < queue.length; h++) {
+      const i = queue[h]!;
+      if (d[i]! > d[far]!) far = i;
+      for (const j of this.around(i)) if (d[j] === -1 && p.roomOf[j] === room) { d[j] = d[i]! + 1; queue.push(j); }
+    }
+    // Back from the far end along the way it was reached.
+    const path: number[] = [far];
+    for (let i = far; d[i]! > 0;) {
+      const back = this.around(i).find((j) => d[j] === d[i]! - 1);
+      if (back === undefined) break;
+      path.push(back);
+      i = back;
+    }
+    const cells = (m: number) => Math.round(m / this.plan.cellM);
+    const at = (back: number) => path[Math.min(back, path.length - 1)]!;
+    return [at(0), at(cells(TUNNEL_DRILL.numberTwoM)), at(cells(TUNNEL_DRILL.pointLeadM)), at(cells(TUNNEL_DRILL.pointLeadM + TUNNEL_DRILL.intervalM))];
   }
 
   // ---- ground ------------------------------------------------------------
@@ -1154,20 +1245,24 @@ export class InteriorFight {
     for (const t of this.teams) for (const m of t.members) teamOf.set(m.id, t);
     const w = this.plan.width, cellM = this.plan.cellM;
     const byId = new Map(this.soldiers.map((s) => [s.id, s]));
+    // Underground, a man in front masks the fire of the men behind him (`masked`): where each side stands.
+    const standing = this.plan.underground ? new Map<string, Set<number>>([["RED", new Set()], ["BLUE", new Set()]]) : undefined;
+    if (standing) for (const s of this.soldiers) if (this.active(s)) standing.get(s.side)!.add(s.storey * this.plan.width * this.plan.height + s.cell);
+    const clear = (m: InteriorSoldier, e: InteriorSoldier) => this.sees(m.storey, m.cell, e.cell) && !(standing && this.masked(m, e, standing.get(m.side)!));
     for (const m of this.soldiers) {
       if (!this.active(m) || isStunned(m, this.second) || m.broken) continue; // a broken man fires no more (decision 103)
       const mx = m.cell % w, my = (m.cell - mx) / w;
       const dist2 = (e: InteriorSoldier) => { const ex = e.cell % w, ey = (e.cell - ex) / w; return (ex - mx) * (ex - mx) + (ey - my) * (ey - my); };
       let target: InteriorSoldier | undefined;
       const held = m.aim ? byId.get(m.aim.target) : undefined;
-      if (held && this.active(held) && held.storey === m.storey && this.sees(m.storey, m.cell, held.cell)) {
+      if (held && this.active(held) && held.storey === m.storey && clear(m, held)) {
         target = held;
       } else {
         let best = Infinity;
         for (const e of this.soldiers) {
           if (!this.active(e) || e.side === m.side || e.storey !== m.storey) continue;
           const d2 = dist2(e);
-          if (d2 >= best || !this.sees(m.storey, m.cell, e.cell)) continue;
+          if (d2 >= best || !clear(m, e)) continue;
           best = d2;
           target = e;
         }
@@ -1202,6 +1297,31 @@ export class InteriorFight {
       const struck = this.rng.chance(shot.chance);
       if (struck && woundSoldier(shot.at, this.rng)) { this.hits.fire++; this.casualty(shot.at); }
       if (this.keepFrames) this.shotsNow.push({ from: shot.from, at: shot.at.id, hit: struck });
+    }
+  }
+
+  /**
+   * Underground, a man of his own side between a man and his enemy masks his
+   * fire: in a passage a file has one shooter, its front ("A number two
+   * Soldier … is the primary shooter" behind a shield, ATP 3-21.51, para 5-8;
+   * automatic weapons "weapons tight", para 5-17), and so "one defender can
+   * hold off a much larger force" (para 5-12). ⚠️ Ours: the rule, read from
+   * those; a house's rooms are wide enough to fire past a man, and are left
+   * as they were. The line is the one `sees` walks.
+   */
+  private masked(m: InteriorSoldier, e: InteriorSoldier, own: Set<number>): boolean {
+    const w = this.plan.width, base = m.storey * w * this.plan.height;
+    let x = m.cell % w, y = (m.cell - x) / w;
+    const bx = e.cell % w, by = (e.cell - bx) / w;
+    const dx = Math.abs(bx - x), dy = -Math.abs(by - y), sx = x < bx ? 1 : -1, sy = y < by ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      if (x === bx && y === by) return false;
+      const i = y * w + x;
+      if (i !== m.cell && own.has(base + i)) return true;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x += sx; }
+      if (e2 <= dx) { err += dx; y += sy; }
     }
   }
 
@@ -1723,6 +1843,7 @@ export class InteriorFight {
       hits: { ...this.hits },
       grenadesThrown: this.grenadesThrown,
       roomsRetaken: this.retaken,
+      ...(this.overExtended ? { overExtended: true } : {}),
     };
   }
 }
@@ -1741,7 +1862,11 @@ export function defaultDefence(plan: FloorPlan, ids: readonly string[], rng: Rng
   const rooms: { storey: number; room: number }[] = [];
   plan.storeys.forEach((s, storey) => s.rooms.forEach((r) => { if (!s.cutOff.includes(r.id)) rooms.push({ storey, room: r.id }); }));
   const posts: DefenderPost[] = [];
-  const free = rooms.slice();
+  // Underground, the defender's ground first: "Sharp turns that limit visibility" (ATP 3-21.51, para 2-27),
+  // the junctions and the chambers; the plain passage only once those are taken.
+  const u = plan.underground;
+  const ground = u ? rooms.filter((r) => u.turns.includes(r.room) || u.junctions.includes(r.room) || u.chambers.includes(r.room)) : [];
+  const free = ground.length ? ground : rooms.slice();
   for (const id of ids) {
     if (free.length === 0) free.push(...rooms);
     const k = rng.int(0, free.length - 1);

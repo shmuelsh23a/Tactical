@@ -594,6 +594,48 @@ in order under his standing word.
    time. Measured against doctrine: a defender in a passage costs far more
    than one in a room (para 5-12); a team over-extends when it runs out of
    men for control points (para 1-30).
+
+   **Built 2026-12-31** (resolver.ts, wherever the plan is a tunnel's; a
+   house fights as before, `interior-sim --houses 20` byte for byte):
+   - **One direction at a time** (para 4-133): one team of the whole force
+     goes in at once, where a house lets half a squad's teams go.
+   - **Control points** (paras 5-19, 4-133): a junction cleared with a
+     passage still to clear off it is held by two, from the trail, then the
+     team's last men while two are left to clear, and never stood down to
+     man the next. The plain passage is not held man by man as a house's
+     rooms are. A team that cannot find the two holds the junction itself
+     and goes no further: the over-extension of para 1-30
+     (`InteriorResult.overExtended`).
+   - **Halts** (para 5-26): none in a plain passage; the pause at a turn or
+     a junction; the search only in a chamber.
+   - **In file** (ATTP 3-06.11, para 7-242): the lead to the passage's far
+     end, his #2 a metre behind (⚠️ ours), the next 10 m back, the last 15.
+   - **The defence** at the turns, junctions and chambers first (para 2-27).
+   - **Masked fire** (⚠️ ours, from paras 5-8, 5-12 and 5-17): underground,
+     a man cannot fire through a man of his own side. In a passage a file
+     has one shooter, its front.
+
+   Measured with `npm run tunnel-sim` (the step-1 network, 40 fights a
+   case, the defence by default; the house drill is the same tool on the
+   commit before):
+
+   | Case | Drill | Cleared | Standoff | Over-extended | Attackers out per defender out |
+   |---|---|---|---|---|---|
+   | 4 v 1 | house | 93% | 0% | | 0.82 |
+   | 4 v 1 | passage | 0% | 100% | 100% | 1.00 |
+   | 8 v 4 | house | 85% | 0% | | 1.09 |
+   | 8 v 4 | passage | 58% | 40% | 98% | 0.96 |
+   | 12 v 4 | passage | 100% | 0% | 73% | 1.08 |
+
+   - **Para 1-30, reproduced.** Four men run out at the second junction
+     every time and hold; twelve clear every time. Over-extension is now
+     how an attack too small for the network ends, not a repulse.
+   - **Para 5-12, only in part.** Like for like (8 against one prepared
+     defender who holds, grenades on), a defender costs 1.52 attackers in
+     the tunnel against 1.18 in a house (`interior-sim --houses 40
+     --attackers 8 --defenders 1 --prepared --hold`): a third more, not
+     "far more". Without masking it was 0.8, below a house. Step 4's
+     grenades and darkness bear on it next; it is measured again there.
 4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
    who fires first; a grenade costs the thrower's side too.
 5. **The coupling.** Portals on the map, hidden or known, found by
