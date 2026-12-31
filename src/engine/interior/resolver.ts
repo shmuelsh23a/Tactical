@@ -69,6 +69,12 @@ export interface InteriorSoldier {
   lookedAt?: number;
   /** Has had an enemy in his sights: once in the fight, he is not caught unready again. */
   engaged?: boolean;
+  /**
+   * Underground: the last second he fired. In the dark his muzzle flash shows
+   * him for the second after, to an enemy with a line to him ("the muzzle
+   * flashes will pinpoint your location", TC 3-21.98, B-720).
+   */
+  firedAt?: number;
   /** Came down the stairs onto this storey and is still on them: arrived from above. */
   fromAbove?: boolean;
   /** A defender falling back: where he is going, and the second he comes off the stairs if on them. */
@@ -629,11 +635,17 @@ export class InteriorFight {
     const d2 = (dx * dx + dy * dy) * cellM * cellM;
     const within = (metres: number) => d2 <= metres * metres;
     if (within(TUNNEL_DARK.touchM)) return true;
+    if (!cold && e.side && "id" in e && this.flashed(e as InteriorSoldier)) return true;
     const mine = this.kit[m.side];
     if (!cold && e.side && this.kit[e.side].lamp === "white") return true;
     if (mine.lamp === "white" && within(TUNNEL_DARK.whiteLightM)) return true;
     if (!cold && mine.optics === "thermal" && within(TUNNEL_DARK.thermalM)) return true;
     return mine.optics === "nightVision" && mine.lamp === "infrared" && within(TUNNEL_DARK.infraredM);
+  }
+
+  /** Whether a man fired in the last second: his muzzle flash shows him (`firedAt`). */
+  private flashed(e: InteriorSoldier): boolean {
+    return e.firedAt !== undefined && e.firedAt >= this.second - CLOSE_QUARTERS.tickSeconds;
   }
 
   /**
@@ -1447,6 +1459,8 @@ export class InteriorFight {
       const t = teamOf.get(m.id) ?? teamOf.get(target.id);
       if (t) t.contact = true;
     }
+    // Marked once every man has chosen, so a flash this second shows from the next, whatever the order of the men.
+    if (this.kit) for (const shot of shots) byId.get(shot.from)!.firedAt = this.second;
     for (const shot of shots) {
       // The same draws in the same order as ever: the frame only notes them.
       const struck = this.rng.chance(shot.chance);

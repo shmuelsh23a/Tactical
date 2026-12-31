@@ -656,6 +656,13 @@ in order under his standing word.
      intelligence is to find out the "Threat use of power and lighting
      systems" (para 6-53). With nothing, he saw no one and never put an
      attacker out, so the darkness alone decided it.
+   - **A muzzle flash** shows the man who fired, for the second after,
+     to an enemy with a line to him at any range ("the muzzle flashes will
+     pinpoint your location", TC 3-21.98, B-720). The rule came from the 5b
+     review; before it, a man firing from the dark was never seen, so night
+     vision made an attacker untouchable by a defender with nothing. It is
+     marked once every man has chosen his target, so the order of the men
+     in a second decides nothing.
    - **The blast along the passage** (question 9). A grenade bursts 10 m
      into the segment ahead, or at its far end. It finds every man of
      either side by the way a man would walk: within 3 m, the enclosed
@@ -672,25 +679,29 @@ in order under his standing word.
    - **A passage is cleared by going through it.** Its far end is reached,
      not seen from the way in; in the dark it could not be.
 
-   Measured with `npm run tunnel-sim`, 40 fights a case:
+   Measured with `npm run tunnel-sim`, 40 fights a case, before the
+   muzzle flash and with it:
 
-   | Case | Attackers out per defender out |
-   |---|---|
-   | 8 v 1, prepared and holding, the defender with nothing (`--defender none/none`) | 0.00 |
-   | the same, a white light (the default) | 1.86 |
-   | the same, a thermal imager (`--defender thermal/none`) | 4.36 |
-   | 8 v 1, a house (`interior-sim`, as in step 3) | 1.18 |
-   | 8 v 4, by default | 0.79 |
-   | 8 v 4, four traps at the portals and junctions (`--traps`) | 1.12 |
+   | Case | Attackers out per defender out | With the flash |
+   |---|---|---|
+   | 8 v 1, prepared and holding, the defender with nothing (`--defender none/none`) | 0.00 | 1.05 |
+   | the same, a white light (the default) | 1.86 | 1.97 |
+   | the same, a thermal imager (`--defender thermal/none`) | 4.36 | 1.97 |
+   | 8 v 1, a house (`interior-sim`, as in step 3) | 1.18 | 1.18 |
+   | 8 v 4, by default | 0.79 | 0.80 |
+   | 8 v 4, four traps at the portals and junctions (`--traps`) | 1.12 | 1.16 |
 
-   - **Equipment decides who fires first.** From the same fight, the
-     defender's optics alone take the cost of a defender from nothing to
-     more than four men.
-   - **Para 5-12, now met for a prepared defender.** By default he costs
-     1.86 attackers, against 1.18 in a house, about 60% more. It is
-     not met for one who falls back: 0.79 at 8 v 4.
-   - **Traps cost the attacker** about a man a fight at 8 v 4 (3.75
-     attackers out with them, against 2.85), and the clearing: 38% of
+   - **Equipment decides who fires first,** and the flash decides who
+     fires second. Before the flash, the defender's optics alone took the
+     cost of a defender from nothing to more than four men. With it, a
+     defender in the dark fires back at the flashes; a thermal imager
+     gives him the first shot and then shows him by it, so it is worth no
+     more than his white light.
+   - **Para 5-12, met for a prepared defender.** By default he costs
+     1.97 attackers, against 1.18 in a house, two thirds more. It is
+     not met for one who falls back: 0.80 at 8 v 4.
+   - **Traps cost the attacker** about a man a fight at 8 v 4 (3.83
+     attackers out with them, against 2.88), and the clearing: 33% of
      fights cleared, against 60%, since each find halts the team and each
      miss puts men out.
 5. **The coupling.** Portals on the map, hidden or known, found by
@@ -772,32 +783,50 @@ in order under his standing word.
    - **Measured** with `npm run tunnel-scenario-sim`: `yokneamTunnel`
      played as its test plays it, the computer holding the tunnel, a
      BLUE squad walking to the field portal and going down it, at most 60
-     turns. Seeds 101-600 (500 battles):
+     turns, 500 battles a row, with the muzzle flash (step 4):
 
-     | RED's charges | Cleared | Repulsed | Minutes below | BLUE out | RED out | Traps found / gone off |
+     | Seeds | RED's charges | Cleared | Minutes below | BLUE out | RED out | Traps found / gone off |
      |---|---|---|---|---|---|---|
-     | 2, as the scenario gives | 467 | 33 | 24.9 | 1.16 | 2.91 | 1.62 / 0.34 |
-     | 0 (`--charges 0`) | 465 | 35 | 22.2 | 1.14 | 2.84 | — |
+     | 101-600 | 2, as the scenario gives | 411 | 27.8 | 1.76 | 2.86 | 1.54 / 0.33 |
+     | 101-600 | 0 (`--charges 0`) | 425 | 25.3 | 1.63 | 2.81 | — |
+     | 601-1100 | 2 | 420 | 27.2 | 1.69 | 2.87 | 1.59 / 0.31 |
+     | 601-1100 | 0 | 433 | 26.4 | 1.67 | 2.84 | — |
 
-     The traps cost the attacker time, not men: nearly three minutes a
-     fight, mostly the minute's halt at each trap found, and no more men
-     out. On seeds 1-100 alone they looked as if they helped the attack
-     (98 cleared and 0.90 BLUE out with them, 91 and 1.26 without; the
-     5b review). That was noise. A trap draws chances at the fight's
-     first second, so every draw after it differs, and with traps or
-     without, each seed plays another fight. **For the author:** doctrine
-     expects a booby trap to cost men (ATP 3-21.51, para 5-14). Here 83%
-     of the traps met are found (each man passing rolls the hidden
-     charge's 30%), and one that goes off is a grenade's blast along the
-     passage times 1.5 (`TUNNEL_TRAPS`, ours). Whether that is enough is
-     a figure to rule on.
+     The traps cost the attacker: 13 or 14 fights in 500 fewer cleared,
+     a minute to two and a half more below, and a few hundredths to a
+     tenth of a man more out.
+   - **What the review found, and why.** Before the muzzle flash, the
+     traps looked as if they helped the attack. It was not noise: the
+     review split them, on two windows of 500 seeds, and found the trap at
+     the entry portal (found at the first second, 93% of the time) cut
+     BLUE's losses by a third of a man, while the one at the back cost
+     men. The cause was the minute's halt for a trap found, at the portal:
+     - A pure minute's wait at the start, with no trap, did the same (465
+       cleared and 1.14 out without it, 491 and 0.71 with it).
+     - The defender carries his tunnel's white light, which shows him at
+       any range, and sees 30 m by it. A team standing at the portal shot
+       him from beyond that reach, from the dark, and was never seen: in
+       the bare fight's first minute, 0.49 defenders hit to none of the
+       attackers. A team that walks on comes into his light.
+     - With the defender in the dark, the halt did nothing but put the
+       fight a minute later.
+     - So a man firing from the dark was invisible however long he fired:
+       the muzzle flash (step 4) is the rule that was missing.
+   - **What is left, for the author.** A minute's wait at the portal still
+     pays (464 cleared and 1.32 out with it, 425 and 1.63 without, seeds
+     101-600), now from the first shot: the man in the dark sees the man
+     with a light at once, who sees him only by his first flash, and then
+     must take aim. That much is sound: the side that shows a light gives
+     the other the first shot. The drill does not wait on purpose. A
+     defender fired on from the dark keeps his light on, which a man would
+     not: whether he puts it out is a rule to rule on.
    - **The defender's strength.** RED loses 2.9 men of 6 a fight. The
      map's own rule then puts its squad out of action at half strength,
      and it leaves the fight, as a house's defenders do (decision 96), so
      the passages left are cleared unopposed. That is in part why the
-     attacker pays less here (1.16 out for 2.91) than in `tunnel-sim`
-     (1.12 attackers out per defender at 8 v 4, where the defenders fight
-     to the last). The two are not like for like, though: another tunnel,
+     attacker pays less here (1.76 out for 2.86) than in `tunnel-sim`
+     (1.16 attackers out per defender at 8 v 4 with traps, where the
+     defenders fight to the last). The two are not like for like, though: another tunnel,
      six defenders and not four, and morale on. **For the author:** below,
      where doctrine has the defender fight on, the half-strength rule may
      deserve its own ruling.

@@ -6031,7 +6031,9 @@ on the stated reasoning, still awaiting the author's word.
     at the portals and junctions, and a side shut in below beaten; and
     movement under the map (step 6): down one known portal and up
     another, unseen, through its own tunnel or one it has cleared, a
-    portal found by the enemy who sees men come up it or fire from it. Two points of ours (⚠️) in step 4 are
+    portal found by the enemy who sees men come up it or fire from it. A
+    man firing below is shown by his muzzle flash for the second after
+    (TC 3-21.98, B-720), found missing by the 5b review. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
