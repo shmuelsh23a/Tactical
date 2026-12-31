@@ -25,9 +25,11 @@
     "jev-probe": "vite-node tools/jev-probe.ts",
     "scout-probe": "vite-node tools/scout-probe.ts",
     "suppression-pays": "vite-node tools/suppression-pays.ts",
-    "interior-sim": "vite-node tools/interior-sim.ts"
+    "interior-sim": "vite-node tools/interior-sim.ts",
+    "android:apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^24.13.3",
     "@types/react": "^18.3.29",
     "@types/react-dom": "^18.3.7",
@@ -40,6 +42,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.130.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@typesafe-ai/sdk": "^0.6.0",
     "milsymbol": "^2.2.0",
     "react": "^18.3.1",

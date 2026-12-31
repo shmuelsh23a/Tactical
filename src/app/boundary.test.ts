@@ -298,7 +298,7 @@ describe("the boundary redrawn by the player (decision 134, step 3)", () => {
     expect(boundaryOfRedrawn(state.boundaryRedraws[0]!, START)).toEqual(t.boundary);
     // …through a save of the drill's memory.
     expect(DrillState.restore(state.snapshot()).boundaryRedraws).toEqual(state.boundaryRedraws);
-    expect(boundaryAnswerHe(a)).toBe("גבול הגזרה שורטט מחדש, לבקשת מחלקה BLUE-1");
+    expect(boundaryAnswerHe(a)).toBe("גבול הגזרה שורטט מחדש, לבקשת מחלקה 1");
   });
 
   it("redrawn so the place asked for is still across, the platoon waits as after a refusal, counted from when it asked", () => {

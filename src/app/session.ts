@@ -517,8 +517,9 @@ export function storeSession(session: Session): boolean {
 /** Where the browser keeps the order being written (OPORD mode), until it is given. */
 export const ORDER_DRAFT_KEY = "tactical.orderDraft";
 /**
- * The draft's own version: raised whenever the form's choices gain or change a field a screen reads, so a draft
- * written before is dropped rather than proved again by checks that do not know the new field.
+ * The draft's own version: raised whenever the form's choices gain or change a field a screen reads and an old draft
+ * cannot do without, so a draft written before is dropped rather than proved again by checks that do not know the new
+ * field. An optional field whose absence reads as empty (paragraphs 4 and 5, decision 136) does not raise it.
  */
 export const ORDER_DRAFT_VERSION = 4;
 
@@ -563,7 +564,7 @@ export function loadOrderDraft(scenarioId: string, side: Side, places: OrderGrou
  * attack's, so writing one never loses the other.
  */
 export const DEFENCE_DRAFT_KEY = "tactical.defenceDraft";
-/** The defence draft's own version, raised as `ORDER_DRAFT_VERSION` is: whenever the defence form gains or changes a field. */
+/** The defence draft's own version, raised as `ORDER_DRAFT_VERSION` is: when the defence form gains or changes a field an old draft cannot do without. */
 export const DEFENCE_DRAFT_VERSION = 1;
 
 /** Keep the defence's order being written and its battle chart, as the attack's is kept; false when it could not be kept. */

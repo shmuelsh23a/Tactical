@@ -34,6 +34,7 @@ import {
   type ChargeWorkReport,
   type ForceMorale,
   type InteriorReport,
+  type InteriorPlan,
   type MoraleReport,
   type CoveringFireResult,
   type GameRecording,
@@ -81,6 +82,7 @@ import {
   moraleStateHe,
   suppressionHe,
   reasonHe,
+  refusedShotsHe,
   recordingDriftNote,
   recordingLoadFailed,
   sectorWorthHe,
@@ -117,6 +119,9 @@ import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
 import { Handoff } from "./components/Handoff.js";
 import { untargetableFor } from "./insideTargets.js";
+import { closedKey, insideTabs, knownRooms, soldierForces, type InsideTab } from "./insideView.js";
+import { InsideView, type InsideForce } from "./components/InsideView.js";
+import { InsidePlanPanel } from "./components/InsidePlan.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
 import { LIFTED_CLEAR_M } from "./askedCompany.js";
 import { validateOrder } from "./order.js";
@@ -128,6 +133,8 @@ import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defence
 import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
+import { BriefingView } from "./components/BriefingView.js";
+import { briefingFor, briefingShown, situationFromBriefing, type Briefing } from "./briefing.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, soundPoints, type ChartMeasure } from "./chart.js";
 import { battlePositionNoRoomHe, kindHe } from "./chartText.js";
@@ -261,6 +268,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }
   const { scn, ai } = initRef.current;
   const game = scn.game;
+  // The fight inside is kept second by second for its screen (urban design, step 5): it reads the fight, and changes nothing.
+  game.interior.playback = true;
   const opord = vsComputer === "opord";
   /** The defence's order (the author, 2026-12-24): the player writes the defending company's, the computer attacks. */
   const defenceMode = vsComputer === "opordDefend";
@@ -301,6 +310,20 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   ]);
 
   const [stage, setStage] = useState<Stage>(resume?.ui.stage ?? "planning");
+  /**
+   * Each side's briefing (the author, 2026-12-26: "Each mission should start
+   * with a briefing"), read off the battle as it starts: a resumed battle is
+   * built again from its seed for it, so the forces listed are those it began
+   * with, not what is left of them.
+   */
+  const [briefings] = useState<Record<Side, Briefing>>(() => {
+    const start = resumed ? scenario.build(game.seed).game : game;
+    return { BLUE: briefingFor(scenario.briefing, start, "BLUE", scenario.approach), RED: briefingFor(scenario.briefing, start, "RED", scenario.approach) };
+  });
+  /** The sides that have read their briefing before planning; a battle resumed past planning has been briefed. */
+  const [briefingRead, setBriefingRead] = useState<readonly Side[]>(() => (resume && resume.ui.stage !== "planning" ? SIDES : []));
+  /** The briefing opened again from the header, during planning or the battle. */
+  const [briefingAgain, setBriefingAgain] = useState(false);
   // Rolled when planning ends and the first turn begins.
   const [activations, setActivations] = useState<Activation[]>(resume?.ui.activations ?? []);
   const [actIndex, setActIndex] = useState(resume?.ui.actIndex ?? 0);
@@ -314,7 +337,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const { stage: at, activations: acts, actIndex: i, planningIndex: p } = resume.ui;
     return at === "planning" ? (players[p] ?? null) : at === "activation" ? (acts[i]?.side ?? null) : null;
   });
-  const setHandoffTo = (side: Side | null) => setHandoffToRaw(human ? null : side);
+  const setHandoffTo = (side: Side | null) => {
+    // A briefing opened again is the reader's: it closes when the device is passed on.
+    if (side && !human) setBriefingAgain(false);
+    setHandoffToRaw(human ? null : side);
+  };
   /** Which side is planning, as an index into the sides a person plays (rules decision 38). */
   const [planningIndex, setPlanningIndex] = useState(resume?.ui.planningIndex ?? 0);
   const [planTool, setPlanTool] = useState<PlanTool>("target");
@@ -326,7 +353,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [orderPlaces, setOrderPlaces] = useState(() => (!opord ? null : resume ? (resume.opord?.places ?? null) : orderGround(game, orderSide, scn, scn.reserves ?? [])));
   // …or, for a fresh battle, the order as it was last being written here (its chart with it), if one was kept.
   const [orderChoices, setOrderChoices] = useState<OrderChoices>(
-    () => resume?.opord?.choices ?? (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? defaultChoices(REFERENCE_ORDERS),
+    // A fresh order opens on the briefing's situation (ATP 3-21.10 Fig B-6: paragraph 1 restated from higher's), for the player to restate.
+    () =>
+      resume?.opord?.choices ??
+      (opord && orderPlaces ? loadOrderDraft(scenario.id, orderSide, orderPlaces) : null) ?? { ...defaultChoices(REFERENCE_ORDERS), situation: situationFromBriefing(briefings[orderSide]) },
   );
   /** Which scout a click on an observation point places, kept to the scouts the order sends. */
   const [placingRaw, setPlacing] = useState(1);
@@ -388,11 +418,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const t = setTimeout(placesNow, DRAFT_PAUSE_MS);
     return () => clearTimeout(t);
   }, [drawnKey]);
-  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map(orderProblemHe) : [];
+  const orderProblems = opord && orderPlaces ? validateOrder(writtenOrder, orderPlaces.platoons, orderPlaces.forces, orderPlaces.weapons).map((p) => orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)) : [];
   // ---- The defence's order (the author, 2026-12-24) ----
   // The draft kept while it was written (decision 134, step 4), as the attack's is: a battle resumed carries its own.
   const [defenceChoices, setDefenceChoices] = useState<DefenceChoices>(
-    () => resume?.opordDefence?.choices ?? (defenceMode ? loadDefenceDraft(scenario.id, defenceSide, defencePlatoons(game, defenceSide)) : null) ?? defaultDefenceChoices(),
+    () => resume?.opordDefence?.choices ?? (defenceMode ? loadDefenceDraft(scenario.id, defenceSide, defencePlatoons(game, defenceSide)) : null) ?? defaultDefenceChoices(situationFromBriefing(briefings[defenceSide])),
   );
   /**
    * The defending side's platoons, and where its brief says the attack comes from (the author, 2026-12-25): the
@@ -410,7 +440,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   );
   const defenceOrder = defenceMode ? defenceOrderOf(defenceChoices, scenario.id, defenceSide) : null;
   const defenceProblems =
-    defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map(orderProblemHe) : [];
+    defenceOrder && defenceGround && !defending.current ? defencePlanningProblems(defenceOrder, defenceGround.platoons).map((p) => orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)) : [];
   // Kept as it changes, until it is given, the way the attack's draft is: not on opening, once the player pauses, and
   // what is still waiting on leaving.
   const defenceDraftTouched = useRef(false);
@@ -912,7 +942,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       ordered.current = new OrderedAttacker(game, orderSide, writtenOrder, scn, scenario.brief, scn.reserves ?? []);
     } catch (e) {
       if (!(e instanceof OrderRefused)) throw e;
-      for (const p of e.problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(orderSide));
+      for (const p of e.problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)}`, "info", onlyFor(orderSide));
       force();
       return;
     }
@@ -934,7 +964,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (!defenceMode || defending.current || !defenceOrder || !defenceGround || !initRef.current) return;
     const problems = defencePlanningProblems(defenceOrder, defenceGround.platoons);
     if (problems.length) {
-      for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p)}`, "info", onlyFor(defenceSide));
+      for (const p of problems) pushLog(`הפקודה נדחתה: ${orderProblemHe(p, (id) => game.units.find((u) => u.id === id)?.name)}`, "info", onlyFor(defenceSide));
       force();
       return;
     }
@@ -1132,6 +1162,35 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   function logInterior(reports: InteriorReport[]) {
     for (const report of reports) {
       pushPerSide("casualty", report.attackerSide, (reader) => interiorReportHe(report, nameOf, reader));
+      keepInside(report);
+    }
+  }
+
+  // ---- the fight inside, as its tabs show it (urban design, step 5) ----
+
+  /** Each building's last minute, as the fight reported it: what its tab plays. */
+  const insideReports = useRef(new Map<string, InteriorReport>());
+  /** What each side knew of each house's rooms before the minute kept, and after it (`knownRooms`). */
+  const insideKnown = useRef(new Map<string, { before: Set<string>; after: Set<string> }>());
+  /** The ended fights whose tab a side has closed (`closedKey`): each side's own. */
+  const [closedInside, setClosedInside] = useState<ReadonlySet<string>>(new Set());
+  /** The battle map, or the building whose fight is on screen. */
+  const [insideOn, setInsideOn] = useState<string | null>(null);
+  function keepInside(report: InteriorReport) {
+    // A morale report mid-turn carries no minute: the one before it stays to be watched.
+    const before = insideReports.current.get(report.buildingId);
+    const kept = report.frames || !before?.frames ? report : { ...report, frames: before.frames };
+    insideReports.current.set(report.buildingId, kept);
+    // A new fight in a house: its tab opens again for a side that closed the last one there.
+    if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
+    if (!report.frames) return;
+    const building = game.terrain.objects.find((o) => o.id === report.buildingId);
+    if (!building) return;
+    const plan = game.interior.plan(game, building);
+    for (const side of SIDES) {
+      const key = `${side}:${report.buildingId}`;
+      const was = insideKnown.current.get(key)?.after ?? new Set<string>();
+      insideKnown.current.set(key, { before: was, after: knownRooms(plan, report.frames, side, report.attackerSide, was) });
     }
   }
 
@@ -1700,6 +1759,23 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     force();
   }
 
+  /**
+   * A shot not taken: the firer's own bookkeeping (decisions 13, 17). While a
+   * computer activation plays, it is held and told once for the activation,
+   * one line a reason (`refusedShotsHe`), rather than a line a force.
+   */
+  const heldRefusals = useRef<{ side: Side; name: string; reason?: string }[] | null>(null);
+  function tellRefusal(firer: Unit, reason?: string) {
+    if (heldRefusals.current) heldRefusals.current.push({ side: firer.side, name: firer.name, ...(reason ? { reason } : {}) });
+    else pushLog(`${firer.name}: ${reasonHe(reason)}`, "fire", onlyFor(firer.side));
+  }
+  /** Tell what was held, and go back to holding for whoever held before (`outer`), or to telling at once. */
+  function flushRefusals(outer: typeof heldRefusals.current) {
+    const held = heldRefusals.current ?? [];
+    heldRefusals.current = outer;
+    for (const s of SIDES) for (const line of refusedShotsHe(held.filter((r) => r.side === s))) pushLog(line, "fire", onlyFor(s));
+  }
+
   /** A tank round or an RPG, worded for both sides. */
   function logTankRound(
     firer: Unit,
@@ -1711,7 +1787,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const rpg = weapon === "rpgVsArmor";
     // A shot that was never taken is the firer's own bookkeeping; a round
     // going downrange is an exchange both sides are in (decisions 13, 17).
-    if (!r.fired) pushLog(`${firer.name}: ${reasonHe(r.reason)}`, "fire", onlyFor(by));
+    if (!r.fired) tellRefusal(firer, r.reason);
     else if (!r.hit)
       pushLog(
         `${firer.name} ירה ${rpg ? "RPG" : r.rounds && r.rounds > 1 ? `${r.rounds} פגזים` : "פגז"} — החטאה`,
@@ -1739,7 +1815,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const by = firer.side;
     logCoveringFire(r.coveringFire);
     if (!r.fired) {
-      pushLog(`${firer.name}: ${reasonHe(r.reason)}`, "fire", onlyFor(by));
+      tellRefusal(firer, r.reason);
       return false;
     }
     // The two readers are told different things, and not just in tone.
@@ -2042,6 +2118,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     };
     // The order's trigger lines its targeting finds crossed (decision 134, step 4): its own side's to know.
     const crossedBefore = side === ordered.current ? ordered.current.triggerLineEvents.length : 0;
+    const outerRefusals = heldRefusals.current;
+    heldRefusals.current = [];
     try {
       if (phase === "targeting") side.targeting(game);
       else if (phase === "movement") side.movement(game, report);
@@ -2051,12 +2129,96 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       // activation rather than leaving the turn half-advanced.
       console.error(err);
       pushLog(`המחשב: ${(err as Error).message}`, "info", onlyFor(side.side));
+    } finally {
+      flushRefusals(outerRefusals);
     }
     if (side === ordered.current)
       for (const e of ordered.current.triggerLineEvents.slice(crossedBefore)) pushLog(triggerLineEventHe(e, LIFTED_CLEAR_M), "info", onlyFor(side.side));
     for (const id of struck) logNeutralized(game.getUnit(id), side.side);
     // What the order's company did by the intent in this activation, told before the battle can end on it.
     if (side === ordered.current) logIntentNotes();
+  }
+
+  // ---- the fight inside, on screen ----
+
+  /** The reader's tabs: the fights its forces are in, and those just ended until closed. */
+  const insideTabsNow: InsideTab[] = game.closedTerrain ? insideTabs(game.interior.engagements, insideReports.current, viewingSide, closedInside) : [];
+  const insideTab = insideTabsNow.find((t) => t.buildingId === insideOn);
+  // The screen passes to the other side: it opens on the map, not on a fight of the side before.
+  useEffect(() => setInsideOn(null), [viewingSide]);
+
+  function insideTabLabel(t: InsideTab): string {
+    const building = game.terrain.objects.find((o) => o.id === t.buildingId);
+    const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
+    const centre = pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : undefined;
+    const where = centre ? `בית ב${squareHe(centre)}` : "בית";
+    const rooms = t.report ? ` · ${t.report.roomsCleared}/${t.report.rooms}` : "";
+    return `${where}${rooms}${t.ended ? " · הסתיים" : ""}`;
+  }
+
+  /** A man inside, named for the tooltip: his force and number if he is the reader's, else only the enemy. */
+  function insideManName(soldierId: string): string {
+    const of = soldierForces(game.units).get(soldierId);
+    if (!of) return "";
+    return of.unit.side === viewingSide ? `${of.unit.name}, לוחם ${of.index + 1}` : "לוחם אויב";
+  }
+
+  function handleInsidePlan(unitId: string, plan: InteriorPlan) {
+    try {
+      game.setInteriorPlan(unitId, plan);
+      pushLog(`${nameOf(unitId)}: תכנית הקרב בתוך מבנה עודכנה`, "info", onlyFor(viewingSide));
+    } catch (err) {
+      pushLog(reasonHe((err as Error).message), "info", onlyFor(viewingSide));
+    }
+    force();
+  }
+
+  function insideScreen(t: InsideTab) {
+    const building = game.terrain.objects.find((o) => o.id === t.buildingId);
+    if (!building) return null;
+    const engagement = game.interior.engagements.find((e) => e.buildingId === t.buildingId);
+    const known = insideKnown.current.get(`${viewingSide}:${t.buildingId}`);
+    const forces: InsideForce[] = t.own.map((id) => ({
+      id,
+      name: nameOf(id),
+      attacking: t.attackerSide === viewingSide,
+      plan: game.interior.orderFor(id) ?? {},
+    }));
+    return (
+      <InsideView
+        key={t.buildingId}
+        plan={game.interior.plan(game, building)}
+        tab={t}
+        // Nobody's screen at a handoff: no reader, as every panel that reads by side (invariants.test.ts).
+        reader={!showHandoff ? viewingSide : null}
+        now={engagement?.fight.frame()}
+        // Before the minute kept; with none kept (a battle just resumed), all it knows.
+        knownBefore={(t.report?.frames ? known?.before : known?.after) ?? new Set()}
+        manName={insideManName}
+        forces={forces}
+        onPlan={handleInsidePlan}
+        onClose={() => {
+          setClosedInside((c) => new Set([...c, closedKey(viewingSide, t.buildingId)]));
+          setInsideOn(null);
+        }}
+        {...(t.report ? { summary: interiorReportHe(t.report, nameOf, viewingSide) } : {})}
+      />
+    );
+  }
+
+  /** The selected force's plan for a fight inside (decision 101): offered where houses are fought in, to a force not in one yet. */
+  function insidePlanPanel() {
+    if (!game.closedTerrain || !selectedOwn || selectedOwn.kind !== "infantry" || game.interior.inFight(selectedOwn.id)) return null;
+    const building = game.interior.buildingAt(game.terrain, selectedOwn.position);
+    const plan = building ? game.interior.plan(game, building) : undefined;
+    return (
+      <InsidePlanPanel
+        plan={game.interior.orderFor(selectedOwn.id) ?? {}}
+        {...(building && plan ? { holding: { storeys: plan.storeys.length, hasStairs: plan.stairwell !== null } } : {})}
+        roofPossible
+        onPlan={(p) => handleInsidePlan(selectedOwn.id, p)}
+      />
+    );
   }
 
   // ---- saving ----
@@ -2111,11 +2273,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   // ---- render ----
 
   const showHandoff = (stage === "activation" || stage === "planning") && handoffTo != null;
+  const { reader: briefingReader, open: briefingOpen } = briefingShown({
+    stage,
+    showHandoff,
+    singlePlayer: !!human,
+    viewingSide,
+    read: briefingRead,
+    openedAgain: briefingAgain,
+  });
 
   if (debrief) return <Debrief recording={debrief} onClose={() => setDebrief(null)} />;
 
   return (
     <div className="app">
+      {briefingOpen && (
+        <BriefingView
+          reader={!showHandoff && briefingOpen ? briefingReader : null}
+          briefings={briefings}
+          closeLabel={stage === "planning" ? "לתכנון המשימה" : "חזרה לקרב"}
+          onClose={() => {
+            setBriefingAgain(false);
+            if (stage === "planning" && briefingReader) setBriefingRead((read) => (read.includes(briefingReader) ? read : [...read, briefingReader]));
+          }}
+        />
+      )}
       <header className="topbar">
         <h1>{scn.title}</h1>
         <div className="turn-info">
@@ -2146,6 +2327,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         >
           {leaveArmed ? (kept.current ? "הקרב יישמר להמשך — לחץ שוב" : "הקרב יאבד — לחץ שוב") : "החלף תרחיש"}
         </button>
+        {briefingReader && (
+          <button className="btn-ghost" onClick={() => setBriefingAgain(true)} title="פקודת המבצע מהדרג הממונה: המצב, המשימה והכוחות">
+            תדריך
+          </button>
+        )}
         <button className="btn-ghost" onClick={handleSaveRecording} title="שמירת הקרב לקובץ לצורך שחזור ותחקיר">
           שמור הקלטה
         </button>
@@ -2219,6 +2405,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <aside className="panel order-tab-chart">
                 <ChartList
                   chart={chart}
+                  nameOf={(id) => game.units.find((u) => u.id === id)?.name}
                   onChart={editChartFromList}
                   platoons={orderPlaces.platoons}
                   onShow={(id) => {
@@ -2284,6 +2471,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <aside className="panel order-tab-chart">
                 <ChartList
                   chart={defenceChart}
+                  nameOf={(id) => game.units.find((u) => u.id === id)?.name}
                   onChart={(next, renamingId) => {
                     if (!renamingId || listRenaming.current !== renamingId) setChartHistory((h) => [...h.slice(-(CHART_HISTORY - 1)), [...defenceChart]]);
                     listRenaming.current = renamingId ?? null;
@@ -2328,7 +2516,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         />
       ) : (
       <div className="main">
-        <div className="map-wrap">
+        <div className={`map-wrap${insideTabsNow.length && !showHandoff ? " with-tabs" : ""}${insideTab && !showHandoff ? " inside-open" : ""}`}>
           {/* The data terms ask for this on the map itself, not only in a file header. */}
           <div className="attribution">
             © OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)
@@ -2350,6 +2538,29 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               onReady={() => setHandoffTo(null)}
             />
           ) : (
+            <>
+            {insideTabsNow.length > 0 && (
+              // The fight inside opens as a tab beside the map (the author, 2026-10-20: "as in mobile version of chrome").
+              <div className="plan-tabs inside-tabs" role="tablist">
+                <button role="tab" aria-selected={!insideTab} className={!insideTab ? "on" : ""} onClick={() => setInsideOn(null)}>
+                  מפת הקרב
+                </button>
+                {insideTabsNow.map((t) => (
+                  <button
+                    key={t.buildingId}
+                    role="tab"
+                    aria-selected={insideTab?.buildingId === t.buildingId}
+                    className={insideTab?.buildingId === t.buildingId ? "on" : ""}
+                    onClick={() => setInsideOn(t.buildingId)}
+                  >
+                    {insideTabLabel(t)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {insideTab && insideScreen(insideTab)}
+            {/* Kept mounted behind a tab, so its zoom and pan are where the player left them. */}
+            <div className="map-holder" style={insideTab ? { display: "none" } : undefined}>
             <MapView
               width={scn.mapWidth}
               height={scn.mapHeight}
@@ -2395,6 +2606,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                     { chart: defenceChart, chartToward: defending.current.snapshot().objective }
                   : {})}
             />
+            </div>
+            </>
           )}
         </div>
 
@@ -2407,6 +2620,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               <p className="hint">
                 לפני הקרב: מטרות רשומות, תצפיות ועמדות חלופיות. האויב אינו רואה דבר מזה.
               </p>
+              {insidePlanPanel()}
               <div className="controls">
                 <label>כלי:</label>
                 <div className="seg">
@@ -2610,6 +2824,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 <span className={`chip chip-${viewingSide.toLowerCase()}`}>{viewingSide}</span>{" "}
                 {phaseLabelHe[currentActivation.phase]}
               </h3>
+              {insidePlanPanel()}
 
               {currentActivation.phase === "targeting" && (
                 <div className="controls">

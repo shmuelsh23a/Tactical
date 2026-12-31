@@ -261,10 +261,13 @@ export {
   resolveInteriorFight,
   type AttackPlan,
   type DefenderPost,
+  type FrameMan,
   type InteriorFightInput,
+  type InteriorFrame,
   type InteriorOutcome,
   type InteriorResult,
   type InteriorSoldier,
+  type InteriorWound,
 } from "./interior/resolver.js";
 export {
   CLOSE_QUARTERS,

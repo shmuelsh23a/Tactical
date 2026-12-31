@@ -28,6 +28,7 @@ import {
   type HHour,
   type OrderChoices,
 } from "./orderForm.js";
+import { forceOrPlatoonHe, platoonHe } from "./platoonName.js";
 
 /**
  * The company order's words (decision 128): one set for the form's choices,
@@ -172,9 +173,9 @@ function planOf(order: CompanyOrder): string {
  * not offer — is shown as far as its own words go, and says the rest is
  * outside the form. Reads an order `recordedOrder` has let through.
  */
-export function orderParagraphsHe(order: AnyOrder): OrderParagraph[] {
+export function orderParagraphsHe(order: AnyOrder, nameOf?: (id: string) => string | undefined): OrderParagraph[] {
   const words = isDefenceOrder(order) ? defenceWordsHe(order) : orderWordsHe(order);
-  const chart = chartParagraphHe(order);
+  const chart = chartParagraphHe(order, nameOf);
   return chart ? [...words, chart] : words;
 }
 
@@ -199,20 +200,20 @@ export function ignoredOnTheChart(order: AnyOrder): Set<string> {
  * name and kind, and the platoon it is given to; marked where an old
  * recording's battle ignored it (`ignoredOnTheChart`).
  */
-function chartParagraphHe(order: AnyOrder): OrderParagraph | undefined {
+function chartParagraphHe(order: AnyOrder, nameOf?: (id: string) => string | undefined): OrderParagraph | undefined {
   const chart = chartOf(order.execution.measures);
   if (!chart.length) return undefined;
   const ignored = ignoredOnTheChart(order);
   const lines = chart.map((m) => {
     const kind = kindHe(m.kind, m.fscm);
     const name = m.name && m.name !== kind ? `${m.name} — ${kind}` : kind;
-    const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [])})` : "";
-    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m, underDirection(chart, m, missionOf(order).objective))})` : m.kind === "directionOfAttack" ? ` (${m.unit ?? AXIS_COMPANY_HE})` : "";
+    const sides = m.kind === "boundary" ? ` (${boundarySidesHe(m.left ?? [], m.right ?? [], nameOf)})` : "";
+    const axis = m.kind === "axisOfAdvance" ? ` (${axisWordsHe(m, underDirection(chart, m, missionOf(order).objective), nameOf)})` : m.kind === "directionOfAttack" ? ` (${m.unit ? forceOrPlatoonHe(m.unit, nameOf) : AXIS_COMPANY_HE})` : "";
     const halt = m.holdUntil ? ` (עוצרים בו ${holdUntilHe(m.holdUntil)})` : "";
     // A trigger line says whose fires it lifts (decision 134, step 4).
     const lifts = m.kind === "triggerLine" ? ` (מסיט לעומק: ${m.weapon ? TRIGGER_WEAPON_HE[m.weapon] : TRIGGER_ALL_HE})` : "";
     const mark = ignored.has(m.id) ? ` — ${IGNORED_THEN_HE}` : "";
-    return `${name}${m.platoon ? ` (מחלקה ${m.platoon})` : ""}${sides}${axis}${halt}${lifts}${mark}`;
+    return `${name}${m.platoon ? ` (${platoonHe(m.platoon)})` : ""}${sides}${axis}${halt}${lifts}${mark}`;
   });
   return { title: "מפת קרב", lines };
 }
@@ -230,7 +231,7 @@ function defenceWordsHe(order: DefenceOrder): OrderParagraph[] {
     ...(order.situation?.ground ? [`שטח: ${order.situation.ground}`] : []),
   ];
   if (situation.length) out.push({ title: "1. מצב", lines: situation });
-  out.push({ title: "2. משימה", lines: ["הפלוגה מגינה על המשלט.", ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : [])] });
+  out.push({ title: "2. משימה", lines: ["הפלוגה תגן על המשלט.", ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : [])] });
   out.push({
     title: "3. ביצוע",
     lines: [
@@ -239,7 +240,15 @@ function defenceWordsHe(order: DefenceOrder): OrderParagraph[] {
       ...(ex.intent.keyTasks?.length ? [`משימות מפתח: ${ex.intent.keyTasks.join("; ")}`] : []),
     ],
   });
-  return out;
+  return [...out, ...lastParagraphsHe(order)];
+}
+
+/** Paragraphs 4 and 5, in the player's own words, where the order has them. */
+function lastParagraphsHe(order: AnyOrder): OrderParagraph[] {
+  return [
+    ...(order.sustainment?.trim() ? [{ title: "4. מנהלה", lines: order.sustainment.trim().split("\n") }] : []),
+    ...(order.command?.trim() ? [{ title: "5. פיקוד וקשר", lines: order.command.trim().split("\n") }] : []),
+  ];
 }
 
 function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
@@ -256,7 +265,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
   out.push({
     title: "2. משימה",
     lines: [
-      `הפלוגה תוקפת וכובשת את היעד${order.mission.byTurn ? ` עד סוף תור ${order.mission.byTurn}` : ""}.`,
+      `הפלוגה תתקוף ותכבוש את היעד${order.mission.byTurn ? ` עד סוף תור ${order.mission.byTurn}` : ""}.`,
       ...(order.mission.purpose ? [`לשם: ${order.mission.purpose}`] : []),
     ],
   });
@@ -273,7 +282,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
       title: "3. ביצוע",
       lines: [...intent, "שאר הפקודה נכתב מחוץ לטופס, ואינו מוצג כאן."],
     });
-    return out;
+    return [...out, ...lastParagraphsHe(order)];
   }
   const scouts =
     c.scouts === "onePerPlatoon"
@@ -285,13 +294,13 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
     ? ` · ${c.posts.map((r, i) => `סייר ${i + 1}: ${r === 0 ? "ישר לעבר היעד" : `נקודת תצפית ${r}`}`).join(", ")}`
     : "";
   const tasks = Object.entries(c.tasks).map(
-    ([p, t]) => `מחלקה ${p}: ${TASK_HE[t]}`,
+    ([p, t]) => `${platoonHe(p)}: ${TASK_HE[t]}`,
   );
   const lanes = Object.entries(c.lanes).map(
-    ([p, l]) => `מחלקה ${p}: ${LANE_HE[l]}`,
+    ([p, l]) => `${platoonHe(p)}: ${LANE_HE[l]}`,
   );
   const sectors = Object.entries(c.sectors).map(
-    ([p, s]) => `מחלקה ${p}: ${SECTOR_HE[s]}`,
+    ([p, s]) => `${platoonHe(p)}: ${SECTOR_HE[s]}`,
   );
   out.push({
     title: "3. ביצוע",
@@ -309,7 +318,7 @@ function orderWordsHe(order: CompanyOrder): OrderParagraph[] {
       ...(sectors.length ? [`גזרות אש: ${sectors.join(", ")}`] : []),
     ],
   });
-  return out;
+  return [...out, ...lastParagraphsHe(order)];
 }
 
 /**

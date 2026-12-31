@@ -180,9 +180,11 @@ describe("the battle chart in the order (decision 134)", () => {
     expect(text).not.toContain("משורטט בלבד");
     // A trigger line says whose fires it lifts.
     expect(text).toContain("קו פתיחה באש 1 — קו פתיחה באש (מסיט לעומק: כל הירי העקיף)");
-    expect(text).toContain("(מחלקה BLUE-2)");
+    expect(text).toContain("(מחלקה 2)");
     // A boundary says who is on each of its sides.
-    expect(text).toContain("גבול גזרה 1 — גבול גזרה (צד א — BLUE-1 · צד ב — BLUE-3)");
+    expect(text).toContain("גבול גזרה 1 — גבול גזרה (צד א — מחלקה 1 · צד ב — מחלקה 3)");
+    // No platoon or force is named by its id (numbered platoons, the author, 2026-12-26).
+    expect(text).not.toMatch(/(BLUE|RED)-/);
     // The form's own words are still the form's: the chart beside them does not make the order "outside the form".
     expect(text).not.toContain("מחוץ לטופס");
     expect(orderParagraphsHe(order(CHOICES)).some((p) => p.title === "מפת קרב")).toBe(false);

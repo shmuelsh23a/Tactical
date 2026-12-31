@@ -186,6 +186,43 @@ export interface InteriorResult {
   roomsRetaken: number;
 }
 
+/** A man in a frame of the fight, as the screen draws him (urban design, step 5). */
+export interface FrameMan {
+  id: string;
+  side: Side;
+  storey: number;
+  cell: number;
+  /** In the fight; on the roof waiting to go in; hit out; gone out of the building; or given up. */
+  state: "in" | "waiting" | "out" | "withdrew" | "yielded";
+  wound?: InteriorWound;
+  stunned: boolean;
+  broken: boolean;
+  /** At his window (decision 98): the window cell he fires out of. */
+  window?: number;
+}
+
+/**
+ * One second of a fight, for the hand-played screen's playback (urban
+ * design, *Two modes, one resolver*: the screen only draws the resolver).
+ * Taken only when asked (`InteriorFight.keepFrames`): it reads the fight
+ * and draws nothing from the rng, so a fight comes out the same with or
+ * without it. Ground truth: what a side may be shown of it is the app's to
+ * decide (`seen` is what its men can see now).
+ */
+export interface InteriorFrame {
+  /** The second at the end of which it was taken. */
+  second: number;
+  men: FrameMan[];
+  /** Per storey, the rooms cleared. */
+  cleared: number[][];
+  /** Shots fired in this second, and whether each struck its man. */
+  shots: { from: string; at: string; hit: boolean }[];
+  /** Grenades thrown in this second: into which room, by whom. */
+  grenades: { storey: number; room: number; by: string }[];
+  /** The enemy men each side's men can see at the second's end. */
+  seen: Record<Side, string[]>;
+}
+
 type Phase = "roof" | "pick" | "stack" | "enter" | "consolidate" | "stairs" | "done";
 
 interface Team {
@@ -308,6 +345,10 @@ export class InteriorFight {
   /** Per storey, how many times a room on it changed hands: what a defender looks at to see whether anything is new. */
   private readonly changes: number[];
   private readonly ammo: InteriorFightInput["ammo"];
+  /** Keep what each second fired and threw, for `frame` (the screen's playback). Off by default: the harness never pays for it. */
+  keepFrames = false;
+  private shotsNow: InteriorFrame["shots"] = [];
+  private grenadesNow: InteriorFrame["grenades"] = [];
 
   /** The grenades a man goes in with: his own where they are counted (decision 127), else a full load. */
   private grenadesFor(id: string): number {
@@ -629,6 +670,7 @@ export class InteriorFight {
   /** One second of the fight: the broken give way, the attacker's drill moves, everyone looks, everyone who can fires. */
   tick(): void {
     if (this.finished) return;
+    if (this.keepFrames) { this.shotsNow = []; this.grenadesNow = []; }
     this.giveWay();
     for (const team of this.teams) this.drill(team);
     for (const team of this.teams) this.trailOn(team);
@@ -891,6 +933,7 @@ export class InteriorFight {
     if (!thrower) return;
     thrower.grenades--;
     this.grenadesThrown++;
+    if (this.keepFrames) this.grenadesNow.push({ storey: team.storey, room: team.room, by: thrower.id });
     const chance = Math.min(1, ASSAULT.grenadeHitChance * ENCLOSED_BLAST_FACTOR * factor);
     for (const enemy of this.enemiesIn(team.storey, team.room, team.side)) {
       if (this.rng.chance(chance)) { if (woundSoldier(enemy, this.rng, "explosive")) this.hits.grenade++; }
@@ -1106,7 +1149,7 @@ export class InteriorFight {
    * a man hit this second still fires; the hits land together.
    */
   private fire(): void {
-    const shots: { at: InteriorSoldier; chance: number }[] = [];
+    const shots: { from: string; at: InteriorSoldier; chance: number }[] = [];
     const teamOf = new Map<string, Team>();
     for (const t of this.teams) for (const m of t.members) teamOf.set(m.id, t);
     const w = this.plan.width, cellM = this.plan.cellM;
@@ -1150,12 +1193,15 @@ export class InteriorFight {
       if (target.prepared) chance *= CLOSE_QUARTERS.coverFactor;
       if (this.second < (m.unreadyUntil ?? -1)) chance *= UNREADY.ownFire;
       if (this.second < (target.unreadyUntil ?? -1)) chance = Math.min(1, chance * UNREADY.hitFactor);
-      shots.push({ at: target, chance });
+      shots.push({ from: m.id, at: target, chance });
       const t = teamOf.get(m.id) ?? teamOf.get(target.id);
       if (t) t.contact = true;
     }
     for (const shot of shots) {
-      if (this.rng.chance(shot.chance) && woundSoldier(shot.at, this.rng)) { this.hits.fire++; this.casualty(shot.at); }
+      // The same draws in the same order as ever: the frame only notes them.
+      const struck = this.rng.chance(shot.chance);
+      if (struck && woundSoldier(shot.at, this.rng)) { this.hits.fire++; this.casualty(shot.at); }
+      if (this.keepFrames) this.shotsNow.push({ from: shot.from, at: shot.at.id, hit: struck });
     }
   }
 
@@ -1622,6 +1668,41 @@ export class InteriorFight {
     if (!m) return undefined;
     const room = this.plan.storeys[m.storey]!.roomOf[m.cell]!;
     return room >= 0 ? { storey: m.storey, room } : undefined;
+  }
+
+  /**
+   * The enemy men `side`'s men can see now: on their own storey, with no wall
+   * or window between (the line the fire step takes). A man waiting on the
+   * roof neither sees nor is seen.
+   */
+  seenBy(side: Side): string[] {
+    const mine = this.soldiers.filter((m) => m.side === side && this.active(m));
+    return this.soldiers
+      .filter((e) => e.side !== side && this.active(e) && mine.some((m) => m.storey === e.storey && this.sees(m.storey, m.cell, e.cell)))
+      .map((e) => e.id);
+  }
+
+  /** The fight as it stands, for the screen's playback (`InteriorFrame`). Reads only. */
+  frame(): InteriorFrame {
+    const other: Side = this.attackerSide === "BLUE" ? "RED" : "BLUE";
+    return {
+      second: this.second,
+      men: this.soldiers.map((m) => ({
+        id: m.id,
+        side: m.side,
+        storey: m.storey,
+        cell: m.cell,
+        state: m.yielded ? "yielded" : m.withdrew ? "withdrew" : m.out ? "out" : m.waiting ? "waiting" : "in",
+        ...(m.wound ? { wound: m.wound } : {}),
+        stunned: isStunned(m, this.second),
+        broken: m.broken === true,
+        ...(m.window && m.cell === m.window.at && this.active(m) ? { window: m.window.cell } : {}),
+      })),
+      cleared: this.cleared.map((c) => [...c.keys()].filter((r) => c[r] === 1)),
+      shots: this.keepFrames ? [...this.shotsNow] : [],
+      grenades: this.keepFrames ? [...this.grenadesNow] : [],
+      seen: { [this.attackerSide]: this.seenBy(this.attackerSide), [other]: this.seenBy(other) } as Record<Side, string[]>,
+    };
   }
 
   result(): InteriorResult {

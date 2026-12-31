@@ -46,7 +46,29 @@ export interface ScenarioListing {
    * never where the attackers stand. Absent: a battle with no defence's order.
    */
   approach?: "north" | "south" | "east" | "west";
+  /** What each side's briefing says that the battle cannot (`briefing.ts`): its ground, enemy, higher and mission. */
+  briefing: BriefingSpec;
   mapWidth: number;
   mapHeight: number;
   build: (seed?: number) => Scenario;
+}
+
+/** What only judgement can say, for one side. */
+export interface SideBriefingText {
+  /** 1b: what higher's intelligence knows of the enemy: size, kind, where, what it is likely to do. */
+  enemy: string;
+  /** 1c: higher's own mission, and the forces beside this side's. */
+  higher: string;
+  /** 3a: higher commander's intent: its purpose and end state. */
+  intent: string;
+  /** 2: the side's mission: who, what, where, and why. The deadline is added from the battle. */
+  mission: string;
+}
+
+/** A scenario's written part of both sides' briefings. */
+export interface BriefingSpec {
+  /** 1a: the ground, as both sides know it (they hold maps of it). */
+  terrain: string;
+  BLUE: SideBriefingText;
+  RED: SideBriefingText;
 }

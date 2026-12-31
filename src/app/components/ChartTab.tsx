@@ -43,6 +43,8 @@ import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
 import { Relief, Roads, TerrainObjects } from "./Relief.js";
+import { platoonHe } from "../platoonName.js";
+import { usePinch } from "../usePinch.js";
 
 /**
  * The battle chart's own screen (decision 134; the author, 2026-11-30): the
@@ -133,7 +135,8 @@ type Drag =
   // never from the last move's result: two moves between renders would otherwise lose one.
   | { type: "vertex"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
   | { type: "insert"; id: string; index: number; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
-  | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean }
+  // `selectedBefore`: what the press's selecting it replaced, put back if a pinch takes the press over.
+  | { type: "body"; id: string; start: Point; from: { x: number; y: number }; before: ChartMeasure[]; moved: boolean; selectedBefore: string | null }
   | { type: "draw"; from: { x: number; y: number }; raw: Point[]; freehand: boolean };
 
 /** The widths an axis of advance may be set to, in metres (ours). */
@@ -183,6 +186,7 @@ export function ChartTab(props: ChartTabProps) {
   const full = chart.length >= MAX_CHART_MEASURES;
   /** The measures the order would be refused for, drawn fainter and marked with why (decision 128). */
   const refused = chartRefusals(chart, undefined, props.task);
+  const unitName = (id: string): string | undefined => props.units.find((u) => u.id === id)?.name;
   /** The defence's order: its measures mean what the defence does with them. */
   const defence = props.task === "defend";
 
@@ -346,6 +350,15 @@ export function ChartTab(props: ChartTabProps) {
   }
   const held = (v: View): View => ({ ...v, x: Math.max(0, Math.min(width - v.w, v.x)), y: Math.max(0, Math.min(height - v.h, v.y)) });
   const centre = (): Point => ({ x: view.x + view.w / 2, y: view.y + view.h / 2 });
+  // Two fingers zoom and move the chart: what the first finger began (a point, a stroke, an edit, a measure
+  // selected) is undone, and a mark it pressed is not chosen.
+  const markPress = useRef<string | null>(null);
+  usePinch(svgRef, view, setView, width, height, () => {
+    const d = drag.current;
+    if (d?.type === "body") onSelect(d.selectedBefore);
+    markPress.current = null;
+    onPointerCancel();
+  });
 
   // ---- the pointer ----
 
@@ -354,6 +367,8 @@ export function ChartTab(props: ChartTabProps) {
   }
 
   function onPointerDown(e: React.PointerEvent<SVGSVGElement>) {
+    // A press that lands off the marks chooses none when it lifts over one.
+    markPress.current = null;
     const p = mapPoint(e);
     if (!p) return;
     try {
@@ -395,8 +410,8 @@ export function ChartTab(props: ChartTabProps) {
     }
     const hit = measureAt(chart, p, PICK_PX * z);
     if (hit) {
+      drag.current = { type: "body", id: hit.id, start: p, from: screen, before: [...chart], moved: false, selectedBefore: selectedId };
       onSelect(hit.id);
-      drag.current = { type: "body", id: hit.id, start: p, from: screen, before: [...chart], moved: false };
       return;
     }
     drag.current = { type: "pan", from: screen, view, moved: false };
@@ -541,6 +556,13 @@ export function ChartTab(props: ChartTabProps) {
                 onPointerDown={(e) => {
                   if (tool || e.button !== 0) return;
                   e.stopPropagation();
+                  markPress.current = m.id;
+                }}
+                // Chosen as the press lifts, not as it lands: the first finger of a pinch lands on a mark, and lifts
+                // only after the pinch has taken the press over (usePinch), so the order's choices stay as they were.
+                onPointerUp={() => {
+                  if (markPress.current !== m.id) return;
+                  markPress.current = null;
                   props.onMark(m.id);
                 }}
               >
@@ -567,7 +589,7 @@ export function ChartTab(props: ChartTabProps) {
             <g className="chart-wanted">
               <circle cx={props.redraw.wanted.x} cy={props.redraw.wanted.y} r={9 * z} strokeWidth={2.5 * z} />
               <text x={props.redraw.wanted.x + 13 * z} y={props.redraw.wanted.y + 5 * z} fontSize={14 * z} strokeWidth={3 * z}>
-                {props.redraw.asking ? `מחלקה ${props.redraw.asking} מבקשת להגיע לכאן` : "כאן"}
+                {props.redraw.asking ? `${platoonHe(props.redraw.asking)} מבקשת להגיע לכאן` : "כאן"}
               </text>
             </g>
           )}
@@ -640,7 +662,7 @@ export function ChartTab(props: ChartTabProps) {
           <div className="panel chart-redraw">
             <h3>גבול הגזרה — שרטוט מחדש</h3>
             <p className="hint">
-              {props.redraw.asking ? `מחלקה ${props.redraw.asking} מבקשת לעבור את הגבול. הקו פתוח במקום שהמשחק מציע: ` : "הקו פתוח במקומו עכשיו: "}
+              {props.redraw.asking ? `${platoonHe(props.redraw.asking)} מבקשת לעבור את הגבול. הקו פתוח במקום שהמשחק מציע: ` : "הקו פתוח במקומו עכשיו: "}
               הזז אותו, גרור את פינותיו או שרטט קו חדש, ותן לכל מחלקה את צדה. כוח שיישאר מעבר לקו יוחזר לנתיבו.
             </p>
             <div className="chart-tool-row">
@@ -743,7 +765,7 @@ export function ChartTab(props: ChartTabProps) {
                   {!needsPlatoon(selected.kind) && <option value="">כל הפלוגה</option>}
                   {props.platoons.map((p) => (
                     <option key={p} value={p}>
-                      {p}
+                      {platoonHe(p)}
                     </option>
                   ))}
                 </select>
@@ -804,7 +826,7 @@ export function ChartTab(props: ChartTabProps) {
                   <option value="">{AXIS_COMPANY_HE}</option>
                   {[...new Set([...props.platoons, ...(props.forces ?? [])])].sort().map((u) => (
                     <option key={u} value={u}>
-                      {u}
+                      {props.platoons.includes(u) ? platoonHe(u) : (unitName(u) ?? u)}
                     </option>
                   ))}
                 </select>
@@ -877,7 +899,7 @@ export function ChartTab(props: ChartTabProps) {
               <div className="chart-sides">
                 {props.platoons.map((p) => (
                   <label key={p}>
-                    {p}
+                    {platoonHe(p)}
                     <select value={sideOf(selected, p)} onChange={(e) => edit((m) => withSide(m, p, e.target.value as "left" | "right" | ""))}>
                       <option value="left">{SIDE_HE.left}</option>
                       <option value="right">{SIDE_HE.right}</option>
@@ -887,7 +909,7 @@ export function ChartTab(props: ChartTabProps) {
                 ))}
               </div>
             )}
-            {refused.has(selected.id) ? <p className="hint warn">{orderProblemHe(refused.get(selected.id)!)}</p> : meaning && (
+            {refused.has(selected.id) ? <p className="hint warn">{orderProblemHe(refused.get(selected.id)!, unitName)}</p> : meaning && (
                   <p className="hint">{meaning}</p>
                 )}
             <div className="chart-tool-row">
@@ -910,7 +932,7 @@ export function ChartTab(props: ChartTabProps) {
               <li key={m.id} className={m.id === selectedId ? "sel" : ""} onClick={() => (pick(null), onSelect(m.id))}>
                 {m.name || kindHe(m.kind, m.fscm)} <span className="muted">· {kindHe(m.kind, m.fscm)}</span>
                 {refused.has(m.id) && (
-                  <span className="tag tag-refused" title={orderProblemHe(refused.get(m.id)!)}>
+                  <span className="tag tag-refused" title={orderProblemHe(refused.get(m.id)!, unitName)}>
                     {REFUSED_SHORT_HE}
                   </span>
                 )}

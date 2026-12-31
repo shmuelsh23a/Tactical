@@ -882,7 +882,7 @@ describe("a direction of attack", () => {
     expect(formInForce({ ...choices, chart: [companys] }).axis).toBe("straight");
     expect(formInForce({ ...choices, chart: [m] }).axis).toBe("west");
     const lines = (chart: ChartMeasure[]) => orderParagraphsHe(orderOf({ ...choices, chart }, listing.id, "BLUE")).flatMap((p) => p.lines).filter((l) => l.includes("JOAN"));
-    expect(lines([m])[0]).toContain("BLUE-1");
+    expect(lines([m])[0]).toContain("(מחלקה 1)");
     expect(lines([companys])[0]).toContain("כל הפלוגה");
     expect(lines([m])[0]).not.toContain("משורטט בלבד");
   });

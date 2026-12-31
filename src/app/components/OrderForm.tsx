@@ -5,6 +5,7 @@ import { choicesOf, formInForce, replacedByChart, scoutCount, effectivePosts, po
 import { MOVE_UP_DRAWN_HE, ON_CHART_HE } from "../chartText.js";
 import type { OrderGround } from "../orderedAttacker.js";
 import { AXIS_HE, HHOUR_KIND_HE, LANE_HE, MOVE_UP_HE, POLICY_HE, PRIORITY_HE, SECTOR_HE, TASK_HE, WAIT_HE } from "../orderText.js";
+import { platoonHe } from "../platoonName.js";
 
 /**
  * OPORD mode's order form (decision 128): the company order in its five
@@ -60,9 +61,17 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
           onChange={(e) => {
             const t = templates.find((r) => r.key === e.target.value);
             const loaded = t && choicesOf(t.order);
-            // The plan, not the words: the player's own situation and intent stay as written.
+            // The plan, not the words: the player's own situation, intent and paragraphs 4 and 5 stay as written.
             // …and the chart the player drew: a template is a plan, not a map.
-            if (loaded) onChange({ ...loaded, situation: c.situation, intent: c.intent, ...(c.chart ? { chart: c.chart } : {}) });
+            if (loaded)
+              onChange({
+                ...loaded,
+                situation: c.situation,
+                intent: c.intent,
+                ...(c.chart ? { chart: c.chart } : {}),
+                ...(c.sustainment !== undefined ? { sustainment: c.sustainment } : {}),
+                ...(c.command !== undefined ? { command: c.command } : {}),
+              });
           }}
         >
           <option value="">— בחר —</option>
@@ -76,19 +85,20 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
 
       <fieldset>
         <legend>1. מצב</legend>
+        <p className="hint">נפתח כפי שבתדריך; נסח אותו מחדש לפלוגה שלך.</p>
         <label>
           אויב
-          <textarea value={c.situation.enemy} onChange={(e) => set({ situation: { ...c.situation, enemy: e.target.value } })} />
+          <textarea rows={5} value={c.situation.enemy} onChange={(e) => set({ situation: { ...c.situation, enemy: e.target.value } })} />
         </label>
         <label>
           כוחותינו
-          <textarea value={c.situation.friendly} onChange={(e) => set({ situation: { ...c.situation, friendly: e.target.value } })} />
+          <textarea rows={5} value={c.situation.friendly} onChange={(e) => set({ situation: { ...c.situation, friendly: e.target.value } })} />
         </label>
       </fieldset>
 
       <fieldset>
         <legend>2. משימה</legend>
-        <p>הפלוגה תוקפת וכובשת את היעד{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
+        <p>הפלוגה תתקוף ותכבוש את היעד{timeLimit ? ` עד סוף תור ${timeLimit}` : ""}.</p>
       </fieldset>
 
       <fieldset>
@@ -244,7 +254,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         </label>
         {ground.platoons.map((p) => (
           <label key={p}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={c.tasks[p] ?? "assault"}
               onChange={(e) => {
@@ -268,7 +278,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h5>גבול גזרה {over.boundary && onChart}</h5>
         {ground.platoons.map((p) => (
           <label key={`lane-${p}`}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={shown.lanes[p] ?? "none"}
               disabled={over.boundary}
@@ -335,7 +345,7 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
         <h5>גזרות אש</h5>
         {ground.platoons.map((p) => (
           <label key={`sector-${p}`}>
-            מחלקה {p}:{" "}
+            {platoonHe(p)}:{" "}
             <select
               value={shown.sectors[p] ?? "whole"}
               disabled={over.sectors.includes(p)}
@@ -354,6 +364,17 @@ export function OrderForm({ ground, choices: c, onChange, placing, onPlacing, te
           </label>
         ))}
         {Object.keys(c.sectors).length > 0 && <p className="hint">מחלקה יורה קודם בגזרתה, ועוברת לחצי השני רק כשאין בה מטרה בטווח. מי שיורה עליה — היא משיבה אש לכל כיוון.</p>}
+      </fieldset>
+      <fieldset>
+        <legend>4. מנהלה</legend>
+        <p className="hint">התחמושת, המטמונים וכיתת התחמושת — כפי שבתדריך; כאן במילים שלך: מה ומתי.</p>
+        <textarea value={c.sustainment ?? ""} onChange={(e) => set({ sustainment: e.target.value })} />
+      </fieldset>
+
+      <fieldset>
+        <legend>5. פיקוד וקשר</legend>
+        <p className="hint">היכן החפ"ק ומי מחליף מפקד שנפגע — במילים שלך.</p>
+        <textarea value={c.command ?? ""} onChange={(e) => set({ command: e.target.value })} />
       </fieldset>
 
       {/* What still stops the order, and the button that gives it: kept in view under a long form (the UX pass). */}

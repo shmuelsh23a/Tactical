@@ -22,6 +22,7 @@ import { Relief, Roads, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { ChartMeasure } from "../chart.js";
 import { GRID_M, eastingLabel, northingLabel } from "../gridSquare.js";
+import { usePinch } from "../usePinch.js";
 import { BUTTON_STEP, PAN_PX, WHEEL_STEP, pannedView, scaledAbout, symbolScale, wholeMap, zoomedView, type MapViewBox } from "../mapZoom.js";
 
 /** The whole map's size on screen the chart's symbols are sized for, in pixels; zoomed in, they keep that size on screen (`symbolScale`). */
@@ -189,6 +190,11 @@ export function MapView(props: MapViewProps) {
   const dragged = useRef(false);
   const zoomAbout = (at: Point, factor: number) => setView((v) => zoomedView(v, at, factor, width, height));
   const centre = (): Point => ({ x: view.x + view.w / 2, y: view.y + view.h / 2 });
+  // Two fingers zoom and move the map: the first finger's drag is dropped, and the pinch ends in no click.
+  usePinch(svgRef, view, setView, width, height, () => {
+    drag.current = null;
+    dragged.current = true;
+  });
   // The wheel zooms the map about the pointer, and only that: React's own wheel listener is passive, so the page
   // under it (which scrolls on a narrow screen) would scroll as well.
   useEffect(() => {

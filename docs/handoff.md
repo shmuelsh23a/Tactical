@@ -1,8 +1,8 @@
 # Handoff — where the project stands
 
-**Start here. Current as of 2026-12-25 (evening): the UX/UI pass, round 2, is done and merged (`4d9da2e`); decision 134 and everything on the plan before it are done. Round 2, each item in README decision 134's *Begun 2026-12-25* list and driven in the browser: the battle map and the debrief's map zoom and pan (`mapZoom.ts`; symbols keep their size on screen, ground lines their width; a drag, a finger's too, gives no order); a phone's narrow screen puts the map over the panel (a `@media (max-width: 760px)` block at the end of styles.css); a place in the log, the order's card and the debrief's timeline is the map's grid reference, read as TC 21-305-20 paras 7-8 to 7-12 reads one, and the map numbers its 100 m grid (`gridSquare.ts`: "לריבוע 0395", eastings then northings rising north from a false origin); a shot is said in words ("X יורה על Y": an arrow is not mirrored in a right-to-left line) and the debrief's step buttons point their own way; the order's tab gives the form two columns at 1280 px and keeps its problems and its button in view (`.order-submit`). Round 1 (the same day, the same list): the same order again, refused shots remembered, unique names, label declutter, dark form controls, registered targets on one point, the cache's word, the picker's cards. Check `git log` for the commits.**
+**Start here. Current as of 2026-12-25 (night): merged to `main` (the author, 2026-12-25: "Merge to main now"): (a) the battle log tells a computer phase's refused shots once a reason, not once a force (`refusedShotsHe`, `668129f`); (b) urban design step 5, the screen for the fight inside a building (docs/urban-design.md, *Order of work*, step 5): a tab beside the battle map per house a force of the side at the screen fights in, the minute played second by second under that side's fog, and decision 101's plan set from the sidebar (`InsideView.tsx`, `InsidePlan.tsx`, `insideView.ts`; the engine keeps frames only when asked, `InteriorBattles.playback`); (c) a test APK, the browser build in a Capacitor shell (`android/`, `npm run android:apk`), with the fight-inside screen stacking its storeys on a phone. Before them: the UX/UI pass, round 2, done and merged (`4d9da2e`): decision 134 and everything on the plan before it are done. Round 2, each item in README decision 134's *Begun 2026-12-25* list and driven in the browser: the battle map and the debrief's map zoom and pan (`mapZoom.ts`; symbols keep their size on screen, ground lines their width; a drag, a finger's too, gives no order); a phone's narrow screen puts the map over the panel (a `@media (max-width: 760px)` block at the end of styles.css); a place in the log, the order's card and the debrief's timeline is the map's grid reference, read as TC 21-305-20 paras 7-8 to 7-12 reads one, and the map numbers its 100 m grid (`gridSquare.ts`: "לריבוע 0395", eastings then northings rising north from a false origin); a shot is said in words ("X יורה על Y": an arrow is not mirrored in a right-to-left line) and the debrief's step buttons point their own way; the order's tab gives the form two columns at 1280 px and keeps its problems and its button in view (`.order-submit`). Round 1 (the same day, the same list): the same order again, refused shots remembered, unique names, label declutter, dark form controls, registered targets on one point, the cache's word, the picker's cards. Check `git log` for the commits.**
 
-**Next, in one line: the author's choice; nothing new is queued (the older queue under *What I would pick up next* is still open). Asked 2026-12-25, not yet answered; my pick first: (1) the screen for the fight inside a building, urban design step 5 (docs/urban-design.md, *Order of work*): the engine resolves it room by room and the town scenarios were measured with it, but a player sees only the result (the notes under *Waiting on the author*, *Open (2026-10-20)* and *Ruled 2026-10-15 to 20*: played by hand it opens as a tab, as on a phone; the screen marks the enemy a force fights inside as a target, a shot the engine refuses); (2) the next echelon, battalion (docs/business-plan.md, *Build order*: one echelon at a time), a design for the author's rulings before any code, as the urban work had; (3) the Android app (README *Roadmap*, Stage 4; the business plan's "Android first"): first check whether this container can build one. Small, with any of them: the battle log's run of "אין קו ראייה" lines, one for every weapon that could not fire. The author's standing word, 2026-12-24: "you can go ahead and implement all items on our plan. Test, commit and merge at your discretion. Whenever something isn't clear, use doctrine. If it is still not clear, ask me." So no go-ahead for each merge once the next item is chosen; the review (docs included, before the merge), the tests and the verification stay as they are. The larger roadmap (README *Roadmap*, docs/business-plan.md) is drawn as a private artifact page, "Tactical roadmap".**
+**Next, in one line: the author tries the test APK on a phone (README *Roadmap*, Stage 4, *Begun 2026-12-25: a test APK*; `npm run android:apk`), and answers the three questions on step 5 under *Waiting on the author*, *The screen for the fight inside (2026-12-25)*. What the phone shows decides what comes next; the queue under *What I would pick up next* is still open. Building the APK in a cloud container: the session's network must reach dl.google.com (the SDK) and Maven Central, which answered 429 here; a Gradle init script in `~/.gradle/init.d/` pointing `repo.maven.apache.org` at `https://gcp.mirrors.maven.org/maven2/` got round it (this machine's, not the repo's). The author's standing word, 2026-12-24: "you can go ahead and implement all items on our plan. Test, commit and merge at your discretion. Whenever something isn't clear, use doctrine. If it is still not clear, ask me." The larger roadmap (README *Roadmap*, docs/business-plan.md) is drawn as a private artifact page, "Tactical roadmap".**
 
 **Traps from round 2:** SVG text inherits the page's right-to-left direction, so its `text-anchor: end` lands on the left (the grid's northings set `direction: ltr`). React's `onWheel` is passive: a wheel that must not scroll the page needs a native listener with `{ passive: false }` (MapView). A touch drag ends in no click, so a flag cleared only by the click outlives it (MapView clears it at each press). Playwright drives touch through CDP `Input.dispatchTouchEvent` (an iPad Mini context); a fieldset is as wide as its widest select unless given `min-width: 0`.
 
@@ -385,6 +385,50 @@ The 2026-10-01 version of this section, with its tables and the rulings of
 "Start here" as it stood*.
 
 ## Waiting on the author
+
+### Ruled 2026-12-26: the order's form once a model reads it
+
+Recorded under decision 126 (README). When the free text is read by a
+model, the menus stay as the view of what it understood, and in OPORD mode
+they change only by rewriting the order. Nothing is built for it yet: the
+menus remain the input until the model layer exists.
+
+### The Hebrew stage (2026-12-26)
+
+Added to the roadmap as Stage 5 (README, *Near-term*) at the author's word;
+not started. It is worked through with him a screen at a time, so it begins
+with the string inventory and a glossary to rule on, not with rewording.
+
+### The briefing (2026-12-26)
+
+Built as decision 136 (README). Ours, to be confirmed or rewritten: the
+Hebrew of every scenario's briefing (`tools/scenarios/*.json`, `briefing`),
+above all each side's enemy estimate — how much higher's intelligence knows
+in each battle, and where it is deliberately uncertain or wrong (the raid's
+militia expects the attack from the north). The format is the company
+OPORD's (ATP 3-21.10 Fig B-6) as the README already cites it; the IDF's own
+order headings were not available to check against (the corpus is on the
+Drive, too large to read from a cloud session).
+
+### The screen for the fight inside (2026-12-25)
+
+Two departures from the 2026-10-15/20 rulings, built as ⚠️ ours and to be
+confirmed or reversed (docs/urban-design.md, step 5):
+
+- **The attacker's view of the shell.** The ruling gives him "the doors and
+  windows his men have seen"; the screen draws every outer door and window
+  from the first second. Doing it as ruled means noting, outside the house,
+  which faces a force has seen (the contacts ledger has no such record).
+- **An ended fight's tab.** The ruling says a tab "closes when the fight
+  there ends"; the screen keeps it, so the last minute can be watched,
+  until that side closes it.
+- **The roof, refused** (older than the screen; it now meets players more
+  often, since the plan always offers the roof): an assault from the roof
+  on a house whose floor plan has no stairs is refused with "no way in
+  from the roof", which tells the attacker the plan has one storey even
+  where the map tags two (no stairwell fitted). Doctrine sees a roof from
+  outside, not the stairs; whether the refusal should be told, or the
+  team go in by the door, is the author's (REVIEW, *What a side is told*).
 
 ### The verification procedure (2026-11-18)
 

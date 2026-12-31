@@ -3,6 +3,7 @@ import type { OrderTaskKind } from "../order.js";
 import { REFUSED_HE, REFUSED_SHORT_HE, kindHe } from "../chartText.js";
 import { orderProblemHe } from "../debriefText.js";
 import { MAX_NAME_LENGTH } from "../order.js";
+import { platoonHe } from "../platoonName.js";
 
 /**
  * The battle chart's measures as the order tab lists them (decision 134; the
@@ -17,6 +18,7 @@ export function ChartList({
   onShow,
   platoons,
   task = "attack",
+  nameOf,
 }: {
   chart: readonly ChartMeasure[];
   /** The chart changed; `renamingId` when the change is a letter of that measure's name. */
@@ -26,6 +28,8 @@ export function ChartList({
   platoons: readonly string[];
   /** The order's task: what the battle carries out, and so what is marked refused, is the attack's or the defence's. */
   task?: OrderTaskKind;
+  /** A force's name, for a refusal that names the force a measure belongs to. */
+  nameOf?: (id: string) => string | undefined;
 }) {
   const refused = chartRefusals(chart, undefined, task);
   return (
@@ -43,13 +47,13 @@ export function ChartList({
                 <select value={m.platoon ?? ""} title="המחלקה" onChange={(e) => onChart(withMeasure(chart, m.id, (x) => ({ ...x, platoon: e.target.value })))}>
                   {platoons.map((p) => (
                     <option key={p} value={p}>
-                      {p}
+                      {platoonHe(p)}
                     </option>
                   ))}
                 </select>
               )}
               {refused.has(m.id) && <span className="tag tag-refused">{REFUSED_SHORT_HE}</span>}
-              {refused.has(m.id) && <span className="warn">{orderProblemHe(refused.get(m.id)!)}</span>}
+              {refused.has(m.id) && <span className="warn">{orderProblemHe(refused.get(m.id)!, nameOf)}</span>}
               <button className="btn-ghost" onClick={() => onShow(m.id)}>
                 הצג במפה
               </button>

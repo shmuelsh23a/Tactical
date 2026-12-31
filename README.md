@@ -3061,8 +3061,10 @@ on the stated reasoning, still awaiting the author's word.
         (balance.md, *The fight inside, in the game*).
       - **Played by hand, the fight inside opens as a tab** beside the
         outside map, as a phone's browser opens one (the author,
-        2026-10-20; urban-design.md, *Two modes, one resolver*). Not built
-        yet; it goes with the UX/UI pass.
+        2026-10-20; urban-design.md, *Two modes, one resolver*). **Built
+        2026-12-25** (urban-design.md, *Order of work*, step 5): the tab
+        plays the last minute second by second under the side's own fog,
+        and takes the force's plan inside (decision 101).
       - **The plans inside, unless otherwise planned** (✅ the author,
         2026-10-20): the attacker goes in by the front door with a grenade
         into each room, in teams of four, and the defender spreads one man
@@ -4088,6 +4090,16 @@ on the stated reasoning, still awaiting the author's word.
       carries out (`CompanyPlan`, `PlatoonTask`, standing orders, fire
       plans, `InteriorPlan`); then the drawn battle chart; free text parsed
       by a model last, as a layer over the same structure.
+      **Ruled 2026-12-26 (the author):** once a model reads the free text,
+      the structured form stays, as **the place to check what it
+      understood**; but in OPORD mode it is not edited by hand: "the way to
+      change them isn't manually, but by changing the opord". The player
+      rewrites the order, the model reads it again, and the form shows the
+      new reading. ⚠️ Ours, until he says otherwise: until that layer is
+      built, the form's menus stay the
+      way an order is written: there is no model to read the words yet,
+      and the free-text paragraphs (1, the intent, 4, 5; decision 136)
+      are carried and printed but read by nothing.
     - **Who carries it out, by echelon:** below company, the order is
       compiled by rule and a subordinate is asked a typed question only
       where the plan breaks; above company, a hosted LLM with RAG over the
@@ -5942,6 +5954,64 @@ on the stated reasoning, still awaiting the author's word.
     re-sent every turn: a squad that has fallen back, which never acts
     again. Break Contact's holds have a check of their own, which still
     counts a change of gait alone (once, after a team's bound at a run).
+136. ✅ **Every battle opens with a briefing: higher's order, in the five
+    paragraphs** (the author, 2026-12-26: "Each mission should start with
+    a briefing. The player has no way of describing his forces and the
+    enemy. I don't think the format is according to doctrine"; two cards
+    the same day, both the recommended: the briefing *and* the player's
+    order in five paragraphs; the enemy as an intelligence estimate, not
+    its order of battle). Before a side plans — behind the handoff in
+    hotseat, in every mode — it reads its higher headquarters' order to
+    it, in the company OPORD's format (ATP 3-21.10 (2026), Fig B-6, paras
+    B-122–B-128; decision 126): the task organization, then 1 Situation
+    (a terrain, b enemy, c friendly forces, d attachments and
+    detachments), 2 Mission, 3 Execution (a higher's intent, b
+    coordinating instructions), 4 Sustainment, 5 Command and signal. A
+    **תדריך** button in the header opens it again, in planning or in the
+    battle (`src/app/briefing.ts`, `components/BriefingView.tsx`).
+    - **What is generated, from the battle as built:** the task
+      organization (every own force, grouped by platoon, vehicles under
+      the company as attached; a resumed battle is built again from its
+      seed, so the forces listed are those it began with); its fire
+      support (decision 93's allotments); its own reinforcement, with its
+      forces and window, and of the enemy's only the window (the picker
+      already told it, decision 122); the deadline (decisions 58, 109:
+      against a delay the attacker's deadline is the delay's turn); the
+      defender's avenue of approach (`approach`); paragraph 4 from the
+      ammunition rules (decision 127: the load, the caches and bearers a
+      side may set, the breach squad's charges for the attacker, decision
+      125); paragraph 5 from the command groups, the פו"ש table
+      (decision 6) and succession (decision 55).
+    - **What is written, per scenario and per side** (the spec's
+      `briefing`, written into the listing by `tools/make-scenario.py`):
+      the ground; the enemy as higher's estimate — size, kind, where, and
+      its likely course of action, hedged ("ככל הנראה", "ייתכנו"), never
+      read off the enemy's forces (`briefing.test.ts` changes them and
+      expects the briefing unchanged); higher's mission and the forces
+      beside; higher's intent, purpose and end state; the side's mission,
+      task and purpose. ⚠️ The words are ours, not the author's: the
+      enemy estimates follow each spec's `about`, at a level a battalion's
+      intelligence would plausibly have, and some are deliberately
+      uncertain or partly wrong (the raid's militia expects the attack
+      from the north and has only unconfirmed word of a force in the
+      east).
+    - **The order's wording (the author, 2026-12-26: "in Hebrew you use
+      3rd person future active", "הפלוגה תתקדם אל...ותכבוש את יעד...עד
+      ש+..."):** every mission, higher's and the side's own, is written in
+      the third person future ("המחלקה תגן על...", "הגדוד יתקוף..."), and
+      paragraph 2 is one sentence: the task, then "עד סוף תור N", then the
+      purpose (`missionStatement`). The forms' fixed mission lines too
+      ("הפלוגה תתקוף ותכבוש את היעד", "הפלוגה תגן על המשלט"). A test holds
+      every scenario's missions to it.
+    - **The player's own order in five paragraphs:** the OPORD form gains
+      4 Sustainment and 5 Command and signal, and the defence's order 1,
+      4 and 5; paragraph 1 opens as the briefing gives it (Fig B-6: the
+      company's paragraph 1 restates its higher's), for the player to
+      restate. 4 and 5 are the player's words, not compiled, carried in
+      the order (`sustainment`, `command`, already in its type) and
+      printed in the debrief. A form saved before them opens as it was.
+    - The picker's one-line brief stays: it is read before a side is
+      taken, as the card on the box.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 
@@ -6111,6 +6181,57 @@ Still modelled by reasonable assumption (flag if you want them changed):
     2026-09-24; it used to name files). What remains is keeping the promise it
     makes: the attribution the map already draws has to survive into the
     native UI, and has to be written into every exported file.
+
+  **Begun 2026-12-25: a test APK** (the author: "After that I want to test
+  it in an Android app"). The browser build wrapped as it is in a Capacitor
+  shell (the business plan's *Connectivity* names Capacitor), `android/`,
+  package `app.tactical.wargame`, Android 8 and up. `npm run android:apk`
+  builds a debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`);
+  it needs the Android SDK (platform 37, build-tools 37) at `ANDROID_HOME`
+  or in `android/local.properties`, and JDK 21. Nothing is native yet: no
+  Bluetooth, no store build, no signing key. It runs wholly offline, as
+  the browser build does (the app makes no network call and its maps are
+  bundled; Jev is the harness's commander, in neither). In the WebView a
+  recording saved by the button is not yet written anywhere a player can
+  find (`<a download>` does nothing there); a battle saved in the app's own
+  storage should resume, which is still to be seen on a phone. The script is for a Unix shell: on Windows, run
+  `npx vite build`, `npx cap sync android`, then, in `android`,
+  `gradlew.bat assembleDebug`. The package id is a debug build's: one
+  for a store is the author's to choose, since Play never lets it change.
+  ✅ **Pinch zoom** (the author, 2026-12-26: "lets do pinch zoom"): two
+  fingers zoom and move the battle map, the debrief's and the chart's tab
+  about the point between them (`pinchedView`, `usePinch.ts`); one finger
+  does what it did. A pinch ends in no order, selection, mark or drawn
+  point: an order's place mark is chosen as the press lifts, and what the
+  first finger began is undone when the second lands. Over the whole map
+  one finger still scrolls the page, and two never zoom it. Driven on an
+  emulated phone; ⚠️ not yet tried on a real one.
+
+- **Stage 5 — the Hebrew: every word a player reads** (the author,
+  2026-12-26: "Add a stage where we work on the Hebrew"). Not started.
+  Every string a player reads is Hebrew, written as each feature was built,
+  across 66 files of `src/app` (the components, `debriefText.ts`,
+  `orderText.ts`, `chartText.ts`, the log lines in `App.tsx`) and the
+  scenario specs' titles, briefs and briefings (decision 136). Nobody has
+  read it through as a whole, and the author has ruled on little of it.
+  The stage, worked through with the author, a screen at a time:
+  - **An inventory first:** every player-facing string, listed by the
+    screen that shows it (the picker, planning, the briefing, the order
+    forms, the battle chart, the log, the fight inside, the debrief), so
+    it can be read in place and none is missed.
+  - **A glossary** (`docs/glossary.he.md`, to be written): one Hebrew term
+    for each thing, IDF usage where there is one (חפ"ק, פו"ש, שעת ש׳,
+    שטח השמדה…), with the term each file uses today where it differs, so
+    one force, measure or rule is not called three names.
+  - **The wording itself:** terminology, agreement of gender and number,
+    one register throughout (an order's, not a manual's), punctuation and
+    numbers in right-to-left text, and the briefings' content (what each
+    side's intelligence knows: handoff.md, *The briefing*).
+  - **What a program can hold afterwards:** a test or lint that the
+    glossary's retired terms do not come back.
+  - **Before the English version** (backlog 24): that one is translated
+    from settled Hebrew, and gathering the strings by screen is the first
+    half of moving them into one catalogue for both languages.
 
 - **Urban warfare — a design of its own, before any more code** (the
   author, 2026-10-12: "We will deal with urban warfare separately. We need
@@ -6410,6 +6531,21 @@ Each is intended to be an independent, toggleable module:
       company has no designation in its scenarios). Set in the scenario specs
       (`tools/scenarios/*.json`) and regenerated. A battle saved before
       replays its own recording, old names and all.
+      **Renamed 2026-12-26** (the author: "platoons are numbered and
+      companies are using letters — מחלקה 3, פלוגה כ"; and on a card the
+      same day, the recommended: each side's company its letter, carried
+      by its forces). RED's platoons are numbered (א' → 1, ב' → 2) and its
+      company is פלוגה ב'; BLUE's, where it has one, is פלוגה א'. One
+      convention for every force, the lower echelon first as the
+      machine-gun teams already were: "כיתה 2/1/ב'" (squad 2, platoon 1,
+      company B), "חולית מקלע 1/3/א'", "חפ\"ק מ\"מ 1/ב'", "חפ\"ק מ\"פ א'".
+      RED's squads had been named "מחלקה א'/1", a squad called a platoon,
+      and BLUE's "כיתה P/S", platoon first, against its own machine-gun
+      teams; both now follow the convention. A force with no company keeps
+      its plain name ("כיתה 1"); the raid's militia cells, no army's
+      company, are "חוליה 1/2". Every screen that named a platoon by its
+      id ("מחלקה BLUE-1", "מחלקה RED-A") now says "מחלקה 1" (`platoonHe`).
+      Which letter each side's company carries is ours (⚠️).
     - ✅ **Names drawn over names on the map**: where forces stand too close
       for their symbols' text (a start line, a squad stacked in a house),
       a force's name and strength are drawn only where they cross no other
