@@ -69,6 +69,41 @@ describe("a tunnel's plan (decision 137, step 2)", () => {
     expect(hashOf(a)).not.toBe(hashOf(c));
   });
 
+  it("builds a narrow passage slanted at any angle, and a wandering network at any seed (review of d9ef0fc)", () => {
+    for (const deg of [10, 20, 30, 40, 45, 50, 60, 80]) {
+      // A 20 m leg at the angle, by a slope in plain numbers: tan of 10° … 80°, rounded.
+      const slope = { 10: 0.18, 20: 0.36, 30: 0.58, 40: 0.84, 45: 1, 50: 1.19, 60: 1.73, 80: 5.67 }[deg]!;
+      const dx = 20 / Math.sqrt(1 + slope * slope), end = { x: 40 + Math.round(dx * 10) / 10, y: 10 + Math.round(dx * slope * 10) / 10 };
+      const slanted: Tunnel = {
+        id: `s${deg}`, side: "RED",
+        legs: [
+          { points: [{ x: 0, y: 10 }, { x: 20, y: 10 }, { x: 40, y: 10 }], mobility: "restricted" },
+          { points: [{ x: 40, y: 10 }, end], mobility: "restricted" },
+        ],
+        chambers: [{ at: end, widthM: 4, depthM: 4 }],
+        portals: [{ id: "w", at: { x: 0, y: 10 } }],
+      };
+      for (const seed of [1, 2, 3]) expect(() => generateTunnelPlan(slanted, seed), `${deg}° seed ${seed}`).not.toThrow();
+    }
+    // Drawn end to end, so the chamber at a turn of the last leg is off every passage: left out.
+    const wandering: Tunnel = { ...PROTOTYPE_TUNNEL, chambers: PROTOTYPE_TUNNEL.chambers!.slice(0, 2), legs: PROTOTYPE_TUNNEL.legs.map((l) => ({ ...l, points: [l.points[0]!, l.points[l.points.length - 1]!], wander: true })) };
+    for (const mobility of ["restricted", "semiRestricted"] as const) {
+      const t: Tunnel = { ...wandering, legs: wandering.legs.map((l) => ({ ...l, mobility, widthM: undefined })) };
+      for (let seed = 1; seed <= 100; seed++) {
+        const plan = generateTunnelPlan(t, seed);
+        // Every door between two segments has them straight across it, as the resolver reads a door.
+        const s = plan.storeys[0]!, w = plan.width;
+        let ways = 0;
+        s.cells.forEach((k, i) => {
+          if (k !== DOOR) return;
+          const pairs = [[s.roomOf[i - 1], s.roomOf[i + 1]], [s.roomOf[i - w], s.roomOf[i + w]]];
+          if (pairs.some(([a, b]) => a! >= 0 && b! >= 0 && a !== b)) ways++;
+        });
+        expect(ways, `${mobility} seed ${seed}`).toBeGreaterThanOrEqual(s.rooms.length - 1);
+      }
+    }
+  });
+
   it("refuses a space no portal reaches, and a portal off a leg's end", () => {
     const astray: Tunnel = { ...PROTOTYPE_TUNNEL, chambers: [...PROTOTYPE_TUNNEL.chambers!, { at: { x: 100, y: 5 }, widthM: 3, depthM: 3 }] };
     expect(() => generateTunnelPlan(astray, 7)).toThrow(/no portal reaches/);

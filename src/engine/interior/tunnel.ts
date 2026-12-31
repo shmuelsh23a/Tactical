@@ -175,10 +175,22 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     const ax = c.dir.x < 0 ? -c.dir.x : c.dir.x, ay = c.dir.y < 0 ? -c.dir.y : c.dir.y;
     const across = ax >= ay ? width : 1;
     const reachCells = Math.ceil((2 * c.half) / cell) + 2;
-    cells[at] = DOOR;
+    const line = [at];
     for (const step of [across, -across]) {
       let j = at + step;
-      for (let k = 0; k < reachCells && cells[j] === FLOOR && !inChamber[j]; k++, j += step) cells[j] = DOOR;
+      for (let k = 0; k < reachCells && cells[j] === FLOOR && !inChamber[j]; k++, j += step) line.push(j);
+    }
+    for (const j of line) cells[j] = DOOR;
+    // On a narrow slanted passage the floor steps aside between the two columns either side of the
+    // line, and no door of it has floor straight across on both sides: dig the rock opposite one.
+    const along = across === width ? 1 : width;
+    const through = (j: number) => cells[j - along] === FLOOR && cells[j + along] === FLOOR;
+    if (!line.some(through)) {
+      for (const j of line) {
+        const a = cells[j - along], b = cells[j + along];
+        if (a === FLOOR && b === WALL) { cells[j + along] = FLOOR; break; }
+        if (b === FLOOR && a === WALL) { cells[j - along] = FLOOR; break; }
+      }
     }
   }
 
@@ -192,17 +204,53 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     const dx = portal.at.x - inward.x, dy = portal.at.y - inward.y;
     const step = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy) ? (dx < 0 ? -1 : 1) : dy < 0 ? -width : width;
     let door = cellAt(portal.at);
-    while (cells[door + step] === FLOOR || cells[door + step] === DOOR) door += step;
+    // Never off the grid, nor round its edge into the next row: the rock round the network stops the walk first.
+    const onGrid = (from: number, to: number) => to >= 0 && to < n && (step === 1 || step === -1 ? (to - (to % width)) === (from - (from % width)) : true);
+    while (onGrid(door, door + step) && (cells[door + step] === FLOOR || cells[door + step] === DOOR)) door += step;
     const out = door + step;
-    if (out < 0 || out >= n) throw new Error(`tunnel ${t.id}: portal ${portal.id} runs off the plan`);
+    if (!onGrid(door, out)) throw new Error(`tunnel ${t.id}: portal ${portal.id} runs off the plan`);
+    const sideways = step === 1 || step === -1 ? width : 1;
+    // The surface is one cell, rock either side of it: a passage there would join it unseen.
+    if ([out - sideways, out + sideways].some((j) => cells[j] !== WALL)) throw new Error(`tunnel ${t.id}: portal ${portal.id} opens beside another passage`);
     cells[door] = DOOR;
     cells[out] = OUTSIDE;
-    const sideways = step === 1 || step === -1 ? width : 1;
-    for (const j of [out - sideways, out + sideways]) if (cells[j] !== WALL) cells[j] = WALL;
     portals.push({ id: portal.id, cell: door, knownToEnemy: portal.knownToEnemy === true });
   }
 
-  const { roomOf, count } = labelRooms(cells, width, height);
+  // Every cut must be a way through, as the resolver reads a door (`sidesOf`): segments straight across
+  // one of its door cells. Where cuts close together leave a band of door cells that does not join every
+  // segment it touches that way, the band is dug back to plain passage and its segments are one.
+  const portalDoor = new Set(portals.map((p) => p.cell));
+  let { roomOf, count } = labelRooms(cells, width, height);
+  for (let pass = 0; pass < 8; pass++) {
+    const seen = new Uint8Array(n);
+    let undone = 0;
+    for (let start = 0; start < n; start++) {
+      if (cells[start] !== DOOR || seen[start] || portalDoor.has(start)) continue;
+      const band: number[] = [start];
+      seen[start] = 1;
+      for (let h = 0; h < band.length; h++) {
+        const i = band[h]!;
+        for (const j of [i - 1, i + 1, i - width, i + width]) if (cells[j] === DOOR && !seen[j] && !portalDoor.has(j)) { seen[j] = 1; band.push(j); }
+      }
+      const touching = new Set<number>();
+      const link = new Map<number, number[]>();
+      for (const i of band) {
+        for (const j of [i - 1, i + 1, i - width, i + width]) if (roomOf[j]! >= 0) touching.add(roomOf[j]!);
+        for (const [a, b] of [[roomOf[i - 1]!, roomOf[i + 1]!], [roomOf[i - width]!, roomOf[i + width]!]]) {
+          if (a! < 0 || b! < 0 || a === b) continue;
+          link.set(a!, [...(link.get(a!) ?? []), b!]);
+          link.set(b!, [...(link.get(b!) ?? []), a!]);
+        }
+      }
+      const first = [...touching][0];
+      const joined = new Set<number>(first === undefined ? [] : [first]);
+      for (const r of joined) for (const q of link.get(r) ?? []) joined.add(q);
+      if (joined.size < touching.size) { for (const i of band) cells[i] = FLOOR; undone++; }
+    }
+    if (undone === 0) break;
+    ({ roomOf, count } = labelRooms(cells, width, height));
+  }
   const entry = portals.flatMap((p) => [p.cell - 1, p.cell + 1, p.cell - width, p.cell + width].map((j) => roomOf[j]!)).filter((r) => r >= 0);
   const reached = reach(cells, roomOf, count, width, height, entry);
   for (let r = 0; r < count; r++) if (!reached[r]) throw new Error(`tunnel ${t.id}: a space no portal reaches (room ${r})`);
