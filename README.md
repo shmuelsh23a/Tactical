@@ -6037,7 +6037,7 @@ on the stated reasoning, still awaiting the author's word.
       late. Booby traps at portals and junctions from the defender's
       charges. Air, fire and collapse not modelled for now.
     - **Bunkers** are both: a one-room building above ground (Knock Out a
-      Bunker), a chamber of a tunnel below. **Trenches** are cover on the
+      Bunker), a chamber at a portal below. **Trenches** are cover on the
       map until a force assaults into one, then a grid of their own (Enter
       a Trench). **Basements** only where a tunnel joins a house.
     - **The screen:** a tunnel has a tab of its own with the map's zoom and

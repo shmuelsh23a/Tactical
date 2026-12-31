@@ -28,7 +28,8 @@ bunker drills; ATP 3-21.8 (2024) and ATP 3-21.10 (2026) for a line each.
 - ✅ **The sixteen questions, all as recommended** (the author, 2026-12-31:
   "All as recommended"): every answer under *What it has to settle* below
   is the recommended one, and is now his. The figures inside them (paces,
-  ranges, the turn's delay, the sealing time, the blast's factor) stay ⚠️
+  ranges, the finding chances, the turn's delay, the sealing time, the
+  blast's factor) stay ⚠️
   ours until measured: he ruled the choices, not the numbers.
 
 His follow-up answers of 2026-10-15 (plans randomised, the commander only
@@ -471,7 +472,7 @@ record; the recommended answer is the ruling.
    (c) As (b), and stun grenades as the default.
    ✅ *Ruled, as we recommended, (b).* Doctrine says to control them tightly (para 5-30),
    and the game has no stun grenade. The house's default is the author's;
-   underground it is a new default for him to rule. The factor is ⚠️ ours.
+   underground it is a new default, ruled 2026-12-31. The factor is ⚠️ ours.
 
 10. **Air, fire and collapse.**
     (a) Not modelled.
@@ -554,10 +555,10 @@ in order under his standing word.
    men for control points (para 1-30).
 4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
    who fires first; a grenade costs the thrower's side too.
-5. **The coupling.** Portals on the map, hidden or known, found by the
-   rule chosen; an assault or an order to clear goes in; seal. Measured on
+5. **The coupling.** Portals on the map, hidden or known, found by
+   question 4's rule; an assault or an order to clear goes in; seal. Measured on
    a scenario with one tunnel.
-6. **Movement under the map** (question 5), if ruled in. Measured: what an
+6. **Movement under the map** (question 5). Measured: what an
    unseen way round does to a defence.
 7. **The screen** for a tunnel (question 16).
 8. **Bunkers** (question 13) and **basements** (question 15).
