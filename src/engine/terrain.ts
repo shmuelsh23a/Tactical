@@ -8,7 +8,7 @@ import {
   segmentPolygonCrossings,
   type Point,
 } from "./geometry.js";
-import type { Unit } from "./types.js";
+import type { Side, Unit } from "./types.js";
 import { stepTowards } from "./orders.js";
 import type { CoverState } from "./data/directFire.js";
 import {
@@ -99,12 +99,67 @@ export interface MapLine {
   width: number;
 }
 
+/**
+ * How a passage lets men move, in ATP 3-21.51's words (2019, para 1-42):
+ * restricted, "single file"; semi-restricted, "one or two abreast with all
+ * issued personal protective equipment"; unrestricted, more. The widths each
+ * stands for are ours (`TUNNEL.widthM`, data/interior.ts).
+ */
+export type TunnelMobility = "restricted" | "semiRestricted" | "unrestricted";
+
+/** A passage of a tunnel: a line on the map, its turns the line's points. */
+export interface TunnelLeg {
+  /** Map points, in metres, at least two; a junction is a point that ends three legs or more. */
+  points: Point[];
+  mobility: TunnelMobility;
+  /** Metres; drawn from the mobility's widths on the tunnel's own stream when absent. */
+  widthM?: number;
+  /** A leg drawn as a line, given turns of its own on the tunnel's stream (decision 137, question 1 (c)). */
+  wander?: boolean;
+}
+
+/** A chamber dug out of the network: a rectangle on the map, centred on a point of a leg. */
+export interface TunnelChamber {
+  at: Point;
+  widthM: number;
+  depthM: number;
+}
+
+/** A way in from the surface: a leg's end. */
+export interface TunnelPortal {
+  id: string;
+  at: Point;
+  /**
+   * The other side, when the scenario says it knows the portal from
+   * intelligence (decision 137, question 3 (c)). The tunnel's own side always
+   * knows every portal of it.
+   */
+  knownToEnemy?: boolean;
+}
+
+/**
+ * A tunnel (README decision 137; docs/underground-design.md): category 1, a
+ * dug network with chambers, drawn by hand in a scenario's spec (question 1).
+ * Nothing on the map shows it: what a side sees of it is its portals, and only
+ * those it knows.
+ */
+export interface Tunnel {
+  id: string;
+  /** Whose network it is: the side that dug it knows all of it. */
+  side: Side;
+  legs: TunnelLeg[];
+  chambers?: TunnelChamber[];
+  portals: TunnelPortal[];
+}
+
 /** Everything a map says about the ground. */
 export interface Terrain {
   heightfield?: Heightfield;
   objects: MapObject[];
   /** Lines drawn on the map; absent means none. Never read by a rule. */
   roads?: MapLine[];
+  /** Tunnels under the ground (decision 137); absent means none. */
+  tunnels?: Tunnel[];
 }
 
 /** The ground of a game built without one: flat, and empty. */

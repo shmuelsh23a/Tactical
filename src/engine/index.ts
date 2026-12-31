@@ -220,6 +220,11 @@ export {
   type MapLineKind,
   type MapObject,
   type Terrain,
+  type Tunnel,
+  type TunnelChamber,
+  type TunnelLeg,
+  type TunnelMobility,
+  type TunnelPortal,
 } from "./terrain.js";
 export {
   EYE_HEIGHT,
@@ -245,7 +250,9 @@ export {
   type Room,
   type Stairwell,
   type Storey,
+  type Underground,
 } from "./interior/floorPlan.js";
+export { generateTunnelPlan, tunnelSeed } from "./interior/tunnel.js";
 export {
   GOES_INSIDE,
   INTERIOR_REFUSAL,
@@ -278,6 +285,7 @@ export {
   ROOM,
   STAIRWELL_M,
   STOREY_HEIGHT_M,
+  TUNNEL,
   WINDOW_SPACING_M,
 } from "./data/interior.js";
 export {

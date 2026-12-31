@@ -1,0 +1,230 @@
+import type { Point } from "../geometry.js";
+import { unitSeed } from "../morale.js";
+import { Rng } from "../rng.js";
+import type { Tunnel, TunnelLeg } from "../terrain.js";
+import { INTERIOR_CELL_M, TUNNEL } from "../data/interior.js";
+import { CELL_KIND, describeRooms, labelRooms, reach, squareRoot, type FloorPlan } from "./floorPlan.js";
+
+/**
+ * A tunnel's plan (README decision 137; docs/underground-design.md, step 2).
+ * The same `FloorPlan` a house has, so the fight inside and its screen read it
+ * unchanged: passage and chamber cells are floor, the rock is wall, a portal
+ * is a door on the plan's `outsideDoors` with one cell of the surface outside
+ * it.
+ *
+ * - **Segments are rooms.** The resolver's room is what a man reaches without
+ *   passing a door, so an uncut network is one room, and the house's drill
+ *   took the whole of it for one (the prototype, step 1). The plan cuts each
+ *   passage `TUNNEL.cutM` from every junction, turn and chamber, with a line
+ *   of door cells across it: a narrow point, not a door that shuts.
+ * - **Seeded** on a stream of its own (`tunnelSeed`), as a house is: what the
+ *   spec leaves out (a leg's width, a wandering leg's turns) is drawn there,
+ *   the same for the same tunnel in the same game.
+ * - **Every space reached.** A space no portal reaches is refused when the
+ *   plan is built: a scenario's author drew it to be reached, and a fight
+ *   would wait out its clock for it (step 1). The house's generator records
+ *   such rooms in `cutOff` instead; a tunnel's is always empty.
+ * - **Basic arithmetic only**, as floorPlan.ts: `squareRoot`, never `Math.sqrt`.
+ */
+
+const { outside: OUTSIDE, floor: FLOOR, wall: WALL, door: DOOR } = CELL_KIND;
+
+/** The seed of a tunnel's own stream. */
+export function tunnelSeed(gameSeed: number, tunnelId: string): number {
+  return unitSeed(gameSeed, `tunnel:${tunnelId}`);
+}
+
+/** A leg's line as the plan draws it: the spec's points, a wandering leg's turns added. */
+interface Line {
+  points: Point[];
+  half: number;
+}
+
+const key = (p: Point) => `${p.x},${p.y}`;
+
+function drawLines(t: Tunnel, rng: Rng): Line[] {
+  return t.legs.map((leg: TunnelLeg) => {
+    if (leg.points.length < 2) throw new Error(`tunnel ${t.id}: a leg needs two points or more`);
+    const [lo, hi] = TUNNEL.widthM[leg.mobility];
+    const width = leg.widthM ?? rng.int(lo * 10, hi * 10) / 10;
+    let points = leg.points.slice();
+    if (leg.wander) {
+      const out: Point[] = [points[0]!];
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]!, b = points[i]!;
+        const turns = rng.int(TUNNEL.wanderTurns[0], TUNNEL.wanderTurns[1]);
+        for (let k = 1; k <= turns; k++) {
+          const f = k / (turns + 1), aside = (rng.int(-100, 100) / 100) * TUNNEL.wanderShare;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          out.push({ x: a.x + f * dx - aside * dy, y: a.y + f * dy + aside * dx });
+        }
+        out.push(b);
+      }
+      points = out;
+    }
+    // At least the diagonal of half a cell either side, so a diagonal passage is joined edge to edge.
+    return { points, half: Math.max(width / 2, INTERIOR_CELL_M * 0.75) };
+  });
+}
+
+/** The squared distance from `p` to the segment `a`–`b`. */
+function toSegment2(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  let t = l2 > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = p.x - (a.x + t * dx), ey = p.y - (a.y + t * dy);
+  return ex * ex + ey * ey;
+}
+
+/** A point of the network the plan cuts round: where a passage ends at a junction, a turn or a chamber. */
+interface Cut {
+  at: Point;
+  /** Unit vector from `at` along the passage. */
+  dir: Point;
+  /** Distance from `at` to the cut. */
+  from: number;
+  half: number;
+}
+
+function unit(dx: number, dy: number): Point {
+  const l = squareRoot(dx * dx + dy * dy);
+  return l > 0 ? { x: dx / l, y: dy / l } : { x: 1, y: 0 };
+}
+
+/** The distance from the centre of a `w` × `d` rectangle to its edge, along `dir`. */
+function toEdge(w: number, d: number, dir: Point): number {
+  const ax = dir.x < 0 ? -dir.x : dir.x, ay = dir.y < 0 ? -dir.y : dir.y;
+  const tx = ax > 0 ? w / 2 / ax : Infinity, ty = ay > 0 ? d / 2 / ay : Infinity;
+  return tx < ty ? tx : ty;
+}
+
+/** Build a tunnel's plan. Throws when the spec cannot be one: a portal off a leg's end, a space no portal reaches. */
+export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
+  const rng = new Rng(tunnelSeed(gameSeed, t.id));
+  const lines = drawLines(t, rng);
+  const chambers = t.chambers ?? [];
+  if (t.portals.length === 0) throw new Error(`tunnel ${t.id}: no portal`);
+
+  // The grid: axis-aligned on the map, round everything with rock to spare.
+  const cell = INTERIOR_CELL_M;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const grow = (x: number, y: number, r: number) => {
+    if (x - r < minX) minX = x - r;
+    if (y - r < minY) minY = y - r;
+    if (x + r > maxX) maxX = x + r;
+    if (y + r > maxY) maxY = y + r;
+  };
+  for (const l of lines) for (const p of l.points) grow(p.x, p.y, l.half);
+  for (const c of chambers) { grow(c.at.x - c.widthM / 2, c.at.y - c.depthM / 2, 0); grow(c.at.x + c.widthM / 2, c.at.y + c.depthM / 2, 0); }
+  const margin = TUNNEL.marginCells * cell;
+  const origin = { x: Math.floor((minX - margin) / cell) * cell, y: Math.floor((minY - margin) / cell) * cell };
+  const width = Math.ceil((maxX + margin - origin.x) / cell), height = Math.ceil((maxY + margin - origin.y) / cell);
+  const n = width * height;
+  const centre = (i: number): Point => ({ x: origin.x + ((i % width) + 0.5) * cell, y: origin.y + (((i - (i % width)) / width) + 0.5) * cell });
+  const cellAt = (p: Point) => Math.floor((p.y - origin.y) / cell) * width + Math.floor((p.x - origin.x) / cell);
+
+  // Dig: every cell whose centre is within a passage's half-width of its line, and every chamber.
+  const cells = new Uint8Array(n).fill(WALL);
+  const inChamber = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const c = centre(i);
+    for (const l of lines) {
+      for (let k = 1; k < l.points.length; k++) {
+        if (toSegment2(c, l.points[k - 1]!, l.points[k]!) <= l.half * l.half) { cells[i] = FLOOR; break; }
+      }
+      if (cells[i] === FLOOR) break;
+    }
+    for (const ch of chambers) {
+      const dx = c.x - ch.at.x, dy = c.y - ch.at.y;
+      if (dx >= -ch.widthM / 2 && dx < ch.widthM / 2 && dy >= -ch.depthM / 2 && dy < ch.depthM / 2) { cells[i] = FLOOR; inChamber[i] = 1; }
+    }
+  }
+
+  // The network's points: how many leg ends meet at each, and the turns along each leg.
+  const ends = new Map<string, number>();
+  for (const l of lines) for (const p of [l.points[0]!, l.points[l.points.length - 1]!]) ends.set(key(p), (ends.get(key(p)) ?? 0) + 1);
+  const cuts: Cut[] = [];
+  const junctionPoints: Point[] = [], turnPoints: Point[] = [];
+  for (const l of lines) {
+    const pts = l.points;
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k]!;
+      const meeting = k === 0 || k === pts.length - 1 ? ends.get(key(p))! : 0;
+      const chamber = chambers.find((c) => c.at.x === p.x && c.at.y === p.y);
+      const isJunction = meeting >= 3, isTurn = k > 0 && k < pts.length - 1;
+      const twoLegsMeet = meeting === 2;
+      if (!isJunction && !isTurn && !chamber && !twoLegsMeet) continue;
+      if (isJunction && !junctionPoints.some((q) => q.x === p.x && q.y === p.y)) junctionPoints.push(p);
+      if ((isTurn || twoLegsMeet) && !chamber && !turnPoints.some((q) => q.x === p.x && q.y === p.y)) turnPoints.push(p);
+      for (const next of [pts[k - 1], pts[k + 1]]) {
+        if (!next) continue;
+        const dir = unit(next.x - p.x, next.y - p.y);
+        const from = chamber ? toEdge(chamber.widthM, chamber.depthM, dir) + cell : TUNNEL.cutM;
+        const dx = next.x - p.x, dy = next.y - p.y;
+        // Not where the passage is too short to hold the cut and a space beyond it.
+        if (from * 2 + cell > squareRoot(dx * dx + dy * dy)) continue;
+        cuts.push({ at: p, dir, from, half: l.half });
+      }
+    }
+  }
+  // A cut is a straight line of cells across the passage, square to the grid, so each of its door cells
+  // has the two segments on either side of it, the way the resolver reads a door (`sidesOf`).
+  for (const c of cuts) {
+    const at = cellAt({ x: c.at.x + c.dir.x * c.from, y: c.at.y + c.dir.y * c.from });
+    if (cells[at] !== FLOOR || inChamber[at]) continue;
+    const ax = c.dir.x < 0 ? -c.dir.x : c.dir.x, ay = c.dir.y < 0 ? -c.dir.y : c.dir.y;
+    const across = ax >= ay ? width : 1;
+    const reachCells = Math.ceil((2 * c.half) / cell) + 2;
+    cells[at] = DOOR;
+    for (const step of [across, -across]) {
+      let j = at + step;
+      for (let k = 0; k < reachCells && cells[j] === FLOOR && !inChamber[j]; k++, j += step) cells[j] = DOOR;
+    }
+  }
+
+  // Portals: a door at the leg's end, the surface one cell beyond it, against the passage.
+  const portals: { id: string; cell: number; knownToEnemy: boolean }[] = [];
+  for (const portal of t.portals) {
+    const line = lines.find((l) => key(l.points[0]!) === key(portal.at) || key(l.points[l.points.length - 1]!) === key(portal.at));
+    if (!line || ends.get(key(portal.at)) !== 1) throw new Error(`tunnel ${t.id}: portal ${portal.id} is not at the end of a leg`);
+    const first = key(line.points[0]!) === key(portal.at);
+    const inward = first ? line.points[1]! : line.points[line.points.length - 2]!;
+    const dx = portal.at.x - inward.x, dy = portal.at.y - inward.y;
+    const step = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy) ? (dx < 0 ? -1 : 1) : dy < 0 ? -width : width;
+    let door = cellAt(portal.at);
+    while (cells[door + step] === FLOOR || cells[door + step] === DOOR) door += step;
+    const out = door + step;
+    if (out < 0 || out >= n) throw new Error(`tunnel ${t.id}: portal ${portal.id} runs off the plan`);
+    cells[door] = DOOR;
+    cells[out] = OUTSIDE;
+    const sideways = step === 1 || step === -1 ? width : 1;
+    for (const j of [out - sideways, out + sideways]) if (cells[j] !== WALL) cells[j] = WALL;
+    portals.push({ id: portal.id, cell: door, knownToEnemy: portal.knownToEnemy === true });
+  }
+
+  const { roomOf, count } = labelRooms(cells, width, height);
+  const entry = portals.flatMap((p) => [p.cell - 1, p.cell + 1, p.cell - width, p.cell + width].map((j) => roomOf[j]!)).filter((r) => r >= 0);
+  const reached = reach(cells, roomOf, count, width, height, entry);
+  for (let r = 0; r < count; r++) if (!reached[r]) throw new Error(`tunnel ${t.id}: a space no portal reaches (room ${r})`);
+
+  const roomsAt = (pts: Point[]) => [...new Set(pts.map((p) => roomOf[cellAt(p)]!).filter((r) => r >= 0))].sort((a, b) => a - b);
+  const chamberRooms = roomsAt(chambers.map((c) => c.at));
+  return {
+    buildingId: t.id,
+    cellM: cell,
+    origin,
+    axis: { x: 1, y: 0 },
+    width,
+    height,
+    storeys: [{ level: 0, cells, roomOf, rooms: describeRooms(roomOf, count, null, width, cell), cutOff: [] }],
+    stairwell: null,
+    outsideDoors: portals.map((p) => p.cell),
+    underground: {
+      side: t.side,
+      portals,
+      junctions: roomsAt(junctionPoints).filter((r) => !chamberRooms.includes(r)),
+      turns: roomsAt(turnPoints).filter((r) => !chamberRooms.includes(r)),
+      chambers: chamberRooms,
+    },
+  };
+}

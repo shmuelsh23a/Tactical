@@ -169,3 +169,28 @@ export const CLOSE_QUARTERS = {
   /** The longest a fight inside runs before it is called a standoff, in seconds. */
   maxSeconds: 3 * 60 * 60, // ours, accepted by the author 2026-10-20 ("long enough") — past doctrine's 90 minutes unsupported
 } as const;
+
+/**
+ * A tunnel's plan (README decision 137; docs/underground-design.md). Every
+ * figure is ours (⚠️): ATP 3-21.51 names the mobility classes (para 1-42) but
+ * gives no widths.
+ */
+export const TUNNEL = {
+  /** The widths a passage of each mobility is drawn between, in metres, when its leg gives none. */
+  widthM: {
+    restricted: [0.6, 0.9],
+    semiRestricted: [1, 1.5],
+    unrestricted: [2, 3],
+  },
+  /**
+   * How far from a junction, a turn or a chamber's mouth the passage is cut
+   * into the next segment, in metres. A segment is the plan's room: the space
+   * a team clears and holds before the next (the house's room, decision 96).
+   */
+  cutM: 2,
+  /** Rock left round the network, in cells, so every passage has walls. */
+  marginCells: 2,
+  /** A wandering leg's turns: how many, and how far each swings aside, as a share of the leg. */
+  wanderTurns: [1, 2],
+  wanderShare: 0.12,
+} as const;

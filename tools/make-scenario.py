@@ -152,6 +152,21 @@ beside this one, `intent` the higher commander's purpose and end state, and
 `mission` the side's own task and purpose (the deadline is added from the
 battle).
 
+`tunnels` (optional) draws the networks under the ground (README decision 137;
+docs/underground-design.md), each
+
+    { "id": "t1", "side": "RED",                    whose network it is
+      "legs": [ { "points": [[100, 50], [140, 50]], passages, by their turns;
+                  "mobility": "semiRestricted",       a junction is a point that
+                  "widthM": 1, "wander": true } ],    ends three legs or more
+      "chambers": [ { "at": [140, 50], "widthM": 4, "depthM": 4 } ],
+      "portals": [ { "id": "w", "at": [100, 50], "knownToEnemy": true } ] }
+
+mobility is ATP 3-21.51's restricted | semiRestricted | unrestricted; a leg
+without widthM has its width drawn from the mobility's, and a wandering leg its
+turns, on the tunnel's own stream. A portal is at a leg's end. Nothing on the
+map shows a tunnel; the engine refuses one with a space no portal reaches.
+
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as
 `{"lat": ..., "lon": ...}` and is converted with the window's own projection, so
@@ -221,8 +236,13 @@ COMBAT_EXPERIENCE = {"inexperienced", "experienced", "veryExperienced"}
 CHARGE_KEYS = {"side", "type", "at", "armed", "detected"}
 SPEC_KEYS = {
     "slug", "title", "brief", "seed", "trackIntel", "enforceC2", "morale", "locationError", "stillDetection", "binoculars", "keepEyesOn", "commandSuccession", "breachingCharges", "chargesCarried", "timeLimit", "delayUntil", "about", "window", "forces", "charges",
-    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing",
+    "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing", "tunnels",
 }
+TUNNEL_KEYS = {"id", "side", "legs", "chambers", "portals"}
+LEG_KEYS = {"points", "mobility", "widthM", "wander"}
+CHAMBER_KEYS = {"at", "widthM", "depthM"}
+PORTAL_KEYS = {"id", "at", "knownToEnemy"}
+MOBILITIES = {"restricted", "semiRestricted", "unrestricted"}
 BRIEFING_KEYS = {"terrain", "BLUE", "RED"}
 SIDE_BRIEFING_KEYS = {"enemy", "higher", "intent", "mission"}
 EDGES = {"north", "south", "east", "west"}
@@ -627,7 +647,49 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         require(0 <= x <= width and 0 <= y <= height, f"{where}: ({x:.0f}, {y:.0f}) is outside the window")
         charges.append({**charge, "x": x, "y": y})
 
-    return {**spec, "forces": forces, "charges": charges}
+    tunnels: list[dict[str, Any]] = []
+    tunnel_ids: set[str] = set()
+    for i, t in enumerate(spec.get("tunnels", [])):
+        where = f"tunnel {i + 1}"
+        check_keys(where, t, TUNNEL_KEYS)
+        for key in ("id", "side", "legs", "portals"):
+            require(key in t, f"{where}: missing {key}")
+        require(isinstance(t["id"], str) and t["id"] not in tunnel_ids, f"{where}: id must be a name no other tunnel has")
+        tunnel_ids.add(t["id"])
+        require(t["side"] in SIDES, f"{where}: side must be RED or BLUE (whose network it is)")
+
+        def point(at: Any, w: str) -> dict[str, float]:
+            x, y = to_metres(at, window, w)
+            require(0 <= x <= width and 0 <= y <= height, f"{w}: ({x:.0f}, {y:.0f}) is outside the window")
+            return {"x": round(x, 1), "y": round(y, 1)}
+
+        legs = []
+        for k, leg in enumerate(t["legs"]):
+            w = f"{where}.legs[{k}]"
+            check_keys(w, leg, LEG_KEYS)
+            require(leg.get("mobility") in MOBILITIES, f"{w}: mobility must be one of {sorted(MOBILITIES)}")
+            require(isinstance(leg.get("points"), list) and len(leg["points"]) >= 2, f"{w}: points needs two or more")
+            require("widthM" not in leg or (isinstance(leg["widthM"], (int, float)) and 0.5 <= leg["widthM"] <= 6), f"{w}: widthM is 0.5 to 6 metres")
+            require_bool(leg, "wander", w)
+            legs.append({**leg, "points": [point(p, w) for p in leg["points"]]})
+        chambers = []
+        for k, ch in enumerate(t.get("chambers", [])):
+            w = f"{where}.chambers[{k}]"
+            check_keys(w, ch, CHAMBER_KEYS)
+            for key in ("at", "widthM", "depthM"):
+                require(key in ch, f"{w}: missing {key}")
+            chambers.append({**ch, "at": point(ch["at"], w)})
+        portals = []
+        for k, po in enumerate(t["portals"]):
+            w = f"{where}.portals[{k}]"
+            check_keys(w, po, PORTAL_KEYS)
+            require(isinstance(po.get("id"), str), f"{w}: missing id")
+            require_bool(po, "knownToEnemy", w)
+            portals.append({**po, "at": point(po["at"], w)})
+        require(portals, f"{where}: a tunnel needs a portal")
+        tunnels.append({"id": t["id"], "side": t["side"], "legs": legs, "chambers": chambers, "portals": portals})
+
+    return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels}
 
 
 def check_window_against_ground(window: dict[str, Any]) -> str | None:
@@ -726,7 +788,7 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
         " */",
         "export function build" + name + "Terrain(): Terrain {",
         "  return { heightfield: " + constant + ", objects: " + objects_constant
-        + ", roads: " + roads_constant + " };",
+        + ", roads: " + roads_constant + (", tunnels: " + json.dumps(spec["tunnels"], ensure_ascii=False) if spec["tunnels"] else "") + " };",
         "}",
         "",
     ]

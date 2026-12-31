@@ -2,6 +2,7 @@ import { pointInPolygon, type Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
 import type { MapObject } from "../terrain.js";
+import type { Side } from "../types.js";
 import {
   DEFAULT_STOREYS,
   INTERIOR_CELL_M,
@@ -101,6 +102,20 @@ export interface FloorPlan {
   stairwell: Stairwell | null;
   /** Ground-floor cells that open on the street. */
   outsideDoors: number[];
+  /** Set when the plan is a tunnel's (decision 137); absent for a building. */
+  underground?: Underground;
+}
+
+/** What a tunnel's plan adds to a building's (interior/tunnel.ts). */
+export interface Underground {
+  /** The network's side: it knows every portal. */
+  side: Side;
+  /** The portals, in the spec's order: `cell` is the door in `outsideDoors`. */
+  portals: { id: string; cell: number; knownToEnemy: boolean }[];
+  /** Rooms (segments) by what they hold: a junction, a turn, a chamber; the rest are plain passage. */
+  junctions: number[];
+  turns: number[];
+  chambers: number[];
 }
 
 /** Storeys from the map's height, or the default when it gives none (decision 96). */
@@ -392,7 +407,7 @@ function cutRooms(cells: Uint8Array, width: number, height: number, stair: Stair
 }
 
 /** Number the rooms: the floor and stair cells joined without a door, four ways. */
-function labelRooms(cells: Uint8Array, width: number, height: number): { roomOf: Int32Array; count: number } {
+export function labelRooms(cells: Uint8Array, width: number, height: number): { roomOf: Int32Array; count: number } {
   const roomOf = new Int32Array(width * height).fill(-1);
   const queue = new Int32Array(width * height);
   let count = 0;
@@ -572,7 +587,7 @@ export function diamondAngle(dx: number, dy: number): number {
   return dx < 0 ? 2 - dy / (-dx - dy) : 3 + dx / (dx - dy);
 }
 
-function describeRooms(roomOf: Int32Array, count: number, stair: Stairwell | null, width: number, cellM: number): Room[] {
+export function describeRooms(roomOf: Int32Array, count: number, stair: Stairwell | null, width: number, cellM: number): Room[] {
   const sizes = new Array<number>(count).fill(0);
   for (let i = 0; i < roomOf.length; i++) if (roomOf[i]! >= 0) sizes[roomOf[i]!]!++;
   const stairRoom = stair ? roomOf[stair.y * width + stair.x]! : -1;
