@@ -656,9 +656,10 @@ in order under his standing word.
      intelligence is to find out the "Threat use of power and lighting
      systems" (para 6-53). With nothing, he saw no one and never put an
      attacker out, so the darkness alone decided it.
-   - **A muzzle flash** shows the man who fired, for the second after,
-     to an enemy with a line to him at any range ("the muzzle flashes will
-     pinpoint your location", TC 3-21.98, B-720). The rule came from the 5b
+   - **A muzzle flash** shows the man who fired ("the muzzle flashes will
+     pinpoint your location", TC 3-21.98, B-720), for the second after, to
+     an enemy with a line to him at any range (⚠️ ours, the second and the
+     range). The rule came from the 5b
      review; before it, a man firing from the dark was never seen, so night
      vision made an attacker untouchable by a defender with nothing. It is
      marked once every man has chosen his target, so the order of the men
@@ -819,7 +820,16 @@ in order under his standing word.
      must take aim. That much is sound: the side that shows a light gives
      the other the first shot. The drill does not wait on purpose. A
      defender fired on from the dark keeps his light on, which a man would
-     not: whether he puts it out is a rule to rule on.
+     not: whether he puts it out is a rule to rule on. The review split
+     the traps again with the flash (500 seeds, 101-600): the entry trap
+     alone still cuts BLUE's losses (438 cleared and 1.43 out, against 425
+     and 1.63 with none; 447 and 1.41 against 433 and 1.67 on 601-1100),
+     by the same first shot from a halt at the portal, and the back trap
+     alone costs them (387 and 1.95). The two together cost the attacker.
+   - **What each side's screen shows** of the enemy took the line of sight
+     and not the dark (`seenBy`; the review counted 13% of the enemy men
+     drawn at 8 v 4 as men no one of that side could see). It now takes
+     what a man sees by, the flash included.
    - **The defender's strength.** RED loses 2.9 men of 6 a fight. The
      map's own rule then puts its squad out of action at half strength,
      and it leaves the fight, as a house's defenders do (decision 96), so

@@ -313,6 +313,27 @@ describe("darkness, blast and traps below (decision 137, step 4)", () => {
     expect(firstShots({ optics: "none", lamp: "none" }, { optics: "nightVision", lamp: "infrared" })).toEqual(["d1"]);
   });
 
+  it("shows each side on the screen only the enemy it can see by, and a man by his flash the second after (the 5b review)", () => {
+    const none: Kit = { optics: "none", lamp: "none" };
+    const fight = (blue: Kit, red: Kit) => {
+      const f = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams: [["a1"]] }, defence: [{ id: "d1", storey: 0, cell: at(30), prepared: false }], kit: { BLUE: blue, RED: red } }, new Miss(1));
+      Object.assign(f.soldiers.find((m) => m.id === "a1")!, { cell: at(15), waiting: false });
+      return f;
+    };
+    const seen = (f: InteriorFight) => ({ blue: f.frame().seen.BLUE, red: f.frame().seen.RED });
+    // Night vision sees the man in the dark 15 m off; he sees nothing, and his screen shows nothing.
+    const dark = fight({ optics: "nightVision", lamp: "infrared" }, none);
+    expect(seen(dark)).toEqual({ blue: ["d1"], red: [] });
+    // Once a1 fires, his flash shows him on d1's screen for the second after.
+    const a1 = dark.soldiers.find((m) => m.id === "a1")!;
+    a1.aim = { target: "d1", since: -10 };
+    (dark as unknown as Inside & { second: number }).fire();
+    (dark as unknown as { second: number }).second += 1;
+    expect(seen(dark).red).toEqual(["a1"]);
+    // A white light shows its carrier to the other side, at any range.
+    expect(seen(fight(none, { optics: "none", lamp: "white" }))).toEqual({ blue: ["d1"], red: ["a1"] });
+  });
+
   it("runs a blast along the passage to both sides, a hit close in and a stun farther (question 9)", () => {
     let blueHit = 0, redHit = 0, farHit = 0, farStunned = 0;
     for (let seed = 1; seed <= 60; seed++) {
