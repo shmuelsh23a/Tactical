@@ -227,3 +227,70 @@ describe("a portal found by the enemy firing from it (question 4)", () => {
     expect(off.knowsPortal("BLUE", WEST)).toBe(false);
   });
 });
+
+describe("what on the map cannot reach a force below (the review of step 6)", () => {
+  it("is neither masked by nor at risk from its own side's fire on the map", () => {
+    const risk = (below: boolean) => {
+      const g = new Game({ seed: 1, enforceC2: false, terrain: { objects: [], tunnels: [PROTOTYPE_TUNNEL] } });
+      const r1 = makeInfantry("R-1", "RED", "squad", { x: 30, y: 10 }, 6);
+      g.addUnit(below ? { ...r1, below: "t1" } : r1); // under R-2's line of fire, or on it
+      g.addUnit(makeInfantry("R-2", "RED", "squad", { x: -40, y: 10 }, 8));
+      g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 100, y: 10 }, 8));
+      return g.friendlyRisk("R-2", "B-1");
+    };
+    expect(risk(false).masked).toBe("R-1");
+    expect(risk(true).masked).toBeUndefined();
+    expect(risk(true).atRisk).toEqual([]);
+  });
+
+  it("does not corner a broken force on the map into surrender, nor is it cornered by one", () => {
+    const step = (redBelow: boolean) => {
+      const g = new Game({ seed: 3, enforceC2: false, morale: true, terrain: { objects: [], tunnels: [PROTOTYPE_TUNNEL] } });
+      const red = makeInfantry("R-1", "RED", "squad", { x: 60, y: 10 }, 6);
+      g.addUnit(redBelow ? { ...red, below: "t1" } : red); // 20 m from B-1, under the ground or on it
+      g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 60, y: 30 }, 8));
+      g.beginTurn();
+      for (const s of g.getUnit("B-1").soldiers ?? []) if (s.morale) { s.morale.state = "broken"; s.morale.will = 0; }
+      g.advanceToPhase("summary");
+      g.advanceToPhase("initiative");
+      return g.getUnit("B-1");
+    };
+    expect(step(false).surrendered).toBe(true); // the enemy at 20 m on the map corners it
+    const b = step(true);
+    expect(b.surrendered).toBeFalsy();
+    expect(b.routing).toBe(true);
+  });
+
+  it("drops the order it had on the map as it goes down, and says so when the move below came to nothing", () => {
+    const g = new Game({ seed: 1, enforceC2: false, terrain: { objects: [], tunnels: [PROTOTYPE_TUNNEL] } });
+    g.addUnit(makeInfantry("R-2", "RED", "squad", { x: 5, y: 12 }, 6));
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 60, y: 400 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("movement");
+    g.setStandingOrder("R-2", { gait: "normal", destination: { x: 5, y: 200 } });
+    g.moveBelow("R-2", { tunnelId: "t1", portalId: "east" });
+    expect(g.standingOrderFor("R-2")?.destination).toBeUndefined();
+    g.executeStandingOrders("RED"); // the app's own run of the turn: it walks nowhere
+    expect(g.advanceToPhase("initiative").below?.map((r) => r.kind)).toEqual(["down"]);
+    // Walked out of reach of its portal by hand after the order: it stays up, and its side is told.
+    const h = new Game({ seed: 1, enforceC2: false, terrain: { objects: [], tunnels: [PROTOTYPE_TUNNEL] } });
+    h.addUnit(makeInfantry("R-2", "RED", "squad", { x: 5, y: 12 }, 6));
+    h.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 60, y: 400 }, 8));
+    h.beginTurn();
+    h.advanceToPhase("movement");
+    h.moveBelow("R-2", { tunnelId: "t1", portalId: "east" });
+    h.moveUnit("R-2", { x: 5, y: 60 }, "normal");
+    expect(h.advanceToPhase("initiative").below).toEqual([{ unitId: "R-2", tunnelId: "t1", kind: "notDown" }]);
+    expect(h.getUnit("R-2").below).toBeUndefined();
+  });
+
+  it("is not counted when a force is set in its position before the battle: the refusal would show where it is", () => {
+    const g = new Game({ seed: 3, enforceC2: false, terrain: { objects: [], tunnels: [PROTOTYPE_TUNNEL] } });
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 300, y: 900 }, 8));
+    const red = makeInfantry("R-1", "RED", "squad", { x: 60, y: 10 }, 6);
+    g.addUnit({ ...red, below: "t1" });
+    g.addUnit(makeInfantry("R-2", "RED", "squad", { x: 60, y: 1000 }, 6)); // far beyond DEPLOY_CLEAR_OF_ENEMY_M of (60, 30)
+    expect(() => g.deployInPosition("B-1", { x: 60, y: 30 }, 0)).not.toThrow(); // 20 m over R-1, below
+    expect(() => g.deployInPosition("B-1", { x: 60, y: 980 }, 0)).toThrow(/from the enemy$/); // 20 m from R-2, on the map
+  });
+});

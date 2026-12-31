@@ -880,8 +880,9 @@ in order under his standing word.
      - A force that would go down a tunnel where an enemy force is, or a
        fight is on, stays up.
      - One already on its way comes back up the nearest open portal.
-     - Who is below is judged as the turn begins to close, so two forces
-       going down at once meet alike, a turn later.
+     - Who is below is judged once the close's fights below are over and
+       before anyone moves, so two forces going down at once meet alike, a
+       turn later.
      - It finds out by going there, never by an order refused, so the
        order tells the enemy nothing.
    - **On the screen.**
@@ -916,6 +917,30 @@ in order under his standing word.
      - RED has no way to watch its rear but the all-round eye it already
        had, and no rule yet makes a defender turn to a threat behind it.
      - The computer side does not use tunnels yet: only a player does.
+   - **What the review found, and why** (fixed before the merge). Step 6
+     sends a force below under any point of the map, not only to wait at
+     its portal, which made three paths from below to the map easy to hit:
+     - **Fire on the map** was masked by friends below, and its misses
+       could hit them (`friendsOf` counted every friend). A force below is
+       now no friend in the line of fire.
+     - **Morale** measured from force to force across the ground: an
+       enemy walking its tunnel within 50 m of a broken force made it
+       surrender (`isCornered`), and the same held for the outnumbered,
+       nearby-losses, leader and rally reaches. Every distance there is
+       now on the same ground, both on the map or both in one tunnel
+       (`apart` in morale.ts); on different ground they are out of reach.
+     - **A standing order** given on the map outlived the move below: the
+       force walked off its portal before the close and the move was
+       dropped unsaid, or came up and walked back over the open ground.
+       Going down now drops the order's destination and target, as laying
+       a charge does, and a move below that came to nothing tells the
+       side (`notDown`, "לא ירד למנהרה").
+     - **Setting a force in its position** in planning no longer counts an
+       enemy below against it: the refusal would have shown where he was.
+     - Left as they are: shells landing over a force below still raise its
+       readiness (decision 86), since men below hear them; and a force
+       already watching a known portal is not told a force came up there,
+       but finds it by the detection step that follows.
 7. **The screen** for a tunnel (question 16).
 
    **Built 2026-12-31** (components/InsideView.tsx, insideView.ts, App.tsx):

@@ -349,7 +349,7 @@ function leadersOver(units: readonly Unit[], unit: Unit, soldier: Soldier): Lead
     if (!own) {
       if (other.kind !== "command") continue;
       if (RANK[other.echelon] <= RANK[unit.echelon]) continue;
-      range = distance(other.position, unit.position);
+      range = apart(other, unit);
       if (range > (LEADER_REACH_M[other.echelon] ?? 0)) continue;
     }
     for (const s of other.soldiers) {
@@ -379,7 +379,7 @@ export function leaderBonus(units: readonly Unit[], unit: Unit, soldier: Soldier
   let best = 0;
   for (const other of units) {
     if (other.side !== unit.side || other.surrendered || !other.soldiers) continue;
-    if (distance(other.position, unit.position) > FALLBACK_RADIUS_M) continue;
+    if (apart(other, unit) > FALLBACK_RADIUS_M) continue;
     for (const s of other.soldiers) {
       if (s === soldier || s.neutralized || !s.morale || s.morale.state === "broken") continue;
       best = Math.max(best, s.traits?.charisma ?? 0);
@@ -467,6 +467,15 @@ export interface ForceMorale {
   counts: Record<MoraleState, number>;
 }
 
+/**
+ * How far apart two forces are, for what one does to the other's nerve: on
+ * different ground — one below and one on the map, or in two tunnels
+ * (decision 137) — out of each other's reach whatever the map says.
+ */
+function apart(a: Unit, b: Unit): number {
+  return a.below === b.below ? distance(a.position, b.position) : Infinity;
+}
+
 function isEnemyInPlay(u: Unit): boolean {
   return !u.neutralized && !u.surrendered && !u.vehicle?.destroyed;
 }
@@ -474,7 +483,7 @@ function isEnemyInPlay(u: Unit): boolean {
 /** Whether a broken force here would be cornered: an enemy within {@link CORNERED_M}. */
 export function isCornered(units: readonly Unit[], unit: Unit): boolean {
   return units.some(
-    (u) => u.side !== unit.side && isEnemyInPlay(u) && distance(u.position, unit.position) <= CORNERED_M,
+    (u) => u.side !== unit.side && isEnemyInPlay(u) && apart(u, unit) <= CORNERED_M,
   );
 }
 
@@ -796,16 +805,16 @@ function fitCount(u: Unit): number {
  */
 function routDestination(units: readonly Unit[], unit: Unit): Point {
   const commander = units.find((u) => u.side === unit.side && u.kind === "command" && !u.neutralized && !u.surrendered);
-  if (commander && commander !== unit && distance(commander.position, unit.position) > RALLY.commanderRange) {
+  if (commander && commander !== unit && apart(commander, unit) > RALLY.commanderRange) {
     return { ...commander.position };
   }
   let nearest: Unit | undefined;
   for (const u of units) {
     if (u.side === unit.side || !isEnemyInPlay(u)) continue;
-    if (!nearest || distance(u.position, unit.position) < distance(nearest.position, unit.position)) nearest = u;
+    if (!nearest || apart(u, unit) < apart(nearest, unit)) nearest = u;
   }
   if (!nearest) return { ...unit.position };
-  const d = distance(nearest.position, unit.position);
+  const d = apart(nearest, unit);
   if (d === 0) return { ...unit.position };
   return {
     x: unit.position.x + ((unit.position.x - nearest.position.x) / d) * ROUT_DISTANCE_M,
@@ -865,32 +874,32 @@ export function resolveMorale(ctx: MoraleContext): MoraleStepResult {
     const leaderDown = (u.soldiers ?? []).some((s) => s.leader && downIds.has(s.id));
     const commanderDown = commandersDown.some(
       (c) => c !== u && c.side === u.side && RANK[c.echelon] > RANK[u.echelon] &&
-        distance(c.position, u.position) <= (LEADER_REACH_M[c.echelon] ?? 0),
+        apart(c, u) <= (LEADER_REACH_M[c.echelon] ?? 0),
     );
     let nearbyDown = 0;
     for (const other of units) {
       if (other === u || other.side !== u.side) continue;
-      if (distance(other.position, u.position) <= NEARBY_M) nearbyDown += downCount.get(other.id) ?? 0;
+      if (apart(other, u) <= NEARBY_M) nearbyDown += downCount.get(other.id) ?? 0;
     }
     const enemies = units.filter((e) => e.side !== u.side && isEnemyInPlay(e));
     const friends = units.filter((f) => f.side === u.side && !f.neutralized && !f.surrendered);
     const known = enemies.filter((e) => ctx.perceives(u.side, e));
     const enemyNear = known
-      .filter((e) => distance(e.position, u.position) <= OUTNUMBERED_M)
+      .filter((e) => apart(e, u) <= OUTNUMBERED_M)
       .reduce((n, e) => n + fitCount(e), 0);
     const friendNear = friends
-      .filter((f) => distance(f.position, u.position) <= OUTNUMBERED_M)
+      .filter((f) => apart(f, u) <= OUTNUMBERED_M)
       .reduce((n, f) => n + fitCount(f), 0);
     const outnumbered = enemyNear > OUTNUMBERED_RATIO * friendNear;
     const friendlyArmourNear = (range: number) =>
-      friends.some((f) => f.kind === "vehicle" && distance(f.position, u.position) <= range);
+      friends.some((f) => f.kind === "vehicle" && apart(f, u) <= range);
     const armourFear =
       u.kind !== "vehicle" &&
-      known.some((e) => e.kind === "vehicle" && distance(e.position, u.position) <= ARMOUR_FEAR_M && ctx.sees(u, e)) &&
+      known.some((e) => e.kind === "vehicle" && apart(e, u) <= ARMOUR_FEAR_M && ctx.sees(u, e)) &&
       !friendlyArmourNear(ARMOUR_FEAR_M);
     const own = stress.get(u.id);
     const quiet = !firedOn && ownDown === 0 && ownWounded === 0;
-    const restful = quiet && !known.some((e) => distance(e.position, u.position) <= REST_CLEAR_M);
+    const restful = quiet && !known.some((e) => apart(e, u) <= REST_CLEAR_M);
 
     for (const s of soldiersWithPools(u)) {
       const m = s.morale!;
@@ -996,7 +1005,7 @@ export function resolveMorale(ctx: MoraleContext): MoraleStepResult {
         // A force's own leader rallies it even while it runs — he is with it;
         // a commander from another force must not himself be running.
         if (other.side !== u.side || other.surrendered || (other.routing && other !== u)) continue;
-        const reach = other === u || (other.kind === "command" && distance(other.position, u.position) <= RALLY.commanderRange);
+        const reach = other === u || (other.kind === "command" && apart(other, u) <= RALLY.commanderRange);
         if (!reach) continue;
         for (const l of other.soldiers ?? []) {
           if (!l.leader || l === s || l.neutralized || !l.morale || l.morale.state === "broken") continue;
@@ -1057,7 +1066,7 @@ export function resolveMorale(ctx: MoraleContext): MoraleStepResult {
     // Seen, not merely near: a squad behind the crest does not know the one
     // on the other side of it has gone.
     const sawFriendsGo = brokeAndWent.some(
-      (b) => b !== u && b.side === u.side && distance(b.position, u.position) <= CONTAGION_M && ctx.sees(u, b),
+      (b) => b !== u && b.side === u.side && apart(b, u) <= CONTAGION_M && ctx.sees(u, b),
     );
     const comradesBroke = brokeNow.get(u.id) ?? 0;
     if (!sawFriendsGo && comradesBroke === 0) continue;

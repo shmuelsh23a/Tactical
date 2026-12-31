@@ -476,7 +476,8 @@ export interface ChargeWorkReport {
 export interface BelowMoveReport {
   unitId: string;
   tunnelId: string;
-  kind: "down" | "up" | "met" | "shutIn";
+  /** `notDown`: the order to go down came to nothing, the force out of reach of its portal as the turn closed. */
+  kind: "down" | "up" | "met" | "shutIn" | "notDown";
   /** The portal it went down or came up, and where that is. */
   portalId?: string;
   at?: Point;
@@ -2422,7 +2423,8 @@ export class Game {
     if (!Number.isFinite(at?.x) || !Number.isFinite(at?.y)) throw new Error(`cannot set ${unitId} at ${JSON.stringify(at)}`);
     if (!Number.isFinite(front)) throw new Error(`${unitId}: its position must face a bearing`);
     // Not which enemy force: a caller may show the message to a side that has not seen it.
-    if (this.units.some((u) => u.side !== unit.side && distance(u.position, at) < DEPLOY_CLEAR_OF_ENEMY_M))
+    // An enemy below is not counted (decision 137): the refusal would show a tunnel force where it is.
+    if (this.onSurface().some((u) => u.side !== unit.side && distance(u.position, at) < DEPLOY_CLEAR_OF_ENEMY_M))
       throw new Error(`${unitId}'s position must be at least ${DEPLOY_CLEAR_OF_ENEMY_M} m from the enemy`);
     unit.position = { x: at.x, y: at.y };
     unit.front = ((front % 360) + 360) % 360;
@@ -3968,12 +3970,13 @@ export class Game {
    * The firer's own forces a shot of its could mask or hit (rules decision
    * 133): men still in the fight — not a vehicle, which small arms do not
    * hurt — the firer and its target excepted. A force fighting inside a
-   * building is among them, behind its walls (the author).
+   * building is among them, behind its walls (the author); a force below
+   * ground is not (decision 137).
    */
   private friendsOf(firer: Unit, targetId: string): Unit[] {
     if (!this.friendlyFire) return [];
     return this.units.filter(
-      (u) => u.side === firer.side && u.id !== firer.id && u.id !== targetId && u.kind !== "vehicle" && !u.neutralized && !u.surrendered,
+      (u) => u.side === firer.side && u.id !== firer.id && u.id !== targetId && u.kind !== "vehicle" && !u.neutralized && !u.surrendered && !u.below,
     );
   }
 
@@ -5464,12 +5467,19 @@ export class Game {
       const entry = this.entryPortal(unit, found.tunnel);
       if (!entry) throw new Error(TUNNEL_REFUSAL.tooFar);
       if (entry.id === to.portalId) throw new Error(TUNNEL_REFUSAL.samePortal);
+      // Going down replaces whatever the force was told to do on the map (the review of step 6): a live destination
+      // would walk it off its portal before the turn closes, or back over the open ground once it came up.
+      const standing = this.standingOrders.get(unitId);
+      if (standing) {
+        const { destination: _d, engage: _e, ...held } = standing;
+        this.standingOrders.set(unitId, held);
+      }
     }
     this.belowOrders.set(unitId, { tunnelId: to.tunnelId, to: to.portalId, turn: this.turn });
     this.journal({ kind: "moveBelow", unitId, tunnelId: to.tunnelId, portalId: to.portalId });
   }
 
-  /** The forces below as a turn starts to close, still fighting, by tunnel and side: what a force going through would meet. */
+  /** The forces below once this close's fights below are over, before anyone moves, still fighting, by tunnel and side: what a force going through would meet. */
   private belowNow(): Set<string> {
     return new Set(this.units.filter((u) => u.below && !u.neutralized && !u.surrendered && fitSoldiers(u) > 0).map((u) => `${u.below}/${u.side}`));
   }
@@ -5480,7 +5490,7 @@ export class Game {
    * walks a turn's worth of its route. ⚠️ Ours, all of it: a force that
    * would go down a tunnel where the enemy is, or is fighting, stays up; one
    * on its way that meets the enemy below comes back up the nearest portal
-   * open (who is below judged as the close begins, so two forces going down
+   * open (who is below judged before anyone moves, after the close's fights below, so two forces going down
    * at once meet alike, a turn later); one that reaches its portal comes up it, or the nearest open if it
    * was sealed on the way, and with all sealed it is shut in. Coming up, it
    * is seen by an enemy force on the map with a line to it within
@@ -5504,10 +5514,10 @@ export class Game {
       if (!goal) continue;
       if (!unit.below) {
         const entry = this.entryPortal(unit, tunnel);
-        if (!entry) continue;
+        if (!entry) { reports.push({ unitId: id, tunnelId: tunnel.id, kind: "notDown" }); continue; }
         if (fightBelow(tunnel.id) || enemyBelow(unit.side, tunnel.id)) { reports.push({ unitId: id, tunnelId: tunnel.id, kind: "met", portalId: entry.id, at: { ...entry.at } }); continue; }
         const route = tunnelRoute(tunnel, entry.at, goal.at);
-        if (!route) continue;
+        if (!route) { reports.push({ unitId: id, tunnelId: tunnel.id, kind: "notDown", portalId: entry.id, at: { ...entry.at } }); continue; }
         unit.position = { ...entry.at };
         unit.below = tunnel.id;
         this.belowMoves.set(id, { tunnelId: tunnel.id, to: goal.id, route, walkedS: 0, fromTurn: this.turn + 1 });

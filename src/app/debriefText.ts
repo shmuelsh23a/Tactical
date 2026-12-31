@@ -578,6 +578,8 @@ export function belowMoveHe(report: BelowMoveReport, name: string): string {
       return `${name} נתקל באויב במנהרה — נשאר על פני הקרקע בפיר${where}`;
     case "shutIn":
       return `${name} לכוד מתחת לקרקע — כל הפירים נאטמו`;
+    case "notDown":
+      return `${name} לא ירד למנהרה — לא היה בטווח פיר בסוף התור`;
   }
 }
 
