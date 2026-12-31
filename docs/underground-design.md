@@ -628,16 +628,16 @@ in order under his standing word.
    | 12 v 4 | passage | 95% | 5% | 73% | 1.06 |
 
    - **Para 1-30, reproduced.** Four men run out at the second junction
-     every time: two stay at the first, and none are left over for the
+     in all but one fight of 40: two stay at the first, and none are left over for the
      second. `overExtended` marks a team that ran out of men, which happens
      in most fights at any strength. Only a force with no other team to go
-     on is stopped by it: four men always are, twelve clear in 95%.
+     on is stopped by it: four men are, twelve clear in 95%.
    - **Para 5-12, only in part.** Like for like (8 against one prepared
      defender who holds, grenades on), a defender costs 1.52 attackers in
      the tunnel, against 1.18 in a house (`interior-sim --houses 40
      --attackers 8 --defenders 1 --prepared --hold`): about 30% more, not
      "far more". Masked fire accounts for part of it; without it the
-     figure was 1.27. Step 4's darkness and grenades bear on it next; it
+     figure was 1.41. Step 4's darkness and grenades bear on it next; it
      is measured again there.
 4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
    who fires first; a grenade costs the thrower's side too.
