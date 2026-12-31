@@ -104,6 +104,18 @@ export function knownRooms(plan: FloorPlan, frames: readonly InteriorFrame[], re
   return out;
 }
 
+/**
+ * The first storey of a plan its reader is shown (decision 137, question 15
+ * (c)): a basement tells of the tunnel under the house, so the attacker sees
+ * it, and counts its rooms, only once he knows something down there — a man
+ * of his has been in it, or he has seen one there. The defender, always.
+ */
+export function firstShownStorey(plan: FloorPlan, known: ReadonlySet<string>, attacking: boolean): number {
+  if (!plan.basement || !attacking) return 0;
+  for (const k of known) if (k.startsWith("0:")) return 0;
+  return 1;
+}
+
 /** The men of a frame `reader` is shown: all its own, and of the enemy those its men see now. */
 export function shownMen(frame: InteriorFrame, reader: Side): FrameMan[] {
   const seen = new Set(frame.seen[reader]);

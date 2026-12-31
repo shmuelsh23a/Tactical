@@ -28,6 +28,7 @@ import {
   type Unit,
   type WithCoveringFire,
   MASKED_BY_FRIENDS,
+  groundOf,
 } from "../engine/index.js";
 import { AXIS_CLOSE_M, AXIS_END_M, AXIS_TURN_ASIDE_M, axesOf, axisStep, bypassedBy, clearOnAxis, insideAxis, lengthOf, whereAlong, type Axis, type AxisStep } from "./axisOfAdvance.js";
 import { hasEyesOn, sideView } from "./hotseat.js";
@@ -1629,7 +1630,8 @@ function followers(game: Game, task: DrillTask, drill: SquadDrill, byAxis: AxisE
     const wait = waitNear(game, door, defender.position, building.footprint.points, next.position);
     if (!wait) { state?.following.delete(e.buildingId); continue; }
     state?.following.set(e.buildingId, next.id);
-    out.set(next.id, { door, defenderId, wait, goIn: fitToClear < e.fight.plan.storeys.length });
+    // Squads for the storeys seen from outside: not a basement it has not found (decision 137, question 15 (c)).
+    out.set(next.id, { door, defenderId, wait, goIn: fitToClear < e.fight.plan.storeys.length - groundOf(e.fight.plan) });
   }
   return out;
 }

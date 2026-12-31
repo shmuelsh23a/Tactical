@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ASSAULT_RANGE_M, Game, makeCommandGroup, makeInfantry, makeMachineGunTeam } from "../engine/index.js";
+import { ASSAULT_RANGE_M, Game, makeCommandGroup, makeInfantry, makeMachineGunTeam, type Tunnel } from "../engine/index.js";
 import {
   DOCTRINAL_DRILL,
   DrillState,
@@ -609,9 +609,9 @@ describe("the next squad into a house (decision 100)", () => {
   });
 
   /** B-1-1 assaults R-1 in the house; B-1-2, of its platoon, and B-2-1, of another, stand off 60 m; `extra` adds more of BLUE. */
-  function clearing(seed: number, storeys: number, defenders: number, extra?: (g: Game, out: (m: number, side?: number) => { x: number; y: number }) => void) {
+  function clearing(seed: number, storeys: number, defenders: number, extra?: (g: Game, out: (m: number, side?: number) => { x: number; y: number }) => void, tunnels: Tunnel[] = []) {
     const h = house(storeys);
-    const g = new Game({ seed, trackIntel: true, enforceC2: false, terrain: { objects: [h] } });
+    const g = new Game({ seed, trackIntel: true, enforceC2: false, terrain: { objects: [h], tunnels } });
     g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 108, y: 106 }, defenders));
     const door = g.interior.frontDoor(g, h)!;
     const dx = door.x - 108, dy = door.y - 106, d = Math.hypot(dx, dy);
@@ -666,6 +666,23 @@ describe("the next squad into a house (decision 100)", () => {
       const now = Math.hypot(g.getUnit("B-1-2").position.x - door.x, g.getUnit("B-1-2").position.y - door.y);
       expect(now).toBeLessThan(from); // it has followed close behind
     }
+  });
+
+  it("counts the storeys seen from outside: a basement it has not found sends no more squads in (decision 137)", () => {
+    // A tunnel comes up in the one-storey house: it has a basement, which the attacker does not know of.
+    const under: Tunnel = { id: "t1", side: "RED", legs: [{ points: [{ x: 108, y: 106 }, { x: 108, y: 170 }], mobility: "semiRestricted", widthM: 1 }], portals: [{ id: "in", at: { x: 108, y: 106 } }, { id: "out", at: { x: 108, y: 170 } }] };
+    let checked = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const { g } = clearing(seed, 1, 1, undefined, [under]);
+      expect(g.interior.plan(g, g.terrain.objects[0]!).basement).toBeDefined();
+      const state = new DrillState();
+      for (let t = 0; t < 4 && g.interior.engagements.length; t++) {
+        turn(g, state);
+        const fit = g.interior.engagements[0]?.fight.soldiers.filter((m) => m.id.startsWith("B-1-1") && !m.out && !m.withdrew).length ?? 8;
+        if (fit > 4) { checked++; expect(g.interior.inFight("B-1-2")).toBe(false); }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("assaults only from within reach of the defender as well as the door, so nothing is sprung for a shot never taken", () => {

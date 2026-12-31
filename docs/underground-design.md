@@ -1141,12 +1141,13 @@ in order under his standing word.
    **8c, the basement, built 2026-12-31** (question 15 (c), question 16
    (a), and the author's ruling of that day, "A real storey of the
    house"; floorPlan.ts `FloorPlan.basement` and `groundOf`, resolver.ts,
-   coupling.ts). A house a tunnel's portal lies in (the first such, in the
-   map's order) has a basement; no other house has one.
+   coupling.ts). A house a tunnel's portal lies in has a basement, the
+   first such portal's in the map's order; no other house has one.
    - **A storey under the ground floor.** It is the plan's first storey,
-     level -1, under storeys exactly as they were: its rooms are cut as
-     any storey's, from the same outline, with the house's stairs going
-     down to it (a one-storey house gains its stairs for it), no door out
+     level -1, under the storeys as they were in a house of two storeys
+     or more (a one-storey house gains stairs for it, which change its
+     ground floor's rooms): its rooms are cut as any storey's, from the
+     same outline, with the house's stairs going down to it, no door out
      and no windows (⚠️ ours), and the portal on the floor cell nearest
      it. Everything that meant "the ground floor" by storey 0 now means
      `groundOf(plan)`: the breach and its blast, the front door, the
@@ -1165,14 +1166,21 @@ in order under his standing word.
    - **Its defenders.** By default the house's defenders are posted a man
      a room through every storey, the basement's rooms with the rest. A
      defending force's plan may hold it: storey -1 (the plan card lists
-     "מרתף" with the storeys; the log words it "מחזיק בהמרתף"). A defender
+     "מרתף" with the storeys; the log words it "מחזיק במרתף"). A defender
      falling back in the basement with no room left goes down the
      portal, if the tunnel is his side's and the portal not sealed (else
      he fights where he stands), and a defending force most of whose men
      left that way goes below at the portal, into the tunnel, as a force
-     that went down it does (⚠️ ours, "most").
+     that went down it does (⚠️ ours, "most"). The force goes as a whole
+     where most of its men went: its men who left by the door go below with
+     it, or, where most left by the door, those who went down are at the
+     door with the rest (⚠️ ours: a force is one mark on the map).
+   - **Joining.** A force joining the fight, or counterattacking into it,
+     comes in on the ground floor (found by the review: it was put on the
+     plan's first storey, the basement, on a cell outside, and never got
+     in; 0 of 15 battles against 14 of 15 without a basement).
    - **Found by clearing the house.** The side that clears the house
-     knows its basement's portal; a house with no room for stairs down
+     knows every portal under it, the basement's and any other; a house with no room for stairs down
      has no basement (⚠️ ours), the portal in its ground floor, found by
      clearing it the same way. A force going by the house does not
      find it, as it may a portal in the open within 20 m of its bound
@@ -1182,9 +1190,13 @@ in order under his standing word.
      found it 10 times in 30 with the fix undone).
    - **The tab** draws the basement as a storey of the house, named
      "מרתף", beside the others, with its portal ringed ("פתח המנהרה"):
-     the defender's always, the attacker's once he knows its room. Its
-     rooms, men and grenades are counted by the storey's place in the
-     plan, not its level.
+     the defender's always, the attacker's once he knows its room. The
+     attacker sees the basement, and counts its rooms, only once he knows
+     something on it (a man of his has been there, or he saw one there):
+     until then it would tell him of the tunnel (found by the review). The
+     computer's drill sends squads in for the storeys seen from outside,
+     not for a basement. Its rooms, men and grenades are counted by the
+     storey's place in the plan, not its level.
    - **Checks.** `interior-sim --houses 20` the same to the byte as before
      (no house in it has a basement). No scenario had a portal in a house
      before this one, so no existing battle changed. The scenario

@@ -245,6 +245,7 @@ export {
   facingOf,
   floorPlanSeed,
   generateFloorPlan,
+  groundOf,
   type CellKind,
   type Facing,
   type FloorPlan,

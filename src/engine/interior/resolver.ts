@@ -1868,11 +1868,11 @@ export class InteriorFight {
     if (by?.blast) this.stunBehind(by.breach);
     const start = by ? this.streetSide(by.breach) : this.entryCell();
     for (const ids of teams) {
-      const members = ids.map((id) => this.comeIn(id, 0, start));
+      const members = ids.map((id) => this.comeIn(id, this.ground, start));
       this.teams.push({ side: this.attackerSide, members, storey: this.ground, phase: "pick", room: -1, approach: -1, points: [], until: 0, entered: 0, searching: false, contact: false, halted: 0, grenades: this.grenadesPlanned, squad });
     }
     // Its leader and odd men come in behind the first of its new teams (drill audit, I5).
-    this.addTrail(security, 0, start, teams.length ? this.teams[this.teams.length - teams.length] : undefined);
+    this.addTrail(security, this.ground, start, teams.length ? this.teams[this.teams.length - teams.length] : undefined);
     this.lastProgress = Math.max(this.lastProgress, this.second); // new men going in is not a stall
   }
 
@@ -1896,11 +1896,12 @@ export class InteriorFight {
           if (this.ammo) back.grenades = this.ammo.grenadesOf(id); // what he has now (decision 127)
           back.aim = undefined;
           back.retreat = undefined;
+          back.down = undefined;
           back.retake = undefined;
           back.window = undefined;
           return back;
         }
-        const m = this.man(id, this.defenderSide, 0, start, false);
+        const m = this.man(id, this.defenderSide, this.ground, start, false);
         m.grenades = this.grenadesFor(id);
         m.counter = true;
         this.soldiers.push(m);

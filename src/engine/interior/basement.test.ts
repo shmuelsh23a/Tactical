@@ -201,4 +201,58 @@ describe("a basement (decision 137, questions 15 and 16)", () => {
     expect(fightOut(h)).toBe("cleared");
     expect(h.knowsPortal("BLUE", WEST)).toBe(true);
   });
+
+  it("finds every portal under the house, not only the basement's", () => {
+    const second = { id: "t2", side: "RED", legs: [{ points: [{ x: 4, y: 8 }, { x: 4, y: -30 }], mobility: "semiRestricted", widthM: 1 }], portals: [{ id: "in", at: { x: 4, y: 8 } }, { id: "out", at: { x: 4, y: -30 } }] } as const;
+    const g = new Game({ seed: 1, enforceC2: false, terrain: { objects: [HOUSE], tunnels: [PROTOTYPE_TUNNEL, { ...second, legs: second.legs.map((l) => ({ ...l, points: [...l.points] })), portals: [...second.portals] }] } });
+    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 0, y: 10 }, 6));
+    const door = g.interior.frontDoor(g, HOUSE)!;
+    const out = door.x > 0 ? 8 : -8;
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: door.x + out, y: door.y }, 8));
+    g.addUnit(makeInfantry("B-2", "BLUE", "squad", { x: door.x + out, y: door.y + 3 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    g.assault("B-1", "R-1", 0);
+    g.assault("B-2", "R-1", 0);
+    expect(fightOut(g)).toBe("cleared");
+    expect(g.knowsPortal("BLUE", WEST)).toBe(true);
+    expect(g.knowsPortal("BLUE", { tunnelId: "t2", portalId: "in" })).toBe(true);
+    expect(g.knowsPortal("BLUE", { tunnelId: "t2", portalId: "out" })).toBe(false);
+  });
+});
+
+describe("joining a fight in a house with a basement (decision 99, decision 104)", () => {
+  it("brings the new men in on the ground floor, not into the basement", () => {
+    let indoors = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const f = fight(seed, false);
+      for (let k = 0; k < 30; k++) f.tick();
+      f.join([["j1", "j2", "j3", "j4"]], ["j5"]);
+      const g = groundOf(f.plan);
+      for (const id of ["j1", "j2", "j3", "j4", "j5"]) expect(f.soldiers.find((m) => m.id === id)!.storey).toBe(g);
+      // And they get indoors from there.
+      for (let k = 0; k < 600 && !f.finished; k++) f.tick();
+      const inside = ["j1", "j2", "j3", "j4"].some((id) => { const m = f.soldiers.find((x) => x.id === id)!; return m.out || f.plan.storeys[m.storey]!.cells[m.cell] !== CELL_KIND.outside; });
+      if (inside) indoors++;
+    }
+    // As often as into the same houses without a basement (8 of these 10; two wait their turn outside throughout).
+    expect(indoors).toBeGreaterThanOrEqual(8);
+  });
+
+  it("brings a counterattack in on the ground floor", () => {
+    const f = fight(3, false);
+    for (let k = 0; k < 30; k++) f.tick();
+    f.counterJoin([["c1", "c2", "c3", "c4"]]);
+    for (const id of ["c1", "c2", "c3", "c4"]) expect(f.soldiers.find((m) => m.id === id)!.storey).toBe(groundOf(f.plan));
+  });
+});
+
+describe("a defender who went down the portal and comes back by the door (decision 104)", () => {
+  it("is no longer counted as gone down", () => {
+    const f = fight(3, true);
+    const m = f.soldiers.find((x) => x.side === "RED")!;
+    Object.assign(m, { withdrew: true, down: true });
+    f.counterJoin([[m.id]]);
+    expect(m.down).toBeUndefined();
+  });
 });

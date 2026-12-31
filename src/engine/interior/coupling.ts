@@ -345,8 +345,8 @@ export class InteriorBattles {
   /** Forces that assaulted into a building this turn: they go in as it closes. */
   private readonly entering = new Map<string, string>();
   private readonly plans = new Map<string, FloorPlan>();
-  /** The tunnel's portal under a house, by the house (decision 137, question 15 (c)): found by clearing it. */
-  private readonly portalUnder = new Map<string, { tunnelId: string; portalId: string }>();
+  /** The tunnels' portals under a house, by the house (decision 137, question 15 (c)): found by clearing it, every one. */
+  private readonly portalUnder = new Map<string, { tunnelId: string; portalId: string }[]>();
   /**
    * Breaching charges placed against a house's walls (decision 124), by
    * building: whose, the wall cell, and the force that set it. Blown as that
@@ -376,17 +376,22 @@ export class InteriorBattles {
     let p = this.plans.get(building.id);
     if (!p) {
       // A basement where a tunnel's portal lies in the house (decision 137, question 15 (c)): the first such, in the map's order.
+      // Every portal in the house is under it, and found by clearing it; the basement is the first's.
       let basement: { tunnelId: string; portalId: string; side: Side; at: Point } | undefined;
+      const under: { tunnelId: string; portalId: string }[] = [];
       if (building.footprint.shape === "polygon" && !building.bunker) {
         const pts = building.footprint.points;
         for (const t of world.terrain.tunnels ?? []) {
-          const q = t.portals.find((x) => pointInPolygon(x.at, pts));
-          if (q) { basement = { tunnelId: t.id, portalId: q.id, side: t.side, at: q.at }; break; }
+          for (const q of t.portals) {
+            if (!pointInPolygon(q.at, pts)) continue;
+            under.push({ tunnelId: t.id, portalId: q.id });
+            basement ??= { tunnelId: t.id, portalId: q.id, side: t.side, at: q.at };
+          }
         }
       }
       p = generateFloorPlan(building, world.seed, basement ? { basement } : {});
       this.plans.set(building.id, p);
-      if (basement) this.portalUnder.set(building.id, { tunnelId: basement.tunnelId, portalId: basement.portalId });
+      if (under.length) this.portalUnder.set(building.id, under);
     }
     return p;
   }
@@ -918,7 +923,7 @@ export class InteriorBattles {
         // A house cleared over a tunnel's portal: the portal is found (decision 137, question 15 (c)), in
         // its basement, or on the ground floor of a house with no room for stairs down to one.
         const under = building ? this.portalUnder.get(building.id) : undefined;
-        if (under && result.outcome === "cleared") world.portalFound?.(e.attackerSide, under.tunnelId, under.portalId);
+        if (under && result.outcome === "cleared") for (const q of under) world.portalFound?.(e.attackerSide, q.tunnelId, q.portalId);
       }
     }
     return reports;

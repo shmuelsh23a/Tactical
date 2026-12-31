@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CELL_KIND, type FloorPlan, type FrameMan, type InteriorFrame, type InteriorOutcome, type InteriorPlan, type InteriorWound, type Side } from "../../engine/index.js";
-import { cellKnown, heldPlanView, knownBox, knownRooms, ownMenCentre, planViewH, planViewOn, shownGrenades, shownMen, shownShots, storeyHe, zoomedPlanView, type InsideTab, type PlanBox, type PlanView } from "../insideView.js";
+import { cellKnown, firstShownStorey, heldPlanView, knownBox, knownRooms, ownMenCentre, planViewH, planViewOn, shownGrenades, shownMen, shownShots, storeyHe, zoomedPlanView, type InsideTab, type PlanBox, type PlanView } from "../insideView.js";
 import { BUTTON_STEP, PAN_PX, WHEEL_STEP } from "../mapZoom.js";
 
 /**
@@ -98,6 +98,9 @@ function InsideScreen(props: {
   );
   const attacking = reader === tab.attackerSide;
   const storeys = plan.storeys.length;
+  // A basement the attacker does not know of yet is not drawn, nor its rooms counted (decision 137).
+  const first = firstShownStorey(plan, known, attacking);
+  const drawn = storeys - first;
   const w = plan.width, h = plan.height;
   // A narrow screen (a phone's) stacks the storeys, the top one uppermost, as a section through the house does;
   // side by side there, each would be a sliver of the screen's width.
@@ -106,8 +109,8 @@ function InsideScreen(props: {
   const LABEL = 2.2;
   /** Stacked, from one storey's top to the next one's: its plan, its label, a gap. */
   const pitch = h + LABEL + 1;
-  const totalW = tunnel ? w : stacked ? w : storeys * w + (storeys - 1) * GAP;
-  const totalH = tunnel ? h : stacked ? storeys * pitch - 1 : h + LABEL;
+  const totalW = tunnel ? w : stacked ? w : drawn * w + (drawn - 1) * GAP;
+  const totalH = tunnel ? h : stacked ? drawn * pitch - 1 : h + LABEL;
 
   // A tunnel's window on its plan (question 16 (b)): opens on the reader's own men, zooms and pans as the map does.
   // The defender knows his tunnel whole; the attacker's view is held to what he knows, and a margin round it.
@@ -184,7 +187,7 @@ function InsideScreen(props: {
   const cy = (cell: number) => Math.floor(cell / w) + 0.5;
   const onRoof = men.filter((m) => m.state === "waiting");
   const cleared = frame ? frame.cleared.reduce((n, c) => n + c.length, 0) : 0;
-  const rooms = plan.storeys.reduce((n, s) => n + s.rooms.length, 0);
+  const rooms = plan.storeys.reduce((n, s, k) => n + (k < first ? 0 : s.rooms.length), 0);
 
   return (
     <div className="inside">
@@ -239,7 +242,7 @@ function InsideScreen(props: {
             }
           : {})}
       >
-        {plan.storeys.map((s, k) => (
+        {plan.storeys.map((s, k) => k < first ? null : (
           <g key={k} transform={`translate(${offsetX(k)} ${offsetY(k)})`}>
             {!tunnel && (
               <text x={w / 2} y={h + 1.6} className="inside-storey" textAnchor="middle">
