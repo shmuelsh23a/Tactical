@@ -6035,7 +6035,9 @@ on the stated reasoning, still awaiting the author's word.
     man firing below is shown by his muzzle flash for the second after
     (TC 3-21.98, B-720), found missing by the 5b review; and the
     tunnel's own tab (step 7), which zooms and pans and shows the
-    attacker nothing of the tunnel's extent he has not found. Two points of ours (⚠️) in step 4 are
+    attacker nothing of the tunnel's extent he has not found; and the
+    bunker above ground (step 8a): one room, gone into by its exit, its
+    men firing at nothing out of the exit's face. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6064,6 +6066,15 @@ on the stated reasoning, still awaiting the author's word.
       a Trench). **Basements** only where a tunnel joins a house.
     - **The screen:** a tunnel has a tab of its own with the map's zoom and
       pan; a basement is a storey on its house's tab.
+    - **Two follow-up rulings** (the author, 2026-12-31, on our questions
+      in building step 8): a **basement** is a real storey of the house,
+      under its ground floor, cleared by the house drill with its stairs,
+      not the tunnel's first room; and a **buried bunker** fires out: its
+      men below fire onto the map through loopholes round the portal, from
+      full cover and out of HE's reach, with a blind spot as on the surface
+      bunker, firing shows the portal, and the assault throws a grenade in
+      through the aperture before going in, as Knock Out a Bunker does,
+      though grenades are otherwise not used below unless planned.
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

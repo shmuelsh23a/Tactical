@@ -3863,13 +3863,14 @@ function houseOf(game: Game, at: Point): MapObject | undefined {
 /**
  * The house an enemy's mark makes one to breach (`breach`), for both halves
  * of the rule — the breach squads' work and the rest's wait: an infantry or
- * command force in a house the side is not already fighting in, and not
- * given up on.
+ * command force in a house the side is not already fighting in, not a
+ * bunker, and not given up on.
  */
 function breachableHouse(game: Game, state: DrillState, side: Side, e: Unit): MapObject | undefined {
   if (e.kind !== "infantry" && e.kind !== "command") return undefined;
   const h = houseOf(game, e.position);
-  return h && game.interior.attackerSideIn(h.id) !== side && !state.breachGaveUp.has(h.id) ? h : undefined;
+  // A bunker is gone into by its exit (decision 137): no breach to blow, nor to wait on.
+  return h && !h.bunker && game.interior.attackerSideIn(h.id) !== side && !state.breachGaveUp.has(h.id) ? h : undefined;
 }
 
 /**

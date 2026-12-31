@@ -31,6 +31,13 @@ bunker drills; ATP 3-21.8 (2024) and ATP 3-21.10 (2026) for a line each.
   ranges, the finding chances, the turn's delay, the sealing time, the
   blast's factor) stay ⚠️
   ours until measured: he ruled the choices, not the numbers.
+- ✅ **Two follow-ups for step 8** (the author, 2026-12-31). A basement is
+  "a real storey of the house": under its ground floor, cleared by the
+  house drill with its stairs, not the tunnel's first room. A buried bunker
+  "fires out, drill goes in": its men below fire onto the map through
+  loopholes round the portal, from full cover and out of HE's reach, with
+  a blind spot as on the surface bunker; firing shows the portal; the
+  assault throws a grenade in through the aperture before going in.
 
 His follow-up answers of 2026-10-15 (plans randomised, the commander only
 plans, the defender the same, inside and outside coupled) were given about
@@ -995,10 +1002,12 @@ in order under his standing word.
    - **Gone into by its exit.** A breaching charge on its wall is refused
      ("a bunker is gone into by its exit"); it has one storey, so no roof
      entry either. The assault goes in by the exit, as the drill does.
-   - **Reinforced.** HE neither holes it nor brings it down, and a round
-     on its roof bursts on it, not in it (`strikeStructure`,
-     `throughTheRoof`). The drill takes it with grenades and men, not
-     with fire.
+   - **Reinforced** (⚠️ ours: the drill suppresses it and takes it with a
+     grenade and men, and says nothing of what HE does to it). HE neither
+     holes it nor brings it down, and a round on its roof bursts on it,
+     not in it (`strikeStructure`, `throughTheRoof`). A round in through a
+     loophole still counts (`throughTheWindow`), as the drill's grenade
+     goes "through an aperture".
    - **On the map** it is drawn as concrete (`object-bunker`), and the
      fight's tab is "בונקר ב…". A spec draws one with a `bunkers` key
      (make-scenario.py); no map carries them. The scenario
@@ -1017,9 +1026,19 @@ in order under his standing word.
      | bunker, from the loopholes' side | 84% | 6.2 | 3.08 | 3.31 |
      | a house of that outline, from the south | 82% | 6.2 | 3.96 | 3.21 |
 
-     From the blind spot the attack costs two men in three, and always
-     wins; from the front a bunker costs about what a house does. What
-     the bunker adds is that fire cannot take it: only the drill can.
+     From the blind spot the attack costs about two men and always wins.
+     From the front it still costs less than a house (3.08 men down
+     against 3.96, and a house from the north is the same as from the
+     south): its one door is its exit, so even a frontal assault walks
+     round to it and makes its last bound in the blind spot. What the
+     bunker adds is that, by our rule, fire cannot take it: only the drill
+     can.
+   - **The computer attacker** names no breach job on a bunker, nor waits
+     on one (`breachableHouse`; found by the review: its breach squad
+     walked up to the wall and was refused for six turns while the
+     platoon waited). `scenario-sim --scenario yokneamBunker --n 40`
+     (seeds 1000-1039): attacker wins 75%, defender 15%, draws 10%; before
+     the fix 50% and 38%.
    - **Driven** in the browser on `yokneamBunker` against the computer: a
      squad sent round to the west by waypoints went in by the exit on turn
      7, unfired at on the last bound, and the defenders surrendered on

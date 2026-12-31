@@ -273,4 +273,28 @@ describe("the computer's breach (decisions 124–125)", () => {
     expect([...back.breachJobs]).toEqual([["B-1-3", { buildingId: "house", since: 2, faces: ["north"], setOn: 4 }]]);
     expect([...back.breachGaveUp]).toEqual(["other"]);
   });
+
+  it("takes no breach job on a bunker, which is gone into by its exit, and the rest do not wait on one (decision 137)", () => {
+    const bunker: MapObject = { ...house, bunker: { exit: "south" } };
+    let fights = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const g = new Game({ seed, enforceC2: false, terrain: { objects: [bunker] } });
+      g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 108, y: 106 }, 4));
+      g.addUnit(makeInfantry("B-1-1", "BLUE", "squad", { x: 108, y: 124 }, 8));
+      g.addUnit(makeInfantry("B-1-2", "BLUE", "squad", { x: 102, y: 124 }, 8));
+      g.addUnit(makeInfantry("B-1-3", "BLUE", "squad", { x: 114, y: 124 }, 8));
+      designateBreachSquads(g, "BLUE", DOCTRINAL_DRILL);
+      g.beginTurn();
+      g.advanceToPhase("initiative");
+      const state = new DrillState();
+      for (let t = 0; t < 3 && !g.interior.engagements.length; t++) {
+        turn(g, state, DOCTRINAL_DRILL);
+        expect(g.getUnit("B-1-3").layingCharge).toBeUndefined();
+      }
+      // In by the exit within the turns a breach would have been waited for.
+      if (g.interior.engagements.length) fights++;
+    }
+    expect(fights).toBe(4);
+  });
 });
+
