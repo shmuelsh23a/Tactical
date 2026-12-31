@@ -6045,7 +6045,7 @@ on the stated reasoning, still awaiting the author's word.
     by the house drill last, which a defender may hold, and withdraw down
     the portal from, and whose portal the side that clears the house
     finds; and trenches (step 9): drawn on their own side's map, and on
-    the enemy's once it has seen a force in one or gone into it (⚠️ ours:
+    the enemy's once it has seen a force in one, stood in it or gone into it (⚠️ ours:
     a dug position is camouflaged, TC 3-90.10 (2026), para 4-21), full
     cover from every side to the men in them, and the map until a force assaults into one, then its own
     grid, fought by Enter a Trench to the foothold and on by the room drill

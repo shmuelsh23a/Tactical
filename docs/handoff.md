@@ -430,7 +430,7 @@ drill, a grenade through the aperture first; the scenario
 floor of a house a tunnel comes up in, cleared by the house drill last;
 its defenders may withdraw down the portal; the scenario
 `yokneamBasement`), and step 9, trenches (question 14 (c): on its own
-side's map, and the enemy's once seen in or gone into; full cover from
+side's map, and the enemy's once seen in, stood in or gone into; full cover from
 every side; an assault goes in over the side by Enter a Trench and the
 fight is on the trench's own grid; the scenario `telAzekaTrench`). All
 nine steps are built. For the author: in a trench the attack loses less

@@ -1236,8 +1236,9 @@ in order under his standing word.
    - **On the map.** A spec draws trenches (make-scenario.py `trenches`):
      legs of points, each 1 m wide unless it says (⚠️ ours). Its own
      side's map draws it from the start, a dark cut with its spoil either
-     side; the enemy's, once it has seen a force in it or gone into it
-     (⚠️ ours, `Game.trenchesKnownTo`): a position is camouflaged until
+     side; the enemy's, once it has seen a force in it, stood in it or
+     gone into it (⚠️ ours, `Game.trenchesKnownTo`; every trench in a game
+     that keeps no picture of the enemy, where every force is shown): a position is camouflaged until
      "undetectable at 35 meters" (TC 3-90.10 (2026), para 4-21), and a
      side knows what it has seen (decision 13). Found in review: drawn on
      both maps, each of `telAzekaTrench`'s trenches showed BLUE where a RED

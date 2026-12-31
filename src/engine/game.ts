@@ -1411,11 +1411,13 @@ export class Game {
 
   /**
    * The trenches `side` knows, in the map's order (decision 137, question
-   * 14): its own, and the enemy's it has seen a force in or gone into. A
-   * position dug and camouflaged is not on the enemy's map before that
-   * (decision 13: a side knows what it has seen). What its screen may draw.
+   * 14): its own, and the enemy's it has seen a force in, stood in or gone
+   * into. A position dug and camouflaged is not on the enemy's map before
+   * that (decision 13: a side knows what it has seen). Without intel kept,
+   * where every enemy force is shown, every trench is. What its screen may draw.
    */
   trenchesKnownTo(side: Side): Trench[] {
+    if (!this.trackIntel) return [...this.trenches];
     return this.trenches.filter((t) => t.side === side || this.trenchesKnown[side].has(t.id));
   }
 
@@ -5160,6 +5162,12 @@ export class Game {
     // Before the flags clear as well: a quiet turn is one the force neither fired nor was fired on (decision 127).
     const ammunition = this.ammunition ? this.resupply() : [];
 
+    // A force that stands in an enemy trench has found it (decision 137, question 14).
+    for (const u of this.units) {
+      if (u.surrendered || u.below) continue;
+      const dug = trenchAt(this.terrain, u.position);
+      if (dug && dug.side !== u.side) this.trenchesKnown[u.side].add(dug.id);
+    }
     endTurnUnitUpkeep(
       this.units,
       (at, u) => (u.below && this.buriedBunker(u) ? "full" : coverFromObjects(this.terrain, at)),

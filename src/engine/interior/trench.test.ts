@@ -143,8 +143,31 @@ describe("who knows a trench (decision 137, question 14; decision 13)", () => {
   });
 
   it("is known to a side that assaults into it", () => {
+    // Intel kept and never a look: BLUE goes in on a force it was told of.
+    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
+    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 15, y: 3 }, 4));
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 14 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
+    expect(g.assault("B-1", "R-1", 0).reason).toBe(GOES_INSIDE);
+    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
+  });
+
+  it("is known to a side whose force stands in it, empty", () => {
+    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 40 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("movement");
+    g.moveUnit("B-1", { x: 15, y: 3 });
+    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
+    g.advanceToPhase("initiative");
+    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
+  });
+
+  it("is every trench, where no picture of the enemy is kept and every force is shown", () => {
     const g = battle();
-    g.assault("B-1", "R-1", 0);
+    expect(g.trackIntel).toBe(false);
     expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
   });
 });
