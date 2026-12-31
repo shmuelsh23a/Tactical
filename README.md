@@ -6033,7 +6033,9 @@ on the stated reasoning, still awaiting the author's word.
     another, unseen, through its own tunnel or one it has cleared, a
     portal found by the enemy who sees men come up it or fire from it. A
     man firing below is shown by his muzzle flash for the second after
-    (TC 3-21.98, B-720), found missing by the 5b review. Two points of ours (⚠️) in step 4 are
+    (TC 3-21.98, B-720), found missing by the 5b review; and the
+    tunnel's own tab (step 7), which zooms and pans and shows the
+    attacker nothing of the tunnel's extent he has not found. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6376,7 +6378,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-6 of 9 done**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

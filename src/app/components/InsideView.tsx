@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CELL_KIND, type FloorPlan, type FrameMan, type InteriorFrame, type InteriorOutcome, type InteriorPlan, type InteriorWound, type Side } from "../../engine/index.js";
-import { cellKnown, knownRooms, shownGrenades, shownMen, shownShots, storeyHe, type InsideTab } from "../insideView.js";
+import { cellKnown, heldPlanView, knownBox, knownRooms, ownMenCentre, planViewH, planViewOn, shownGrenades, shownMen, shownShots, storeyHe, zoomedPlanView, type InsideTab, type PlanBox, type PlanView } from "../insideView.js";
+import { BUTTON_STEP, PAN_PX, WHEEL_STEP } from "../mapZoom.js";
 
 /**
  * The fight inside a building, played by hand (urban design, step 5): a
@@ -29,6 +30,8 @@ const entryHe: Record<NonNullable<InteriorPlan["entry"]>, string> = { door: "ב�
 const stateHe: Record<FrameMan["state"], string> = { in: "בקרב", waiting: "על הגג, ממתין", out: "נפגע", withdrew: "יצא מהמבנה", yielded: "נכנע" };
 const woundHe: Record<InteriorWound, string> = { light: "פצוע קל", serious: "פצוע קשה", killed: "הרוג" };
 const outcomeHe: Record<InteriorOutcome, string> = { cleared: "המבנה טוהר", repulsed: "ההסתערות נהדפה", standoff: "הקרב נתקע — אין מי שימשיך" };
+/** Below ground (decision 137), in a tunnel's words: passages, not rooms. */
+const tunnelOutcomeHe: Record<InteriorOutcome, string> = { cleared: "המנהרה טוהרה", repulsed: "התקיפה במנהרה נהדפה", standoff: "הקרב במנהרה נעצר — אין מי שימשיך" };
 
 /** Whether the screen is a phone's: the width the stylesheet's own narrow layout begins at. */
 const NARROW = "(max-width: 760px)";
@@ -63,8 +66,11 @@ function InsideScreen(props: {
   onClose: () => void;
   /** A line about the minute, as the log words it for the reader. */
   summary?: string;
+  /** A tunnel's fight (decision 137, question 16 (b)): its words, and a window on the plan that zooms and pans. */
+  tunnel?: boolean;
 }) {
   const { plan, tab, reader } = props;
+  const tunnel = !!props.tunnel;
   const kept = tab.report?.frames;
   const frames = kept ?? (props.now ? [props.now] : []);
   const [at, setAt] = useState(0);
@@ -100,8 +106,27 @@ function InsideScreen(props: {
   const LABEL = 2.2;
   /** Stacked, from one storey's top to the next one's: its plan, its label, a gap. */
   const pitch = h + LABEL + 1;
-  const totalW = stacked ? w : storeys * w + (storeys - 1) * GAP;
-  const totalH = stacked ? storeys * pitch - 1 : h + LABEL;
+  const totalW = tunnel ? w : stacked ? w : storeys * w + (storeys - 1) * GAP;
+  const totalH = tunnel ? h : stacked ? storeys * pitch - 1 : h + LABEL;
+
+  // A tunnel's window on its plan (question 16 (b)): opens on the reader's own men, zooms and pans as the map does.
+  // The defender knows his tunnel whole; the attacker's view is held to what he knows, and a margin round it.
+  const wholeBox: PlanBox = { x: 0, y: 0, w, h };
+  const boxRef = useRef<PlanBox>(wholeBox);
+  const openOn = () => planViewOn(ownMenCentre(frames[0], reader, w) ?? { x: w / 2, y: h / 2 }, boxRef.current);
+  const [view, setView] = useState<PlanView>(openOn);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ x: number; y: number; view: PlanView; moved: boolean } | null>(null);
+  /** A point of the plan, in cells, under a point of the screen. */
+  const planAt = (clientX: number, clientY: number) => {
+    // Through the drawing's own matrix, so a letterboxed window (the panel's height capped) still maps true.
+    const svg = svgRef.current!;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: view.x + view.w / 2, y: view.y + planViewH(view) / 2 };
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  };
+  const zoomBy = (factor: number, at = { x: view.x + view.w / 2, y: view.y + planViewH(view) / 2 }) => setView((v) => zoomedPlanView(v, at, factor, boxRef.current));
   // Side by side, right to left as the page reads: the ground floor on the right.
   const offsetX = (level: number) => (stacked ? 0 : (storeys - 1 - level) * (w + GAP));
   const offsetY = (level: number) => (stacked ? (storeys - 1 - level) * pitch : 0);
@@ -115,6 +140,8 @@ function InsideScreen(props: {
         Array.from(s.cells, (kind, i) => {
           if (kind === CELL_KIND.outside) return null;
           const shown = cellKnown(plan, s.level, i, known, !attacking);
+          // Below, nothing at all where the reader knows nothing: a fill would show the plan's extent.
+          if (!shown && tunnel) return null;
           const room = s.roomOf[i]!;
           const isCleared = room >= 0 && !!frame?.cleared[s.level]?.includes(room);
           const cls = !shown
@@ -134,8 +161,19 @@ function InsideScreen(props: {
         }),
       ),
     // Keyed on content: `known` and `frame` are new objects each second.
-    [plan, knownKey, clearedKey, attacking],
+    [plan, knownKey, clearedKey, attacking, tunnel],
   );
+  // The attacker's box below: the cells he has drawn, and a margin. Kept current for the zoom and the drag.
+  const shownBox = useMemo(() => {
+    if (!tunnel || !attacking) return wholeBox;
+    const s = plan.storeys[0]!;
+    const shown: number[] = [];
+    for (let i = 0; i < s.cells.length; i++) if (s.cells[i] !== CELL_KIND.outside && cellKnown(plan, 0, i, known, false)) shown.push(i);
+    return knownBox(shown, w) ?? wholeBox;
+  }, [plan, knownKey, attacking, tunnel]);
+  boxRef.current = shownBox;
+  // Another fight in the same tab's place opens afresh.
+  useEffect(() => setView(openOn()), [tab.buildingId, plan]);
 
   const men = frame ? shownMen(frame, reader) : [];
   const grenades = frame ? shownGrenades(plan, frame, reader, known) : [];
@@ -150,11 +188,11 @@ function InsideScreen(props: {
   return (
     <div className="inside">
       <div className="inside-head">
-        <strong>{attacking ? "הסתערות לתוך המבנה" : "הגנה על המבנה"}</strong>
+        <strong>{tunnel ? (attacking ? "טיהור מנהרה" : "הגנה על המנהרה") : attacking ? "הסתערות לתוך המבנה" : "הגנה על המבנה"}</strong>
         <span>
-          {cleared}/{rooms} חדרים טוהרו
+          {cleared}/{rooms} {tunnel ? "מעברים טוהרו" : "חדרים טוהרו"}
         </span>
-        {tab.ended && tab.report?.outcome && <span className="inside-over">{outcomeHe[tab.report.outcome]}</span>}
+        {tab.ended && tab.report?.outcome && <span className="inside-over">{(tunnel ? tunnelOutcomeHe : outcomeHe)[tab.report.outcome]}</span>}
         {tab.ended && (
           <button onClick={props.onClose} title="סגור את הכרטיסייה">
             סגור
@@ -163,12 +201,50 @@ function InsideScreen(props: {
       </div>
       {props.summary && <p className="hint">{props.summary}</p>}
 
-      <svg className="inside-plan" viewBox={`-1 -1 ${totalW + 2} ${totalH + 1}`} preserveAspectRatio="xMidYMin meet">
+      {tunnel && (
+        <div className="inside-zoom">
+          <button onClick={() => zoomBy(1 / BUTTON_STEP)} title="התקרב">+</button>
+          <button onClick={() => zoomBy(BUTTON_STEP)} title="התרחק">−</button>
+          <button onClick={() => setView(heldPlanView({ x: 0, y: 0, w: Infinity }, boxRef.current))} title={attacking ? "כל מה שידוע" : "כל המנהרה"}>⤢</button>
+          <button
+            onClick={() => { const at = ownMenCentre(frame, reader, w); if (at) setView((v) => planViewOn(at, boxRef.current, v.w)); }}
+            disabled={!ownMenCentre(frame, reader, w)}
+            title="אל כוחותינו"
+          >
+            אל כוחותינו
+          </button>
+        </div>
+      )}
+      <svg
+        ref={svgRef}
+        className={`inside-plan${tunnel ? " tunnel-plan" : ""}`}
+        viewBox={tunnel ? `${view.x} ${view.y} ${view.w} ${planViewH(view)}` : `-1 -1 ${totalW + 2} ${totalH + 1}`}
+        preserveAspectRatio={tunnel ? "xMidYMid meet" : "xMidYMin meet"}
+        {...(tunnel
+          ? {
+              onWheel: (e: React.WheelEvent<SVGSVGElement>) => zoomBy(e.deltaY < 0 ? 1 / WHEEL_STEP : WHEEL_STEP, planAt(e.clientX, e.clientY)),
+              onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => { drag.current = { x: e.clientX, y: e.clientY, view, moved: false }; },
+              onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
+                const d = drag.current;
+                if (!d) return;
+                const dx = e.clientX - d.x, dy = e.clientY - d.y;
+                if (!d.moved && Math.hypot(dx, dy) < PAN_PX) return;
+                d.moved = true;
+                const k = 1 / (svgRef.current!.getScreenCTM()?.a ?? 1); // plan cells a screen pixel
+                setView(heldPlanView({ ...d.view, x: d.view.x - dx * k, y: d.view.y - dy * k }, boxRef.current));
+              },
+              onPointerUp: () => { drag.current = null; },
+              onPointerLeave: () => { drag.current = null; },
+            }
+          : {})}
+      >
         {plan.storeys.map((s) => (
           <g key={s.level} transform={`translate(${offsetX(s.level)} ${offsetY(s.level)})`}>
-            <text x={w / 2} y={h + 1.6} className="inside-storey" textAnchor="middle">
-              {storeyHe(s.level)}
-            </text>
+            {!tunnel && (
+              <text x={w / 2} y={h + 1.6} className="inside-storey" textAnchor="middle">
+                {storeyHe(s.level)}
+              </text>
+            )}
             {cellLayer[s.level]}
             {grenades
               .filter((g) => g.storey === s.level)
@@ -250,15 +326,16 @@ function InsideScreen(props: {
             <legend>{f.name}</legend>
             {f.attacking ? (
               <>
-                <p className="hint">נכנס {entryHe[f.plan.entry ?? "door"]} — נקבע עם הכניסה.</p>
+                <p className="hint">{tunnel ? "ירד בפיר — מעבר אחר מעבר." : `נכנס ${entryHe[f.plan.entry ?? "door"]} — נקבע עם הכניסה.`}</p>
                 <label>
                   <input
                     type="checkbox"
-                    checked={f.plan.grenades ?? true}
+                    // Below, no grenades unless the plan asks (question 9): the box says what the engine does.
+                    checked={f.plan.grenades ?? !tunnel}
                     disabled={tab.ended}
                     onChange={(e) => props.onPlan(f.id, { ...f.plan, grenades: e.target.checked })}
                   />{" "}
-                  רימון לכל חדר לפני הכניסה אליו
+                  {tunnel ? "רימון לכל מעבר לפני הכניסה אליו — ההדף לאורך המעבר פוגע גם בכוחותינו" : "רימון לכל חדר לפני הכניסה אליו"}
                 </label>
               </>
             ) : (
@@ -269,7 +346,7 @@ function InsideScreen(props: {
                   disabled={tab.ended}
                   onChange={(e) => props.onPlan(f.id, { ...f.plan, fallBack: e.target.checked })}
                 />{" "}
-                לסגת מחדר שחדר שכן לו נכבש (אחרת — להחזיק עד הסוף)
+                {tunnel ? "לסגת ממעבר שמעבר שכן לו נכבש (אחרת — להחזיק עד הסוף)" : "לסגת מחדר שחדר שכן לו נכבש (אחרת — להחזיק עד הסוף)"}
               </label>
             )}
           </fieldset>

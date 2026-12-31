@@ -1961,13 +1961,14 @@ export class InteriorFight {
 
   /**
    * The enemy men `side`'s men can see now: on their own storey, with no wall
-   * or window between (the line the fire step takes). A man waiting on the
-   * roof neither sees nor is seen.
+   * or window between (the line the fire step takes), and below ground, by
+   * what there is to see by (`lit`): the screen shows no one a side could not
+   * fire at. A man waiting on the roof neither sees nor is seen.
    */
   seenBy(side: Side): string[] {
     const mine = this.soldiers.filter((m) => m.side === side && this.active(m));
     return this.soldiers
-      .filter((e) => e.side !== side && this.active(e) && mine.some((m) => m.storey === e.storey && this.sees(m.storey, m.cell, e.cell)))
+      .filter((e) => e.side !== side && this.active(e) && mine.some((m) => m.storey === e.storey && this.sees(m.storey, m.cell, e.cell) && this.lit(m, e)))
       .map((e) => e.id);
   }
 

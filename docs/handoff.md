@@ -420,8 +420,9 @@ recommendation (*What it has to settle*), and an *Order of work* whose step
 1 is a throwaway prototype. **Ruled the same day: "All as recommended"**
 (README decision 137). Not waiting any more; kept here for the record.
 Built since, step by step (the design doc's *Order of work*): steps 2-6,
-tunnels as data, the coupling to the map, the scenario `yokneamTunnel`
-and movement under the map. Next is step 7, the tunnel's own screen.
+tunnels as data, the coupling to the map, the scenario `yokneamTunnel`,
+movement under the map and the tunnel's own tab. Next is step 8,
+bunkers and basements.
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

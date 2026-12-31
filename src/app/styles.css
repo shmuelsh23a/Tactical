@@ -600,3 +600,7 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
   .map-wrap.inside-open .inside { overflow-y: visible; flex: none; }
   .inside-plan { max-height: none; }
 }
+
+/* A tunnel's tab (decision 137, question 16 (b)): a window on a long, thin plan, zoomed and panned. */
+.inside-plan.tunnel-plan { aspect-ratio: 16 / 9; height: auto; cursor: grab; touch-action: none; }
+.inside-zoom { display: flex; gap: 4px; margin: 4px 0; }

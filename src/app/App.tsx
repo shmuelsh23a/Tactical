@@ -1667,6 +1667,11 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
    * exactly what the force is now working to.
    */
   function issueOrder(unit: Unit, order: Omit<StandingOrder, "issuedTurn">) {
+    // A force below ground moves only under the map (decision 137, question 5): its orders are the tunnel panel's.
+    if (unit.below) {
+      pushLog(`${unit.name} מתחת לקרקע — ${game.interior.inFight(unit.id) ? "נלחם במנהרה" : "תנועתו רק במנהרה, אל אחד הפירים"}`, "info", onlyFor(viewingSide));
+      return;
+    }
     if (awaitingOrders.has(unit.id)) {
       const next = game.nextOrderTurn(unit.id);
       pushLog(
@@ -2341,6 +2346,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         key={t.buildingId}
         plan={plan}
         tab={t}
+        tunnel={t.buildingId.startsWith("tunnel:")}
         // Nobody's screen at a handoff: no reader, as every panel that reads by side (invariants.test.ts).
         reader={!showHandoff ? viewingSide : null}
         now={engagement?.fight.frame()}
@@ -2435,6 +2441,32 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   });
 
   if (debrief) return <Debrief recording={debrief} onClose={() => setDebrief(null)} />;
+
+  // Moving under the map (decision 137, question 5): down a portal in reach, or on from below.
+  const belowPanel = (
+    <>
+                  {belowChoices.length > 0 && (
+                    <>
+                      <label>תנועה במנהרה:</label>
+                      <div className="seg">
+                        {belowChoices.map((p) => (
+                          <button
+                            key={`${p.tunnelId}/${p.portalId}`}
+                            className={belowBound?.tunnelId === p.tunnelId && belowBound.portalId === p.portalId ? "on" : ""}
+                            onClick={() => handleMoveBelow(p)}
+                            title="יורד עם סגירת התור ונע מתחת לקרקע, בלי להיראות, עד הפיר; לכוח שכבר מתחת לקרקע הפקודה מגיעה תור אחד באיחור. לחיצה נוספת עוצרת."
+                          >
+                            אל הפיר ב{squareHe(p.at)}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {belowBound && !belowBound.pending && selectedOwn && (
+                    <p className="hint">בדרך מתחת לקרקע אל הפיר ב{squareHe(game.portal(belowBound)?.portal.at ?? selectedOwn.position)}.</p>
+                  )}
+    </>
+  );
 
   return (
     <div className="app">
@@ -3093,7 +3125,16 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 </div>
               )}
 
-              {currentActivation.phase === "movement" && (
+              {currentActivation.phase === "movement" && selectedOwn?.below && (
+                <div className="controls">
+                  <p className="hint">
+                    {selectedOwn.name} מתחת לקרקע: אינו רואה את המפה ואינו נראה בה.{" "}
+                    {game.interior.inFight(selectedOwn.id) ? "הוא נלחם במנהרה — הקרב והתכנית בלשונית שלו." : "תנועתו רק במנהרה, אל אחד הפירים שצדנו מכיר."}
+                  </p>
+                  {belowPanel}
+                </div>
+              )}
+              {currentActivation.phase === "movement" && !selectedOwn?.below && (
                 <div className="controls">
                   <label>קצב תנועה:</label>
                   <div className="seg">
@@ -3412,27 +3453,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                       </div>
                     </>
                   )}
-                  {/* Moving under the map (decision 137, question 5): down a portal in reach, or on from below. */}
-                  {belowChoices.length > 0 && (
-                    <>
-                      <label>תנועה במנהרה:</label>
-                      <div className="seg">
-                        {belowChoices.map((p) => (
-                          <button
-                            key={`${p.tunnelId}/${p.portalId}`}
-                            className={belowBound?.tunnelId === p.tunnelId && belowBound.portalId === p.portalId ? "on" : ""}
-                            onClick={() => handleMoveBelow(p)}
-                            title="יורד עם סגירת התור ונע מתחת לקרקע, בלי להיראות, עד הפיר; לכוח שכבר מתחת לקרקע הפקודה מגיעה תור אחד באיחור. לחיצה נוספת עוצרת."
-                          >
-                            אל הפיר ב{squareHe(p.at)}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {belowBound && !belowBound.pending && selectedOwn && (
-                    <p className="hint">בדרך מתחת לקרקע אל הפיר ב{squareHe(game.portal(belowBound)?.portal.at ?? selectedOwn.position)}.</p>
-                  )}
+                  {belowPanel}
                   {selectedOwn?.layingCharge?.type === "seal" && (
                     <p className="hint">
                       אוטם פיר — {turnsLeftHe(turnsOfWork("seal") - selectedOwn.layingCharge.turnsWorked)}. תנועה, ירי או פגיעה בכוח יאבדו את העבודה.
@@ -3448,7 +3469,12 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 </div>
               )}
 
-              {currentActivation.phase === "combat" && (
+              {currentActivation.phase === "combat" && selectedOwn?.below && (
+                <div className="controls">
+                  <p className="hint">{selectedOwn.name} מתחת לקרקע: אין לו אש על המפה, ואיש עליה אינו יורה בו. קרב בתוך המנהרה נלחם בלשונית שלו.</p>
+                </div>
+              )}
+              {currentActivation.phase === "combat" && !selectedOwn?.below && (
                 <div className="controls">
                   <label>פעולה:</label>
                   <div className="seg">

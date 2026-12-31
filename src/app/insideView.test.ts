@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { Game, makeInfantry, GOES_INSIDE, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
-import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, shownGrenades, shownMen, shownShots, tunnelTabLabel } from "./insideView.js";
+import { Game, makeInfantry, GOES_INSIDE, generateTunnelPlan, CELL_KIND, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
+import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, shownGrenades, shownMen, shownShots, tunnelTabLabel, heldPlanView, planViewOn, zoomedPlanView, ownMenCentre, planViewH, TUNNEL_VIEW, knownBox, KNOWN_MARGIN } from "./insideView.js";
 import { squareHe } from "./gridSquare.js";
 
 /**
@@ -223,5 +223,75 @@ describe("a tunnel fight's tab label (decision 137)", () => {
   });
   it("names no square at all without that portal, rather than another the reader may not know", () => {
     expect(tunnelTabLabel(tab, undefined, undefined)).toBe("מנהרה · הסתיים");
+  });
+});
+
+describe("a tunnel's window on its plan (decision 137, question 16 (b))", () => {
+  const W = 600, H = 80; // a long, thin plan: 300 m by 40 m at half-metre cells
+  const B = { x: 0, y: 0, w: W, h: H };
+
+  it("opens 60 m across on a point, its shape the screen's, held on the plan", () => {
+    const v = planViewOn({ x: 300, y: 40 }, B);
+    expect(v.w).toBe(TUNNEL_VIEW.openW);
+    expect(v.x + v.w / 2).toBe(300);
+    expect(planViewH(v)).toBeCloseTo(TUNNEL_VIEW.openW / TUNNEL_VIEW.aspect, 9);
+    // At the end of the tunnel it stops at the edge, not past it.
+    expect(planViewOn({ x: 595, y: 40 }, B).x).toBe(W - TUNNEL_VIEW.openW);
+  });
+
+  it("zooms about a point that stays put, no closer than 10 m nor wider than the whole", () => {
+    const v = planViewOn({ x: 300, y: 40 }, B);
+    const at = { x: 320, y: 40 };
+    const z = zoomedPlanView(v, at, 0.5, B);
+    expect((at.x - z.x) / z.w).toBeCloseTo((at.x - v.x) / v.w, 9);
+    expect(zoomedPlanView(v, at, 0.01, B).w).toBe(TUNNEL_VIEW.minW);
+    const whole = heldPlanView({ x: 0, y: 0, w: Infinity }, B);
+    expect(whole.w).toBe(W);
+    expect(whole.x).toBe(0);
+  });
+
+  it("centres the plan along a way it is narrower than the window", () => {
+    const v = heldPlanView({ x: 0, y: 0, w: W }, B); // 600 across is 337.5 high: far more than the plan's 80
+    expect(v.y).toBeCloseTo((H - planViewH(v)) / 2, 9);
+  });
+
+  it("holds the attacker's view to what he knows and a margin, not to the plan, which would show its extent", () => {
+    const box = knownBox([10 * W + 100, 12 * W + 130], W)!;
+    expect(box).toEqual({ x: 100 - KNOWN_MARGIN, y: 10 - KNOWN_MARGIN, w: 31 + 2 * KNOWN_MARGIN, h: 3 + 2 * KNOWN_MARGIN });
+    // Zoomed out as far as it goes, the view is the known box's, wherever the plan ends.
+    const whole = heldPlanView({ x: 0, y: 0, w: Infinity }, box);
+    expect(whole.w).toBeCloseTo(Math.max(box.w, box.h * TUNNEL_VIEW.aspect), 9); // the window keeps its shape
+    expect(whole.x + whole.w / 2).toBeCloseTo(box.x + box.w / 2, 9);
+    expect(whole.y + planViewH(whole) / 2).toBeCloseTo(box.y + box.h / 2, 9);
+    expect(knownBox([], W)).toBeUndefined();
+  });
+
+  it("opens on the reader's own men in the fight, not the enemy's", () => {
+    const frame = {
+      second: 0,
+      men: [
+        { id: "B-1/1", side: "BLUE", cell: 10 * W + 100, storey: 0, state: "in" },
+        { id: "B-1/2", side: "BLUE", cell: 10 * W + 104, storey: 0, state: "in" },
+        { id: "R-1/1", side: "RED", cell: 50 * W + 500, storey: 0, state: "in" },
+      ],
+      cleared: [[]],
+      shots: [],
+    } as unknown as InteriorFrame;
+    expect(ownMenCentre(frame, "BLUE", W)).toEqual({ x: 102.5, y: 10.5 });
+    expect(ownMenCentre(frame, "RED", W)).toEqual({ x: 500.5, y: 50.5 });
+  });
+});
+
+describe("a tunnel's plan on the attacker's screen (decision 137, step 7)", () => {
+  it("shows no frame of rock round it: how far a tunnel runs is found by going down it", () => {
+    const plan = generateTunnelPlan({ id: "t", side: "RED", legs: [{ points: [{ x: 0, y: 10 }, { x: 60, y: 10 }], mobility: "restricted", widthM: 0.5 }], portals: [{ id: "w", at: { x: 0, y: 10 } }] }, 1);
+    const s = plan.storeys[0]!;
+    const edge = Array.from(s.cells.keys()).filter((i) => s.cells[i] === CELL_KIND.wall && (i < plan.width || i % plan.width === plan.width - 1));
+    expect(edge.length).toBeGreaterThan(0);
+    expect(edge.filter((i) => cellKnown(plan, 0, i, new Set()))).toEqual([]);
+    // A known passage still shows its own walls.
+    const room = s.roomOf.find((r) => r >= 0)!;
+    const beside = Array.from(s.cells.keys()).filter((i) => s.cells[i] === CELL_KIND.wall && cellKnown(plan, 0, i, new Set([roomKey(0, room)])));
+    expect(beside.length).toBeGreaterThan(0);
   });
 });

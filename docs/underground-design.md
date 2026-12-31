@@ -907,6 +907,42 @@ in order under his standing word.
        had, and no rule yet makes a defender turn to a threat behind it.
      - The computer side does not use tunnels yet: only a player does.
 7. **The screen** for a tunnel (question 16).
+
+   **Built 2026-12-31** (components/InsideView.tsx, insideView.ts, App.tsx):
+   - **A tab of its own** (question 16 (b)). It is the house's component,
+     drawn as a window on the plan, 16 to 9, that zooms and pans as the
+     battle map does: the wheel and the buttons zoom, a drag pans, "⤢"
+     shows the whole, and "אל כוחותינו" centres on the reader's men. It
+     opens on them, 60 m across (`TUNNEL_VIEW`, ours), and closes in to
+     10 m. Its words are a tunnel's: passages cleared, not rooms, and
+     the plan card is a tunnel's too. Below, grenades are left off
+     unless the plan asks (question 9), with a warning that the blast
+     runs back along the passage.
+   - **Fog.** Three leaks showed on the screen, not in the tests, and a
+     fourth was found by reading the engine:
+     - The plan's edge counted as a house's shell, seen from the street:
+       a bright frame showed how far the tunnel ran. A tunnel has no
+       shell (`cellKnown`).
+     - Unknown rock was filled, so the filled rectangle showed the same.
+       Below, nothing is drawn where the reader knows nothing.
+     - The view stopped at the plan's edge. The attacker's view is now held
+       to what he knows, plus 40 cells (`knownBox`), wherever the plan ends.
+       The defender knows his tunnel whole.
+     - In the engine, `seenBy` (what each side's screen shows of the
+       enemy) took the line of sight but not the dark. It now takes what
+       a man sees by (`lit`), so the screen shows no one a side could not
+       fire at.
+   - **A force below** gets no map orders. In the movement phase its
+     panel holds only the tunnel's movement, and in the combat phase a
+     line that it has no fire on the map. A click on the map for it says
+     why nothing happened, where the engine's refusal used to say it.
+   - **Driven in the browser** (Playwright, `yokneamTunnel` against the
+     computer). BLUE found the field portal, went down it, and the tab
+     opened on the squad at the portal. Two zooms in, a drag of 200 px,
+     the wheel out, the whole and back all moved the window, and the
+     panel and the map click for the squad below read as above. The
+     console stayed clean. The defender's view of the tab, and a phone's
+     width, were not driven.
 8. **Bunkers** (question 13) and **basements** (question 15).
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
 

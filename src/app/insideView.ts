@@ -146,6 +146,8 @@ export function shownGrenades(plan: FloorPlan, frame: InteriorFrame, reader: Sid
  * Whether a cell of a storey is drawn for a reader who knows `known`: a floor
  * or stair cell of a known room; a wall, window or door on the house's shell
  * (seen from the street) or beside a known room. The rest is drawn as unknown.
+ * A tunnel (decision 137) has no shell: the rock at the grid's edge is known
+ * no more than any other, or the frame would show how far the tunnel runs.
  * `everything` for a reader who knows the whole house: the defender.
  */
 export function cellKnown(plan: FloorPlan, storey: number, cell: number, known: ReadonlySet<string>, everything = false): boolean {
@@ -157,12 +159,13 @@ export function cellKnown(plan: FloorPlan, storey: number, cell: number, known: 
   const kind = s.cells[cell];
   if (kind === CELL_KIND.outside) return true;
   const w = plan.width, x = cell % w, y = (cell - x) / w;
+  const shell = !plan.underground;
   // Its eight neighbours: a wall's corner between two known rooms touches them only on the diagonal.
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
     const nx = x + dx, ny = y + dy;
-    if (nx < 0 || ny < 0 || nx >= w || ny >= plan.height) return true; // the grid's edge: the shell
+    if (nx < 0 || ny < 0 || nx >= w || ny >= plan.height) { if (shell) return true; continue; } // the grid's edge: a house's shell
     const j = ny * w + nx;
-    if (s.cells[j] === CELL_KIND.outside) return true;
+    if (shell && s.cells[j] === CELL_KIND.outside) return true;
     const r = s.roomOf[j]!;
     if (r >= 0 && known.has(roomKey(storey, r))) return true;
   }
@@ -204,4 +207,94 @@ export function tunnelTabLabel(tab: InsideTab, live: Point | undefined, kept: Po
   const way = live ?? kept;
   const passages = tab.report ? ` · ${tab.report.roomsCleared}/${tab.report.rooms}` : "";
   return `מנהרה${way ? ` ב${squareHe(way)}` : ""}${passages}${tab.ended ? " · הסתיים" : ""}`;
+}
+
+/**
+ * The part of a tunnel's plan on its tab (decision 137, question 16 (b)): a
+ * tunnel is long and thin, so its tab shows a window on the plan, zoomed and
+ * panned as the battle map is (`mapZoom.ts`), in plan cells. The window is
+ * always `TUNNEL_VIEW.aspect` wide to high, so the screen keeps its shape
+ * whatever the tunnel's.
+ */
+export interface PlanView {
+  x: number;
+  y: number;
+  w: number;
+}
+
+export const TUNNEL_VIEW = {
+  /** Width to height of the window on screen. */
+  aspect: 16 / 9,
+  /** Cells across when it opens: 60 m at the plan's half-metre cells. */
+  openW: 120,
+  /** Cells across at the closest: 10 m. */
+  minW: 20,
+} as const;
+
+/** The height of a view, in cells. */
+export const planViewH = (v: PlanView): number => v.w / TUNNEL_VIEW.aspect;
+
+/** The part of the plan a view may show, in cells: the whole plan for the defender, what the attacker knows for him. */
+export interface PlanBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Cells of rock beyond what the attacker knows that his view may run into: enough not to feel a wall. */
+export const KNOWN_MARGIN = 40;
+
+/**
+ * The box an attacker's view of a tunnel is held to: the cells he has drawn
+ * (`shown`, as indexes of a plan `planW` wide), and `KNOWN_MARGIN` round them.
+ * Not the plan's own bounds: where the view stops would show how far the
+ * tunnel runs. Undefined with nothing shown.
+ */
+export function knownBox(shown: Iterable<number>, planW: number): PlanBox | undefined {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of shown) {
+    const x = i % planW, y = (i - x) / planW;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+  }
+  if (x0 === Infinity) return undefined;
+  return { x: x0 - KNOWN_MARGIN, y: y0 - KNOWN_MARGIN, w: x1 - x0 + 2 * KNOWN_MARGIN, h: y1 - y0 + 2 * KNOWN_MARGIN };
+}
+
+/**
+ * A view kept in `box`: no closer than `TUNNEL_VIEW.minW`, no wider than the
+ * whole; along each way, never past an edge, and centred where the box is
+ * narrower than the window.
+ */
+export function heldPlanView(v: PlanView, box: PlanBox): PlanView {
+  const most = Math.max(box.w, box.h * TUNNEL_VIEW.aspect, TUNNEL_VIEW.minW);
+  const w = Math.min(most, Math.max(TUNNEL_VIEW.minW, v.w));
+  const h = w / TUNNEL_VIEW.aspect;
+  const along = (at: number, span: number, from: number, whole: number) => (span >= whole ? from + (whole - span) / 2 : Math.max(from, Math.min(from + whole - span, at)));
+  return { x: along(v.x, w, box.x, box.w), y: along(v.y, h, box.y, box.h), w };
+}
+
+/** The view `TUNNEL_VIEW.openW` across, centred on `at` (a point of the plan, in cells). */
+export function planViewOn(at: { x: number; y: number }, box: PlanBox, w: number = TUNNEL_VIEW.openW): PlanView {
+  return heldPlanView({ x: at.x - w / 2, y: at.y - w / TUNNEL_VIEW.aspect / 2, w }, box);
+}
+
+/** The view zoomed by `factor` (below 1 in) about `at`, which stays where it is on screen. */
+export function zoomedPlanView(v: PlanView, at: { x: number; y: number }, factor: number, box: PlanBox): PlanView {
+  const w = v.w * factor;
+  const fx = (at.x - v.x) / v.w, fy = (at.y - v.y) / planViewH(v);
+  return heldPlanView({ x: at.x - fx * w, y: at.y - fy * (w / TUNNEL_VIEW.aspect), w }, box);
+}
+
+/**
+ * Where the reader's own men stand in a second of the fight, as a point of
+ * the plan in cells: what a tunnel's tab opens on. Undefined with none in.
+ */
+export function ownMenCentre(frame: InteriorFrame | undefined, reader: Side, planW: number): { x: number; y: number } | undefined {
+  const mine = (frame?.men ?? []).filter((m) => m.side === reader && m.state === "in");
+  if (mine.length === 0) return undefined;
+  return {
+    x: mine.reduce((n, m) => n + (m.cell % planW) + 0.5, 0) / mine.length,
+    y: mine.reduce((n, m) => n + Math.floor(m.cell / planW) + 0.5, 0) / mine.length,
+  };
 }
