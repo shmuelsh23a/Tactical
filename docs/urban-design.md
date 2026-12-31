@@ -4,10 +4,11 @@ The roadmap's *Urban warfare* entry, designed as a whole before any code,
 as the author asked on 2026-10-12. Its shape is **the author's, ruled
 2026-10-15** (README, rules decision 96). The figures are still open, and
 each one is marked ⚠️ where it is ours. **Built since**: the steps of *Order of work* below
-marked done, with their dates. Steps 4 to 6 carry no such mark: the town
+marked done, with their dates. Step 4 carries no such mark, though the town
 scenarios were re-measured with the fight inside (balance.md, *The fight
-inside, in the game*, 2026-10-20), and nothing draws the fight inside on
-its own screen yet. The
+inside, in the game*, 2026-10-20). Step 5, the screen, is done for the
+battle (2026-12-31). Step 6 is designed, not built
+([underground-design.md](underground-design.md)). The
 doctrine behind the design, quoted and cited, is in
 [urban-doctrine.md](urban-doctrine.md).
 
@@ -301,8 +302,12 @@ after houses.
 4. **The company and the harness** on it: the town scenarios
    (`yokneamRaid`, `yokneamUrban`) re-measured.
 5. **The screen**: planning and playback for a hand-played squad or
-   platoon.
-6. **Trenches and tunnels.**
+   platoon. **Done 2026-12-31** for the battle (README, decision 96, *Played
+   by hand, the fight inside opens as a tab*): the plans from the panel,
+   and the house's storeys with the turn played back a second at a time.
+   Not yet in the debrief.
+6. **Trenches and tunnels.** Designed first, for the author's rulings
+   (2026-12-31): [underground-design.md](underground-design.md).
 
 ## Top-down: what it gains and what it costs (built 2026-10-16)
 

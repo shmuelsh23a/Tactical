@@ -513,6 +513,52 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 
 /* A narrow screen, a phone's (the UX pass, 2026-12-25): the map across the whole width and the panel under it, the
    page scrolling, where side by side the panel left the map a sliver; the order's tabs one column. */
+/* The fight inside a building, on a tab of its own (2026-12-31): the battle map's tabs at its corner, the house's storeys
+   side by side, the turn played back a second at a time. */
+.inside-tabs { position: absolute; top: 0.4rem; right: 0.6rem; z-index: 3; display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: calc(100% - 4rem); }
+.inside-tabs button { padding: 0.3rem 0.7rem; background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.inside-tabs button.on { background: var(--panel-2); color: var(--text); border-color: var(--blue); }
+.inside-tabs button .new { display: inline-block; width: 0.5rem; height: 0.5rem; margin-inline-start: 0.35rem; border-radius: 50%; background: #f59e0b; }
+.interior { align-self: stretch; width: 100%; overflow: auto; padding: 2.4rem 0.5rem 0.5rem; }
+.interior-head h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.interior-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.3rem 0 0.5rem; }
+.interior-controls input[type="range"] { flex: 1; min-width: 8rem; direction: ltr; }
+.interior-storeys { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; }
+.interior-storey { margin: 0; flex: 1 1 18rem; max-width: 40rem; }
+.interior-storey figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.2rem; }
+.interior-storey > svg { width: 100%; height: auto; display: block; background: #0b0f13; border: 1px solid var(--line); border-radius: 6px; }
+.in-north { display: inline-flex; align-items: center; gap: 0.2rem; }
+.in-north svg { width: 1.1rem; height: 1.1rem; }
+.in-north line { stroke: var(--text); stroke-width: 0.22; }
+.in-north circle { fill: var(--text); }
+.in-floor { fill: #2a3340; }
+.in-stair { fill: #3b4656; }
+.in-wall { fill: #8b97a6; }
+.in-window { fill: #7dd3fc; }
+.in-door { fill: #a16207; }
+.in-floor.in-cleared, .in-stair.in-cleared { fill: #24503a; }
+.in-floor.in-burst, .in-stair.in-burst { fill: #b45309; }
+.in-man circle { stroke: #0b0f13; stroke-width: 0.1; }
+.in-man.blue circle { fill: var(--blue); }
+.in-man.red circle { fill: var(--red); }
+.in-man.enemy circle { stroke: #fff; stroke-width: 0.12; }
+.in-man.wounded circle { stroke: #facc15; stroke-width: 0.16; }
+.in-man.broken circle { stroke-dasharray: 0.2 0.15; }
+.in-man.waiting { opacity: 0.4; }
+.in-man.down path { stroke-width: 0.18; fill: none; }
+.in-man.blue.down path { stroke: var(--blue); }
+.in-man.red.down path { stroke: var(--red); }
+.in-shot { stroke-width: 0.08; opacity: 0.75; }
+.in-shot.hit { stroke-width: 0.16; opacity: 1; }
+.in-shot.blue { stroke: #93c5fd; }
+.in-shot.red { stroke: #fca5a5; }
+.interior-legend .key { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; vertical-align: middle; }
+.interior-legend .key.blue { background: var(--blue); }
+.interior-legend .key.red { background: var(--red); }
+.interior-legend .key.cleared { background: #24503a; border-radius: 2px; }
+.interior-legend .key.door { background: #a16207; border-radius: 2px; }
+.interior-legend .key.window { background: #7dd3fc; border-radius: 2px; }
+.interior-legend .key.stair { background: #3b4656; border-radius: 2px; }
 @media (max-width: 760px) {
   .app { height: auto; min-height: 100vh; }
   .topbar { flex-wrap: wrap; row-gap: 0.4rem; padding: 0.5rem 0.75rem; }
@@ -529,4 +575,6 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
   .chart-tab { flex-direction: column; flex: none; }
   .chart-map { flex: none; height: min(92vw, 75vh); }
   .chart-palette { width: auto; border-inline-start: none; border-top: 1px solid var(--line); }
+  .map-wrap:has(.interior) { height: auto; min-height: min(92vw, 75vh); }
+  .interior-storey { flex-basis: 100%; }
 }

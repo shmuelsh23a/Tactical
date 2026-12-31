@@ -33,6 +33,8 @@ import {
   sectorBonus,
   type ChargeWorkReport,
   type ForceMorale,
+  type FightTape,
+  type InteriorPlan,
   type InteriorReport,
   type MoraleReport,
   type CoveringFireResult,
@@ -77,6 +79,7 @@ import {
   forceMoraleHe,
   isRoutineOrderReason,
   interiorReportHe,
+  describeInteriorPlan,
   moraleReportHe,
   moraleStateHe,
   suppressionHe,
@@ -128,6 +131,8 @@ import { defaultDefenceChoices, defenceOrderOf, defencePlanningProblems, defence
 import { DefenceForm } from "./components/DefenceForm.js";
 import { OrderForm } from "./components/OrderForm.js";
 import { ChartTab } from "./components/ChartTab.js";
+import { InteriorView } from "./components/InteriorView.js";
+import { InteriorPlanCard } from "./components/InteriorPlanCard.js";
 import { ChartList } from "./components/ChartList.js";
 import { CHART_HISTORY, soundPoints, type ChartMeasure } from "./chart.js";
 import { battlePositionNoRoomHe, kindHe } from "./chartText.js";
@@ -261,6 +266,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }
   const { scn, ai } = initRef.current;
   const game = scn.game;
+  // The fight inside a building's tab plays each turn back (2026-12-31): the game keeps its seconds.
+  // It only reads the fights, so a game recorded plays exactly as the harness's.
+  game.interior.recording = true;
   const opord = vsComputer === "opord";
   /** The defence's order (the author, 2026-12-24): the player writes the defending company's, the computer attacks. */
   const defenceMode = vsComputer === "opordDefend";
@@ -332,6 +340,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [placingRaw, setPlacing] = useState(1);
   /** Planning in two tabs, each the whole screen (decision 134): the order's words, and its chart. */
   const [planTab, setPlanTab] = useState<"order" | "chart">("order");
+  /** The fight inside a building shown in place of the battle map, by its building; null for the map. */
+  const [insideTab, setInsideTab] = useState<string | null>(null);
+  /** The fights' turns already looked at, `building:turn`: a tab with one not yet looked at is marked. */
+  const insideLooked = useRef(new Set<string>());
   const [chartSelected, setChartSelected] = useState<string | null>(null);
   /** The battle chart: the order form's own, so both tabs name the same measures. */
   const chart: readonly ChartMeasure[] = orderChoices.chart ?? [];
@@ -623,6 +635,35 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const selectedCanManoeuvre = selectedOwn ? !awaitingOrders.has(selectedOwn.id) : false;
 
   const nameOf = (id: string) => game.units.find((u) => u.id === id)?.name ?? id;
+  /** A man's force, by his id: the name the fight inside's tab gives him. */
+  const forceOfSoldier = (soldierId: string) => game.units.find((u) => u.soldiers?.some((m) => m.id === soldierId))?.name ?? soldierId;
+
+  /**
+   * The fights inside buildings the viewing side has men in (decision 96;
+   * the tab, 2026-12-31): the turn just closed's, a second at a time, or a
+   * fight going on with no turn closed since (one resumed from a save) as
+   * it stands. Each opens as a tab beside the battle map.
+   */
+  const insideFights = (() => {
+    const ownMen = new Set(game.units.filter((u) => u.side === viewingSide).flatMap((u) => (u.soldiers ?? []).map((m) => m.id)));
+    const tapes: Pick<FightTape, "buildingId" | "plan" | "frames" | "attackerSide" | "turn" | "outcome">[] = game.interior
+      .tapes()
+      .filter((t) => t.frames[0]!.men.some((m) => ownMen.has(m.id)));
+    for (const e of game.interior.engagements) {
+      if (tapes.some((t) => t.buildingId === e.buildingId)) continue;
+      const now = game.interior.frameNow(e.buildingId);
+      if (now && now.frame.men.some((m) => ownMen.has(m.id))) {
+        tapes.push({ buildingId: e.buildingId, plan: now.plan, frames: [now.frame], attackerSide: now.attackerSide, turn: game.turn });
+      }
+    }
+    return tapes.map((tape) => {
+      const b = game.terrain.objects.find((o) => o.id === tape.buildingId);
+      const pts = b && b.footprint.shape === "polygon" ? b.footprint.points : [];
+      const centre = pts.length ? { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length } : undefined;
+      return { tape, label: centre ? `בתוך המבנה ב${squareHe(centre)}` : "בתוך המבנה" };
+    });
+  })();
+  const insideShown = insideTab ? insideFights.find((f) => f.tape.buildingId === insideTab) : undefined;
   // `lossesOf` lived here: it worded losses from whoever happened to be at the
   // screen and then wrote that line for the whole table, which is how a RED
   // casualty count reached BLUE. A line both sides read is now worded once per
@@ -1456,6 +1497,40 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       "info",
       onlyFor(viewingSide),
     );
+    force();
+  }
+
+  /**
+   * The selected force's plan for a fight inside a building (rules decision
+   * 101), from the panel: attacking from outside a house, defending in one.
+   * None for a vehicle, which does not fight inside.
+   */
+  const interiorPlanFor = (() => {
+    if (!selectedOwn || selectedOwn.kind === "vehicle" || isGone(selectedOwn)) return undefined;
+    const fight = game.interior.engagementOf(selectedOwn.id);
+    const house = fight
+      ? game.terrain.objects.find((o) => o.id === fight.buildingId)
+      : game.interior.buildingAt(game.terrain, selectedOwn.position);
+    const role: "attack" | "defend" = fight ? (fight.attackerUnits.includes(selectedOwn.id) ? "attack" : "defend") : house ? "defend" : "attack";
+    const storeys = role === "defend" && house ? game.interior.plan(game, house).storeys.length : 1;
+    return {
+      role,
+      storeys,
+      inFight: Boolean(fight),
+      ...(fight && role === "attack" ? { fixedEntry: game.interior.entryIn(fight.buildingId) ?? "door" } : {}),
+      plan: game.interior.orderFor(selectedOwn.id) ?? {},
+    };
+  })();
+
+  function handleInteriorPlan(plan: InteriorPlan) {
+    if (!selectedOwn) return;
+    try {
+      game.setInteriorPlan(selectedOwn.id, plan);
+    } catch (e) {
+      pushLog(`${selectedOwn.name} — ${reasonHe((e as Error).message)}`, "info", onlyFor(viewingSide));
+      return;
+    }
+    pushLog(`${selectedOwn.name} — תוכנית לקרב בתוך מבנה: ${describeInteriorPlan(plan)}`, "info", onlyFor(viewingSide));
     force();
   }
 
@@ -2333,6 +2408,25 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           <div className="attribution">
             © OpenStreetMap contributors (ODbL) · Terrain Tiles courtesy of Mapzen · SRTM (NASA)
           </div>
+          {insideFights.length > 0 && !showHandoff && !(stage === "initiative" && !anyOrder) && (
+            // The fight inside a building opens as a tab (the author, 2026-10-20), one a house the side has men in.
+            <div className="inside-tabs" role="tablist">
+              <button role="tab" aria-selected={!insideShown} className={!insideShown ? "on" : ""} onClick={() => setInsideTab(null)}>
+                מפת הקרב
+              </button>
+              {insideFights.map(({ tape, label }) => {
+                const key = `${tape.buildingId}:${tape.turn}`;
+                const on = insideShown?.tape.buildingId === tape.buildingId;
+                if (on) insideLooked.current.add(key);
+                return (
+                  <button key={tape.buildingId} role="tab" aria-selected={on} className={on ? "on" : ""} onClick={() => setInsideTab(tape.buildingId)}>
+                    {label}
+                    {!on && !insideLooked.current.has(key) && <span className="new" title="תור שלא נצפה" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {stage === "initiative" && !anyOrder ? (
             // Nobody's screen: the device is still in the hands of whoever
             // acted last, and the side to move first is not theirs to see —
@@ -2348,6 +2442,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               side={handoffTo!}
               phaseLabel={stage === "planning" ? "תכנון משימה" : phaseLabelHe[currentActivation!.phase]}
               onReady={() => setHandoffTo(null)}
+            />
+          ) : insideShown ? (
+            <InteriorView
+              tape={insideShown.tape}
+              reader={!showHandoff ? viewingSide : null}
+              label={insideShown.label}
+              nameOf={forceOfSoldier}
             />
           ) : (
             <MapView
@@ -2525,6 +2626,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                   </p>
                 )}
               </div>
+{/* The plan for a fight inside a building (decision 101): the selected force's, attacking or holding.
+                  Under an order, the order's drill keeps the defaults for now. */}
+              {interiorPlanFor && !anyOrder && (
+                <div className="controls">
+                  <InteriorPlanCard {...interiorPlanFor} onChange={handleInteriorPlan} />
+                </div>
+              )}
               <button className="btn-primary" onClick={handleEndPlanning}>
                 סיים תכנון ({planningSide})
               </button>
@@ -3153,6 +3261,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 morale={selectedOwn ? game.forceMorale(selectedOwn.id) : undefined}
               />
 
+{/* The plan for a fight inside a building (decision 101): the selected force's, attacking or holding.
+                  Under an order, the order's drill keeps the defaults for now. */}
+              {interiorPlanFor && !anyOrder && (
+                <div className="controls">
+                  <InteriorPlanCard {...interiorPlanFor} onChange={handleInteriorPlan} />
+                </div>
+              )}
               <button className="btn-primary" onClick={handleEndActivation}>
                 סיים {phaseLabelHe[currentActivation.phase]} ({viewingSide})
               </button>

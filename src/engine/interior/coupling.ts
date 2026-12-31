@@ -9,7 +9,7 @@ import { CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
 import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
-import { InteriorFight, defaultDefence, plannedDefence, type InteriorOutcome } from "./resolver.js";
+import { InteriorFight, defaultDefence, plannedDefence, type FightFrame, type InteriorOutcome } from "./resolver.js";
 
 /**
  * The fight inside a building, coupled to the turn (README, rules decision
@@ -155,6 +155,23 @@ export interface InteriorWorld {
   readonly ammoSupply?: { outside: (side: Side, buildingId: string) => boolean };
 }
 
+/**
+ * A building's fight as it went through the turn just closed, a frame a
+ * second (`FightFrame`), for the screen's playback. Kept only while
+ * `InteriorBattles.recording` is set: the app sets it, the harness does not.
+ */
+export interface FightTape {
+  buildingId: string;
+  attackerSide: Side;
+  /** The turn it was fought in. */
+  turn: number;
+  plan: FloorPlan;
+  /** The fight at the turn's start, then after each second of it. */
+  frames: FightFrame[];
+  /** Set when it ended this turn. */
+  outcome?: InteriorOutcome;
+}
+
 /** A man of a force fighting inside whom the street can see, and who can see it (decision 98). */
 export interface ShownMan {
   soldierId: string;
@@ -194,6 +211,21 @@ function moveTo(u: Unit, to: Point): void {
 
 export class InteriorBattles {
   readonly engagements: InteriorEngagement[] = [];
+  /** Keep each fight's seconds as the turn closes (`tapes`), for the screen. Reads the fights only: a game recorded plays as one not. */
+  recording = false;
+  /** The fights of the turn just closed, by building: set by `resolveTurn` while `recording`. */
+  private readonly lastTapes = new Map<string, FightTape>();
+
+  /** The fights fought as the last turn closed, a frame a second (only while `recording`). */
+  tapes(): FightTape[] {
+    return [...this.lastTapes.values()];
+  }
+
+  /** A building's fight as it stands now, as a frame: for a fight with no tape yet (one resumed from a save). */
+  frameNow(buildingId: string): { plan: FloorPlan; attackerSide: Side; frame: FightFrame } | undefined {
+    const e = this.engagements.find((x) => x.buildingId === buildingId);
+    return e ? { plan: e.fight.plan, attackerSide: e.attackerSide, frame: e.fight.frame() } : undefined;
+  }
   /** Each force's plan for a fight inside, as last given (decision 101): set only by `Game.setInteriorPlan`, which journals it. */
   private readonly orders = new Map<string, InteriorPlan>();
 
@@ -618,6 +650,7 @@ export class InteriorBattles {
       }
     }
     const ticks = Math.round(TURN_SECONDS / CLOSE_QUARTERS.tickSeconds);
+    this.lastTapes.clear();
     for (const e of [...this.engagements]) {
       const building = world.terrain.objects.find((o) => o.id === e.buildingId);
       // A building brought down over the fight ends it: rubble is ground outside (decision 76).
@@ -660,7 +693,14 @@ export class InteriorBattles {
       const damageBefore = new Map(e.fight.soldiers.map((m) => [m.id, m.damage]));
       const grenadesBefore = new Map(e.fight.soldiers.map((m) => [m.id, m.grenades]));
       const outBefore = new Set(e.fight.soldiers.filter((m) => m.out).map((m) => m.id));
-      for (let k = 0; k < ticks && !e.fight.finished; k++) e.fight.tick();
+      const tape: FightTape | undefined = this.recording
+        ? (e.fight.record(), { buildingId: e.buildingId, attackerSide: e.attackerSide, turn: world.turn, plan: e.fight.plan, frames: [e.fight.frame(true)] })
+        : undefined;
+      for (let k = 0; k < ticks && !e.fight.finished; k++) {
+        e.fight.tick();
+        tape?.frames.push(e.fight.frame(true));
+      }
+      if (tape) this.lastTapes.set(e.buildingId, tape);
       let attackersOut = 0, defendersOut = 0, defendersWithdrew = 0, attackersWithdrew = 0, defendersYielded = 0;
       for (const m of e.fight.soldiers) {
         const entry = byId.get(m.id);
@@ -722,6 +762,7 @@ export class InteriorBattles {
         rooms: result.rooms,
         ...(e.fight.finished ? { outcome: result.outcome } : {}),
       });
+      if (tape && e.fight.finished) tape.outcome = result.outcome;
       if (e.fight.finished) this.engagements.splice(this.engagements.indexOf(e), 1);
     }
     return reports;
