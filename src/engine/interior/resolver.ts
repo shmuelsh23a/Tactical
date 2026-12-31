@@ -474,10 +474,13 @@ export class InteriorFight {
    * (drill audit, I1): its trail, else the men posted as security — on its
    * storey first — who leave their posts to clear the rest. Without this the
    * house stood half cleared, held by sentries nobody led on.
+   * Underground only the trail: the posted men there are control points,
+   * and "The clearing force should only abandon a control point if the
+   * entire element has to evacuate" (ATP 3-21.51, para 4-133).
    */
   private reform(team: Team): void {
     const trail = (team.trail ?? []).filter((m) => this.active(m));
-    const posted = this.soldiers
+    const posted = this.plan.underground ? [] : this.soldiers
       .filter((m) => m.side === this.attackerSide && m.post && this.active(m) && !this.teams.some((t) => t.members.includes(m)))
       .sort((a, b) => Number(a.storey !== team.storey) - Number(b.storey !== team.storey) || a.storey - b.storey);
     const pool = trail.length ? trail : posted.filter((m) => m.storey === posted[0]?.storey).slice(0, 4);

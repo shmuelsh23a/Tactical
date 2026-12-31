@@ -622,20 +622,23 @@ in order under his standing word.
    | Case | Drill | Cleared | Standoff | Over-extended | Attackers out per defender out |
    |---|---|---|---|---|---|
    | 4 v 1 | house | 93% | 0% | | 0.82 |
-   | 4 v 1 | passage | 0% | 100% | 100% | 1.00 |
+   | 4 v 1 | passage | 0% | 100% | 98% | 1.06 |
    | 8 v 4 | house | 85% | 0% | | 1.09 |
-   | 8 v 4 | passage | 58% | 40% | 98% | 0.96 |
-   | 12 v 4 | passage | 100% | 0% | 73% | 1.08 |
+   | 8 v 4 | passage | 48% | 53% | 98% | 0.95 |
+   | 12 v 4 | passage | 95% | 5% | 73% | 1.06 |
 
    - **Para 1-30, reproduced.** Four men run out at the second junction
-     every time and hold; twelve clear every time. Over-extension is now
-     how an attack too small for the network ends, not a repulse.
+     every time: two stay at the first, and none are left over for the
+     second. `overExtended` marks a team that ran out of men, which happens
+     in most fights at any strength. Only a force with no other team to go
+     on is stopped by it: four men always are, twelve clear in 95%.
    - **Para 5-12, only in part.** Like for like (8 against one prepared
      defender who holds, grenades on), a defender costs 1.52 attackers in
-     the tunnel against 1.18 in a house (`interior-sim --houses 40
-     --attackers 8 --defenders 1 --prepared --hold`): a third more, not
-     "far more". Without masking it was 0.8, below a house. Step 4's
-     grenades and darkness bear on it next; it is measured again there.
+     the tunnel, against 1.18 in a house (`interior-sim --houses 40
+     --attackers 8 --defenders 1 --prepared --hold`): about 30% more, not
+     "far more". Masked fire accounts for part of it; without it the
+     figure was 1.27. Step 4's darkness and grenades bear on it next; it
+     is measured again there.
 4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
    who fires first; a grenade costs the thrower's side too.
 5. **The coupling.** Portals on the map, hidden or known, found by

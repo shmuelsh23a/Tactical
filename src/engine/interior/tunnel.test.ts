@@ -222,3 +222,21 @@ describe("masked fire underground (decision 137, step 3)", () => {
     expect(shots).toEqual(["a1", "d1"]);
   });
 });
+
+describe("a control point outlives its team (decision 137, step 3, review)", () => {
+  it("is not stood down to clear on when the team that left it is put out (ATP 3-21.51, para 4-133)", () => {
+    const plan = generateTunnelPlan(PROTOTYPE_TUNNEL, 7);
+    const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams: [["a1", "a2", "a3", "a4"]] }, defence: [] }, new Rng(1));
+    const men = ["a1", "a2", "a3", "a4"].map((id) => fight.soldiers.find((m) => m.id === id)!);
+    const junction = plan.underground!.junctions[0]!;
+    const cell = plan.storeys[0]!.roomOf.findIndex((r) => r === junction);
+    // Two at the junction's control point, out of the team; the two clearing on put out.
+    const inside = fight as unknown as { teams: { members: typeof men; trail?: typeof men }[]; tick(): void };
+    for (const m of men.slice(0, 2)) Object.assign(m, { cell, waiting: false, post: { storey: 0, cell } });
+    inside.teams[0]!.members = men.slice(2);
+    for (const m of men.slice(2)) Object.assign(m, { out: true, waiting: false });
+    fight.tick();
+    for (const m of men.slice(0, 2)) expect(m.post).toEqual({ storey: 0, cell });
+    expect(inside.teams[0]!.members.some((m) => !m.out)).toBe(false);
+  });
+});
