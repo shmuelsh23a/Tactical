@@ -290,7 +290,8 @@ export function sideDefeated(game: Game, side: Side): boolean {
   const units = game.judgedUnits(side);
   const fighting = units.filter((u) => u.kind !== "command");
   const judged = fighting.length > 0 ? fighting : units;
-  return units.length > 0 && (judged.every((u) => u.neutralized || isGone(u)) || game.sideBroken(side));
+  // A force shut in below every portal sealed (decision 137) is out of the battle as surely as one put out.
+  return units.length > 0 && (judged.every((u) => u.neutralized || isGone(u) || game.shutBelow(u)) || game.sideBroken(side));
 }
 
 /**

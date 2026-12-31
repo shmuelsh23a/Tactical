@@ -205,6 +205,10 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .aim-smoke text { fill: #d6dee6; }
 /* Emplaced charges, drawn only where the viewing side knows of them. */
 .mine { pointer-events: none; }
+/* A tunnel's portal (decision 137): dark for the enemy's, outlined in our colour for our own; crossed out once sealed. */
+.portal rect { fill: #2a2a2a; stroke: var(--warn); stroke-width: 2; }
+.portal-own rect { fill: none; }
+.portal-sealed path { stroke: var(--warn); stroke-width: 2; }
 .mine-ap circle { fill: var(--warn); stroke: #1a1a1a; stroke-width: 1.5; }
 .mine-at polygon { fill: #f97316; stroke: #1a1a1a; stroke-width: 1.5; }
 

@@ -267,7 +267,7 @@ export function reasonHe(reason?: string): string {
       return "מרותק תחת אש — ראשים למטה, המטרה רחוקה מדי";
     // …a tunnel (decision 137)
     case TUNNEL_REFUSAL.below:
-      return "הכוח מתחת לקרקע — אינו נע על המפה";
+      return "הכוח מתחת לקרקע — אינו פועל על המפה";
     case TUNNEL_REFUSAL.enemyBelow:
       return "האויב מתחת לקרקע — יש לטהר את המנהרה";
     case TUNNEL_REFUSAL.noPortal:
@@ -559,6 +559,52 @@ export function criticalHe(criticals: number | undefined, how: "window" | "roof"
 }
 
 /**
+ * What a fight below ground did this turn (decision 137), as one side reads
+ * it: `interiorReportHe`'s rules, in a tunnel's words. The traps are the
+ * defender's: the attacker reads those it found, both those that went off.
+ */
+function tunnelReportHe(
+  report: InteriorReport,
+  names: (ids: string[]) => string,
+  reader: Side | null,
+  attacking: boolean,
+  losses: string,
+  own: (ids: string[]) => string,
+): string {
+  const parts = [
+    report.began
+      ? reader == null
+        ? `קרב במנהרה: ${own(report.attackerUnits)} ירד אל ${own(report.defenderUnits) || "המנהרה"}`
+        : attacking
+          ? `קרב במנהרה: ${names(report.attackerUnits)} ירד למנהרה של האויב`
+          : `קרב במנהרה: האויב ירד אל ${names(report.defenderUnits) || "המנהרה"}`
+      : "קרב במנהרה",
+    `${report.roomsCleared}/${report.rooms} מעברים טוהרו`,
+    losses,
+  ];
+  if (report.joined?.length) parts.splice(1, 0, reader == null || attacking ? `${names(report.joined)} הצטרף לקרב במנהרה` : "כוח אויב נוסף ירד למנהרה");
+  if (report.traps?.found && (reader == null || attacking)) parts.push(`${report.traps.found} מלכודות נמצאו ונוטרלו`);
+  if (report.traps?.fired) parts.push(`${report.traps.fired} מלכודות הופעלו`);
+  if (report.defendersWithdrew > 0) parts.push(`${report.defendersWithdrew} ממגיני המנהרה נסוגו בפיר אחר`);
+  if (report.attackersWithdrew > 0) parts.push(`${report.attackersWithdrew} מהתוקפים עלו מן המנהרה`);
+  if (report.defendersYielded) {
+    parts.push(reader == null || !attacking
+      ? `${report.defendersYielded} ממגיני המנהרה נכנעו`
+      : report.defendersYielded <= 2 ? "מגינים בודדים נכנעו" : report.defendersYielded <= 5 ? "מספר מגינים נכנעו" : "מגינים רבים נכנעו"); // casualtyReport's bands
+  }
+  if (report.brokeOff !== undefined) {
+    const ownBroke = reader === report.brokeOff;
+    const defenderBroke = report.brokeOff !== report.attackerSide;
+    parts.push(defenderBroke
+      ? (ownBroke ? "כוחותינו במנהרה נכנעו" : "מגיני המנהרה נכנעו")
+      : (ownBroke ? "כוחותינו עלו מן המנהרה" : "התוקפים עלו מן המנהרה"));
+  } else if (report.outcome === "cleared") parts.push("המנהרה טוהרה");
+  if (report.outcome === "repulsed" && report.brokeOff === undefined) parts.push("התקיפה במנהרה נהדפה");
+  if (report.outcome === "standoff") parts.push("הקרב במנהרה נעצר");
+  return parts.join(" · ");
+}
+
+/**
  * What a fight inside a building did this turn (rules decision 96), as one
  * side reads it: its own losses counted, the enemy's reported (decision 13).
  * `reader` null is the umpire, who counts both. Both sides were in the
@@ -576,6 +622,8 @@ export function interiorReportHe(report: InteriorReport, nameOf: (id: string) =>
   // Only the reader's own forces by name: which of the enemy's are inside is
   // what the fight teaches him room by room, not what the log tells him.
   const own = (ids: string[]) => (reader == null ? names(ids) : "");
+  // A fight below ground (decision 137) is told as a tunnel's: passages, not rooms.
+  if (report.buildingId.startsWith("tunnel:")) return tunnelReportHe(report, names, reader, attacking, losses, own);
   const parts = [
     report.began
       ? reader == null
@@ -1049,6 +1097,8 @@ export function describeOutcome(
         bits.push(`גילוי: ${detection.spottedUnitIds.map(who).join(", ")}`);
       }
       if (detection.foundMineIds.length) bits.push(`איתר ${detection.foundMineIds.length} מטענים`);
+      // A portal found (decision 137): the mover's side's, as a charge found is.
+      if (outcome.move.foundPortals?.length) bits.push(outcome.move.foundPortals.length === 1 ? "גילה פיר מנהרה" : `גילה ${outcome.move.foundPortals.length} פירי מנהרה`);
       for (const det of mineDetonations) {
         const kind = det.type === "antiTank" ? 'מטען נ"ט' : 'מטען נ"א';
         if (!det.activated) {

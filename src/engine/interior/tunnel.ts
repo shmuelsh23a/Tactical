@@ -282,3 +282,26 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     },
   };
 }
+
+/**
+ * Where a defender's booby traps go below (decision 137, question 11): "near
+ * openings and hallway junctions" (ATP 3-21.51, para 5-14). A cell in from
+ * each portal, in the portals' order, then the middle cell of each junction.
+ * ⚠️ Ours, the cells and their order: the charges he has fill them from the
+ * first.
+ */
+export function trapSites(plan: FloorPlan): number[] {
+  const st = plan.storeys[0]!, w = plan.width;
+  const sites: number[] = [];
+  for (const door of plan.outsideDoors) {
+    for (const j of [door - 1, door + 1, door - w, door + w]) {
+      if (j >= 0 && j < st.cells.length && st.roomOf[j]! >= 0 && st.cells[j] === CELL_KIND.floor) { sites.push(j); break; }
+    }
+  }
+  for (const r of plan.underground?.junctions ?? []) {
+    const cells: number[] = [];
+    st.roomOf.forEach((room, i) => { if (room === r) cells.push(i); });
+    if (cells.length) sites.push(cells[Math.floor(cells.length / 2)]!);
+  }
+  return sites;
+}

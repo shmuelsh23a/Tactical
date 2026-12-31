@@ -105,3 +105,23 @@ describe("a fight inside a building, in Hebrew", () => {
     expect(reasonHe("goes inside")).toContain("נכנס אל המבנה");
   });
 });
+
+describe("a fight below ground, in Hebrew (decision 137)", () => {
+  const below: InteriorReport = { ...report, buildingId: "tunnel:t1", traps: { found: 1, fired: 2 } };
+
+  it("is told as a tunnel's: going down, passages, the tunnel cleared", () => {
+    const blue = interiorReportHe(below, names, "BLUE");
+    expect(blue).toContain("קרב במנהרה: כיתה 1 ירד למנהרה של האויב");
+    expect(blue).toContain("4/9 מעברים טוהרו");
+    expect(blue).not.toContain("מבנה");
+    expect(blue).not.toContain("מחלקה א'/1");
+    expect(interiorReportHe({ ...below, outcome: "cleared" }, names, "RED")).toContain("המנהרה טוהרה");
+  });
+
+  it("tells the attacker the traps it found, and both sides those that went off", () => {
+    expect(interiorReportHe(below, names, "BLUE")).toContain("1 מלכודות נמצאו ונוטרלו");
+    expect(interiorReportHe(below, names, "RED")).not.toContain("נמצאו");
+    expect(interiorReportHe(below, names, "RED")).toContain("2 מלכודות הופעלו");
+    expect(interiorReportHe(below, names, "BLUE")).toContain("2 מלכודות הופעלו");
+  });
+});

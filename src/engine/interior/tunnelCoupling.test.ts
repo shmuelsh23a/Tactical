@@ -6,6 +6,7 @@ import { stateDigest } from "../digest.js";
 import { PORTAL_SEAL } from "../data/engineering.js";
 import type { Tunnel } from "../terrain.js";
 import { PROTOTYPE_TUNNEL } from "./testTunnels.js";
+import { generateTunnelPlan, trapSites } from "./tunnel.js";
 import { TUNNEL_REFUSAL, type InteriorReport } from "./coupling.js";
 import { SMOKE_REFUSAL } from "../game.js";
 
@@ -18,9 +19,16 @@ import { SMOKE_REFUSAL } from "../game.js";
 const EAST = { tunnelId: "t1", portalId: "east" } as const; // known to BLUE from intelligence
 const WEST = { tunnelId: "t1", portalId: "west" } as const; // not known to BLUE
 
-function battle(seed = 1, opts: { defenders?: number; tunnel?: Tunnel; blueAt?: { x: number; y: number }; closedTerrain?: boolean; smokeNeedsThrower?: boolean } = {}) {
-  const g = new Game({ seed, enforceC2: false, terrain: { objects: [], tunnels: [opts.tunnel ?? PROTOTYPE_TUNNEL] }, ...(opts.closedTerrain === false ? { closedTerrain: false } : {}), ...(opts.smokeNeedsThrower ? { smokeNeedsThrower: true } : {}) });
-  if ((opts.defenders ?? 4) > 0) g.addUnit({ ...makeInfantry("R-1", "RED", "squad", { x: 110, y: 29 }, opts.defenders ?? 4), below: "t1" });
+function battle(seed = 1, opts: { charges?: number | "unbounded"; defenders?: number; tunnel?: Tunnel; blueAt?: { x: number; y: number }; closedTerrain?: boolean; smokeNeedsThrower?: boolean; ammunition?: boolean } = {}) {
+  const g = new Game({ seed, enforceC2: false, terrain: { objects: [], tunnels: [opts.tunnel ?? PROTOTYPE_TUNNEL] }, ...(opts.closedTerrain === false ? { closedTerrain: false } : {}), ...(opts.smokeNeedsThrower ? { smokeNeedsThrower: true } : {}), ...(opts.ammunition === false ? { ammunition: false } : {}) });
+  if ((opts.defenders ?? 4) > 0) {
+    const red = { ...makeInfantry("R-1", "RED", "squad", { x: 110, y: 29 }, opts.defenders ?? 4), below: "t1" };
+    if (opts.charges !== undefined) {
+      red.canLayCharges = true;
+      if (opts.charges !== "unbounded") red.charges = opts.charges;
+    }
+    g.addUnit(red);
+  }
   g.addUnit(makeInfantry("B-1", "BLUE", "squad", opts.blueAt ?? { x: 140, y: 29 }, 8));
   return g;
 }
@@ -200,6 +208,9 @@ describe("clearing a tunnel (decision 137, question 6)", () => {
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ buildingId: "tunnel:t1", attackerSide: "BLUE", began: true, defenderUnits: ["R-1"] });
     expect(g.getUnit("B-1").below).toBe("t1");
+    // Fighting below, it is told it is below, not in a house.
+    g.advanceToPhase("movement");
+    expect(() => g.moveUnit("B-1", { x: 140, y: 29 })).toThrow(TUNNEL_REFUSAL.below);
     g.advanceToPhase("combat");
     const reports = [...first, ...fightOut(g)];
     const last = reports[reports.length - 1]!;
@@ -267,6 +278,38 @@ describe("a force that joins the fight below later (decision 137, question 12)",
     const its = teams.filter((t) => t.members.some((m) => ids.has(m.id)));
     expect(its.length).toBeGreaterThan(0);
     expect(its.every((t) => t.grenades)).toBe(true);
+  });
+});
+
+describe("booby traps below (decision 137, question 11)", () => {
+  /** The cells of a fight's traps still waiting, and how many it laid: those, and those found or gone off. */
+  const left = (g: Game) => (g.interior.engagements[0]!.fight as unknown as { trapsLeft: { cell: number }[] }).trapsLeft.map((t) => t.cell);
+  const laid = (g: Game) => {
+    const t = g.interior.engagements[0]!.fight.result().traps;
+    return left(g).length + (t?.found ?? 0) + (t?.fired ?? 0);
+  };
+
+  it("are the charges a defender who may lay them carries, at the portals first, then the junctions; spent", () => {
+    const g = battle(1, { charges: 2 });
+    goDown(g);
+    closeTurn(g);
+    const sites = trapSites(generateTunnelPlan(PROTOTYPE_TUNNEL, g.seed));
+    expect(sites.length).toBe(4); // two portals, two junctions
+    expect(laid(g)).toBe(2);
+    for (const cell of left(g)) expect(sites.slice(0, 2)).toContain(cell);
+    expect(g.getUnit("R-1").charges).toBe(0);
+  });
+
+  it("fill every site for a force whose charges are not counted, and none for a force that lays none", () => {
+    const g = battle(1, { charges: "unbounded", ammunition: false }); // without the ammunition rule, charges are not counted
+    expect(g.getUnit("R-1").charges).toBeUndefined();
+    goDown(g);
+    closeTurn(g);
+    expect(laid(g)).toBe(4);
+    const plain = battle(1);
+    goDown(plain);
+    closeTurn(plain);
+    expect(laid(plain)).toBe(0);
   });
 });
 

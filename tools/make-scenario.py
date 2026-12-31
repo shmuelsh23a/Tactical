@@ -108,6 +108,9 @@ A force may also carry, all optional:
                                   an attached engineer force (decision 125)
     "chargesCarried": 6           mines and IEDs it carries, beside
                                   "canLayCharges" (decision 127); else the spec's
+    "below": "t1"                 in its side's tunnel of that id from the start
+                                  (decision 137): off the map, out of its sight
+                                  and fire, until the enemy clears the tunnel
     "reserve": true               held back as its platoon's reserve: it holds
                                   its position until one of the platoon's
                                   forward positions is lost, then retakes it
@@ -226,7 +229,7 @@ WINDOW_KEYS = {"lat", "lon", "width", "height", "spacing", "place", "heightfield
 FORCE_KEYS = {
     "id", "name", "side", "kind", "echelon", "soldiers", "personnel", "at", "facing", "vehicleClass",
     "camouflaged", "baseCover", "scouting", "canLayCharges", "breachingCharges", "chargesCarried", "reserve", "note",
-    "mediumMg",
+    "mediumMg", "below",
     "motivation", "experience", "quality", "readiness",
 }
 MOTIVATIONS = {"poor", "low", "normal", "high", "fanatic"}
@@ -569,6 +572,7 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         require_int(force, "chargesCarried", where, 0, 50)
         require("chargesCarried" not in force or force.get("canLayCharges") is True, f"{where}: chargesCarried is for a force that may lay charges (canLayCharges)")
         require_bool(force, "reserve", where)
+        require("below" not in force or (isinstance(force["below"], str) and kind in ("infantry", "command")), f"{where}: below names a tunnel, for infantry or a command group")
         if force.get("camouflaged") is not True:
             require_int(force, "camouflaged", where, 0, 100)
         if "baseCover" in force:
@@ -903,6 +907,9 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
             dressing.append("scouting = true")
         if f.get("canLayCharges"):
             dressing.append("canLayCharges = true")
+        if "below" in f:
+            # In its side's tunnel from the start (decision 137): off the map until it comes up.
+            dressing.append("below = " + ts(f["below"]))
         if "breachingCharges" in f:
             dressing.append("breachingCharges = " + str(f["breachingCharges"]))
         if "chargesCarried" in f:

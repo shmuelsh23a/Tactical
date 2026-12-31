@@ -1339,6 +1339,15 @@ export class Game {
     return this.tunnels.flatMap((t) => t.portals.filter((p) => this.portalsKnown[side].has(portalKey(t.id, p.id))).map((p) => ({ tunnelId: t.id, portalId: p.id, at: { ...p.at }, sealed: this.isSealed({ tunnelId: t.id, portalId: p.id }), own: t.side === side })));
   }
 
+  /**
+   * A force shut in below (decision 137): in a tunnel every portal of which
+   * is sealed, so out of play for the rest of the battle.
+   */
+  shutBelow(unit: Unit): boolean {
+    const t = unit.below ? this.tunnels.find((x) => x.id === unit.below) : undefined;
+    return !!t && t.portals.every((p) => this.isSealed({ tunnelId: t.id, portalId: p.id }));
+  }
+
   /** Is this portal sealed (question 7)? */
   isSealed(ref: PortalRef): boolean {
     return this.portalsSealed.has(portalKey(ref.tunnelId, ref.portalId));
@@ -2989,8 +2998,9 @@ export class Game {
     if (unit.neutralized && !unit.canOnlyRetreat) {
       throw new Error(`${unitId} is neutralised and cannot act`);
     }
-    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    // Below ground first (decision 137): a man fighting in a tunnel is told he is below, not in a house.
     if (unit.below) throw new Error(TUNNEL_REFUSAL.below); // movement under the map is step 6 of decision 137
+    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
     if (unit.movementBlocked) {
       throw new Error(`${unitId} was hit last turn and cannot move this turn`);
     }
@@ -4634,8 +4644,8 @@ export class Game {
     const base: StandingOrderExecution = { unitId: unit.id };
     if (!order.destination) return null; // holding
     if (unit.neutralized && !unit.canOnlyRetreat) return { ...base, reason: "neutralised" };
-    if (this.interior.inFight(unit.id)) return { ...base, reason: INTERIOR_REFUSAL.fightingInside };
     if (unit.below) return { ...base, reason: TUNNEL_REFUSAL.below };
+    if (this.interior.inFight(unit.id)) return { ...base, reason: INTERIOR_REFUSAL.fightingInside };
     if (unit.movementBlocked) return { ...base, reason: "hit last turn" };
     if (unit.surrendered) return { ...base, reason: MORALE_REFUSAL.surrendered };
     if (suppressionLevel(unit) === "pinned" && !order.withdraw && !unit.routing) {

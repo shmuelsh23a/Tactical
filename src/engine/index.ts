@@ -253,7 +253,7 @@ export {
   type Storey,
   type Underground,
 } from "./interior/floorPlan.js";
-export { generateTunnelPlan, tunnelSeed } from "./interior/tunnel.js";
+export { generateTunnelPlan, trapSites, tunnelSeed } from "./interior/tunnel.js";
 export {
   GOES_INSIDE,
   INTERIOR_REFUSAL,

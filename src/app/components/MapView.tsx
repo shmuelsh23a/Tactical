@@ -104,6 +104,8 @@ interface MapViewProps {
   pendingSmoke: readonly PendingSmokeMission[];
   /** Charges this side knows about: its own, plus any enemy ones it has found. */
   mines: readonly Mine[];
+  /** Tunnel portals this side knows (decision 137): its own, and the enemy's it was told of or found. */
+  portals?: readonly { tunnelId: string; portalId: string; at: Point; sealed: boolean; own: boolean }[];
   /**
    * The orders this side's forces are working to — its own only. `to` is the
    * objective (absent for a force ordered to hold), `engage` the enemy it was
@@ -474,6 +476,15 @@ export function MapView(props: MapViewProps) {
             ) : (
               <circle cx={m.position.x} cy={m.position.y} r={7} />
             )}
+          </g>
+        ))}
+
+        {/* Known portals (decision 137): a square shaft, crossed out once sealed. */}
+        {(props.portals ?? []).map((p) => (
+          <g key={`portal-${p.tunnelId}/${p.portalId}`} className={`portal${p.own ? " portal-own" : ""}${p.sealed ? " portal-sealed" : ""}`} transform={scaledAbout(p.at, k)}>
+            <rect x={p.at.x - 6} y={p.at.y - 6} width={12} height={12} />
+            {p.sealed && <path d={`M${p.at.x - 6},${p.at.y - 6} L${p.at.x + 6},${p.at.y + 6} M${p.at.x + 6},${p.at.y - 6} L${p.at.x - 6},${p.at.y + 6}`} />}
+            <title>{`${p.own ? "פיר שלנו" : "פיר של האויב"}${p.sealed ? " — אטום" : ""}`}</title>
           </g>
         ))}
 

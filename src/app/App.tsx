@@ -16,6 +16,7 @@ import {
   READINESS,
   CHARGE_LAYING,
   turnsOfWork,
+  tunnelPlace,
   DIG_IN,
   OBSERVATION_SECTOR,
   SCOUTING,
@@ -33,6 +34,7 @@ import {
   sealRecording,
   sectorBonus,
   type ChargeWorkReport,
+  type PortalRef,
   type ForceMorale,
   type InteriorReport,
   type InteriorPlan,
@@ -1177,6 +1179,14 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   const [closedInside, setClosedInside] = useState<ReadonlySet<string>>(new Set());
   /** The battle map, or the building whose fight is on screen. */
   const [insideOn, setInsideOn] = useState<string | null>(null);
+  /** The plan a fight inside is fought on: a house's, or a tunnel's (decision 137, by `tunnel:<id>`). */
+  function fightPlan(place: string) {
+    const building = game.terrain.objects.find((o) => o.id === place);
+    if (building) return game.interior.plan(game, building);
+    const tunnel = game.tunnels.find((t) => tunnelPlace(t.id) === place);
+    return tunnel ? game.interior.tunnelPlan(game, tunnel) : undefined;
+  }
+
   function keepInside(report: InteriorReport) {
     // A morale report mid-turn carries no minute: the one before it stays to be watched.
     const before = insideReports.current.get(report.buildingId);
@@ -1185,9 +1195,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // A new fight in a house: its tab opens again for a side that closed the last one there.
     if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
     if (!report.frames) return;
-    const building = game.terrain.objects.find((o) => o.id === report.buildingId);
-    if (!building) return;
-    const plan = game.interior.plan(game, building);
+    const plan = fightPlan(report.buildingId);
+    if (!plan) return;
     for (const side of SIDES) {
       const key = `${side}:${report.buildingId}`;
       const was = insideKnown.current.get(key)?.after ?? new Set<string>();
@@ -1459,6 +1468,53 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }
 
   /**
+   * The portals the selected force could seal or go down (decision 137): the
+   * ones its side knows, not sealed, within the assault's last bound, the
+   * nearest first. None for a force below, or not on foot.
+   */
+  const portalsInReach =
+    selectedOwn && selectedOwn.kind === "infantry" && !selectedOwn.below
+      ? game
+          .portalsKnownTo(viewingSide)
+          .filter((p) => !p.sealed && distance(p.at, selectedOwn.position) <= ASSAULT_RANGE_M)
+          .sort((a, b) => distance(a.at, selectedOwn.position) - distance(b.at, selectedOwn.position))
+      : [];
+
+  /** Seal a portal in reach, or call the work off (decision 137, question 7). */
+  function handleSeal(ref: PortalRef) {
+    if (!selectedOwn || enginePhase !== "movement") return;
+    const work = selectedOwn.layingCharge;
+    const stopping = work?.type === "seal" && work.portal?.tunnelId === ref.tunnelId && work.portal.portalId === ref.portalId;
+    try {
+      game.layCharge(selectedOwn.id, stopping ? null : "seal", undefined, stopping ? undefined : ref);
+    } catch (e) {
+      pushLog(`${selectedOwn.name} — ${reasonHe((e as Error).message)}`, "info", onlyFor(viewingSide));
+      return;
+    }
+    pushLog(
+      stopping
+        ? `${selectedOwn.name} הפסיק לאטום את הפיר — העבודה אבדה`
+        : `${selectedOwn.name} מתחיל לאטום את הפיר — ${turnsOfWork("seal")} תורות`,
+      "info",
+      onlyFor(viewingSide),
+    );
+    force();
+  }
+
+  /** Go down an enemy portal in reach to clear its tunnel (decision 137, question 6). */
+  function handleClearTunnel(ref: PortalRef) {
+    if (!selectedOwn || enginePhase !== "combat") return;
+    try {
+      game.clearTunnel(selectedOwn.id, ref);
+    } catch (e) {
+      pushLog(`${selectedOwn.name} — ${reasonHe((e as Error).message)}`, "info", onlyFor(viewingSide));
+      return;
+    }
+    pushLog(`${selectedOwn.name} יורד במנהרה לטהר אותה — עם סגירת התור`, "info", onlyFor(viewingSide));
+    force();
+  }
+
+  /**
    * The houses the selected force could breach from where it stands (decision
    * 124), each with its faces in reach still free and the breaches its side
    * knows of in its walls — one a wall (the author, 2026-11-17): every
@@ -1573,11 +1629,20 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     force();
   }
 
+  /** The enemy's portals a bound found (decision 137, question 4), told to the finder's side alone. */
+  function logFoundPortals(name: string, side: Side, found: readonly PortalRef[] | undefined) {
+    for (const ref of found ?? []) {
+      const p = game.portal(ref);
+      pushLog(`${name} גילה פיר מנהרה${p ? ` ב${squareHe(p.portal.at)}` : ""}`, "info", onlyFor(side));
+    }
+  }
+
   /** The one force the player still drives by hand. */
   function moveCommandGroup(unit: Unit, x: number, y: number) {
     try {
-      const { detection: det, coveringFire } = game.moveUnit(unit.id, { x, y }, gait);
+      const { detection: det, coveringFire, foundPortals } = game.moveUnit(unit.id, { x, y }, gait);
       logCoveringFire(coveringFire);
+      logFoundPortals(unit.name, viewingSide, foundPortals);
       pushLog(`${unit.name} נע (${gait === "run" ? "ריצה" : "רגיל"})`, "move", onlyFor(viewingSide));
       if (det.spottedUnitIds.length) {
         pushLog(`גילוי: ${det.spottedUnitIds.map(nameOf).join(", ")}`, "info", onlyFor(viewingSide));
@@ -1622,6 +1687,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         if (detection.foundMineIds.length) {
           pushLog(`${name} איתר ${detection.foundMineIds.length} מטענים`, "info", onlyFor(side));
         }
+        logFoundPortals(name, side, done.moved.result.foundPortals);
         for (const det of mineDetonations) {
           const kind = det.type === "antiTank" ? 'מטען נ"ט' : 'מטען נ"א';
           if (!det.activated) {
@@ -2149,6 +2215,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   useEffect(() => setInsideOn(null), [viewingSide]);
 
   function insideTabLabel(t: InsideTab): string {
+    // A tunnel's fight (decision 137): named for its portal the attack went down.
+    const tunnel = game.tunnels.find((x) => tunnelPlace(x.id) === t.buildingId);
+    if (tunnel) {
+      const way = game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way ?? tunnel.portals[0]?.at;
+      const passages = t.report ? ` · ${t.report.roomsCleared}/${t.report.rooms}` : "";
+      return `מנהרה${way ? ` ב${squareHe(way)}` : ""}${passages}${t.ended ? " · הסתיים" : ""}`;
+    }
     const building = game.terrain.objects.find((o) => o.id === t.buildingId);
     const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
     const centre = pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : undefined;
@@ -2175,8 +2248,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   }
 
   function insideScreen(t: InsideTab) {
-    const building = game.terrain.objects.find((o) => o.id === t.buildingId);
-    if (!building) return null;
+    // A tunnel's fight is drawn on its own plan (decision 137; its tab of its own, zoom and pan, is step 7).
+    const plan = fightPlan(t.buildingId);
+    if (!plan) return null;
     const engagement = game.interior.engagements.find((e) => e.buildingId === t.buildingId);
     const known = insideKnown.current.get(`${viewingSide}:${t.buildingId}`);
     const forces: InsideForce[] = t.own.map((id) => ({
@@ -2188,7 +2262,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     return (
       <InsideView
         key={t.buildingId}
-        plan={game.interior.plan(game, building)}
+        plan={plan}
         tab={t}
         // Nobody's screen at a handoff: no reader, as every panel that reads by side (invariants.test.ts).
         reader={!showHandoff ? viewingSide : null}
@@ -2585,6 +2659,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               pendingFire={game.pendingFire.filter((m) => m.side === viewingSide)}
               pendingSmoke={smokeInFlight}
               mines={knownMines}
+              portals={game.portalsKnownTo(viewingSide)}
               registeredTargets={game.registeredTargets.filter((t) => t.side === viewingSide)}
               alternatePositions={game.preparedPositions.filter((p) => p.side === viewingSide)}
               caches={game.cachesOf(viewingSide)}
@@ -3242,6 +3317,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                     </>
                   )}
 
+                  {/* Sealing a portal in reach (decision 137, question 7): any force on foot, no charge spent. */}
+                  {portalsInReach.length > 0 && !game.interior.inFight(selectedOwn!.id) && (
+                    <>
+                      <label>אטימת פיר:</label>
+                      <div className="seg">
+                        {portalsInReach.map((p) => (
+                          <button
+                            key={`${p.tunnelId}/${p.portalId}`}
+                            className={selectedOwn!.layingCharge?.type === "seal" && selectedOwn!.layingCharge.portal?.portalId === p.portalId && selectedOwn!.layingCharge.portal.tunnelId === p.tunnelId ? "on" : ""}
+                            onClick={() => handleSeal(p)}
+                            title={`${turnsOfWork("seal")} תורות עבודה ליד הפיר; אחריהן איש אינו נכנס בו או יוצא ממנו. תנועה, ירי או פגיעה בכוח מאבדות את העבודה.`}
+                          >
+                            {p.own ? "הפיר שלנו" : "פיר"} ב{squareHe(p.at)}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {selectedOwn?.layingCharge?.type === "seal" && (
+                    <p className="hint">
+                      אוטם פיר — {turnsLeftHe(turnsOfWork("seal") - selectedOwn.layingCharge.turnsWorked)}. תנועה, ירי או פגיעה בכוח יאבדו את העבודה.
+                    </p>
+                  )}
+
                   <p className="hint">
                     בחר כוח, ולחץ על המפה כדי לתת פקודה (בתוך הטווח המסומן). הפקודה
                     נשארת בתוקף — הכוח ממשיך אליה ומבצע את משימתו בכל תור עד שתוחלף.
@@ -3280,6 +3379,25 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                   >
                     {selectedOwn?.covering ? "רד מחיפוי" : "חפה"}
                   </button>
+
+                  {/* Clearing a tunnel by an enemy portal in reach (decision 137, question 6). */}
+                  {portalsInReach.some((p) => !p.own) && (
+                    <>
+                      <label>מנהרה:</label>
+                      <div className="seg">
+                        {portalsInReach.filter((p) => !p.own).map((p) => (
+                          <button
+                            key={`${p.tunnelId}/${p.portalId}`}
+                            disabled={selectedOwn!.firedThisTurn}
+                            onClick={() => handleClearTunnel(p)}
+                            title="הכוח יורד בפיר עם סגירת התור, ומטהר את המנהרה מעבר אחר מעבר, בחושך. רימוני רסס — רק אם התכנית לקרב בתוך מבנה מבקשת."
+                          >
+                            טהר מנהרה ({`פיר ב${squareHe(p.at)}`})
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
 
                   {combatAction === "fire" ? (
                     <>

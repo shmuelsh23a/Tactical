@@ -1,0 +1,234 @@
+{
+  "slug": "yokneamTunnel",
+  "title": "יקנעם — המנהרה בשדה",
+  "brief": "כחול: מחלקה מטהרת מנהרה שפירה התגלה בשדה הפתוח ממערב ליקנעם עילית; ייתכן שיש לה פתחים נוספים. אדום: כיתה מחזיקה במנהרה מתחת לקרקע. לפני הקרב כל צד מתכנן את משימתו.",
+  "briefing": {
+    "terrain": "השדה הפתוח שממערב לשוליים הדרומיים של יקנעם עילית. מתחת לו מנהרה: מעברים צרים ברוחב מטר, חשוכים לגמרי. פיר אחד בשדה, כ־150 מ' ממערב לבתים; את מהלך המנהרה אין יודעים.",
+    "BLUE": {
+      "enemy": "כוח בסדר גודל כיתה, צבא סדיר, ככל הנראה במנהרה שמתחת לשדה. האויב צפוי להגן מתוכה, מעבר אחר מעבר, ולהיסוג בפתח אחר אם יש לו. ייתכן שיש למנהרה פתחים שאינם ידועים.",
+      "higher": "הפלוגה מחזיקה בשוליים המערביים של השכונה; המחלקה תטהר את המנהרה שבשדה. אין סיוע אש.",
+      "intent": "לשלול מהאויב את המנהרה כדרך אל השכונה. מצב סיום: המנהרה מטוהרת, או פתחיה אטומים.",
+      "mission": "המחלקה תטהר את המנהרה שבשדה ממערב לשכונה, או תאטום את פתחיה, כדי לשלול מהאויב דרך תת־קרקעית אל השכונה."
+    },
+    "RED": {
+      "enemy": "כוח בסדר גודל מחלקה, חי\"ר בלבד, בלי סיוע אש, בבתים שבשוליים המערביים של השכונה. ככל הנראה יודע על הפיר שבשדה.",
+      "higher": "המחלקה תחזיק את המנהרה כדרך אל השכונה; הכיתה תחזיק במנהרה.",
+      "intent": "לשמור על המנהרה כדרך אל השכונה. מצב סיום: המנהרה בידינו עם תום הזמן.",
+      "mission": "הכיתה תגן על המנהרה שמתחת לשדה, כדי לשמור עליה כדרך אל השכונה."
+    }
+  },
+  "attackers": [
+    "BLUE"
+  ],
+  "seed": 2033,
+  "timeLimit": 60,
+  "trackIntel": true,
+  "enforceC2": true,
+  "morale": true,
+  "commandEchelon": {
+    "BLUE": "platoon",
+    "RED": "platoon"
+  },
+  "window": {
+    "lat": 32.645,
+    "lon": 35.085,
+    "width": 900,
+    "height": 800,
+    "spacing": 10,
+    "place": "The southern edge of Yokneam Illit on Ramat Menashe (יקנעם עילית, רמת מנשה): the town's houses on the hill in the south-east, Route 6 (כביש 6) in the west, low ground to the north.",
+    "heightfield": "ramatMenashe",
+    "objects": "ramatMenasheObjects",
+    "constant": "RAMAT_MENASHE"
+  },
+  "about": [
+    "One tunnel under the open ground west of the edge house (yokneamHouse), to",
+    "measure step 5 of the underground work (decision 137, docs/underground-design.md):",
+    "a portal known to BLUE from intelligence, 150 m into the field, and a second",
+    "one, not known, beside a house at the town's edge, so a force walking past it",
+    "may find it. A RED squad of six holds the tunnel from its start; a BLUE platoon",
+    "of three squads and its command group starts among the houses, as yokneamHouse's.",
+    "No indirect fire. Regular, experienced on both sides.",
+    "",
+    "⚠️ Ours: all of it, by decision 137's rulings: the tunnel's course, its",
+    "portals and their places, the strengths, the squad's two charges (its traps,",
+    "question 11), and the 60-turn limit (a fight below runs 13 to 47 minutes)."
+  ],
+  "forces": [
+    {
+      "id": "BLUE-1-HQ",
+      "name": "חפ\"ק מחלקה",
+      "side": "BLUE",
+      "kind": "command",
+      "echelon": "platoon",
+      "personnel": 3,
+      "at": [
+        419,
+        551
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-1",
+      "name": "כיתה 1",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        557
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-2",
+      "name": "כיתה 2",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        569
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-3",
+      "name": "כיתה 3",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        407,
+        584
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "RED-T-1",
+      "name": "כיתה 1/2/ב'",
+      "side": "RED",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 6,
+      "at": [
+        330,
+        610
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      },
+      "below": "t1",
+      "canLayCharges": true,
+      "chargesCarried": 2
+    }
+  ],
+  "charges": [],
+  "tunnels": [
+    {
+      "id": "t1",
+      "side": "RED",
+      "legs": [
+        {
+          "points": [
+            [
+              250,
+              600
+            ],
+            [
+              285,
+              600
+            ],
+            [
+              285,
+              590
+            ],
+            [
+              320,
+              590
+            ]
+          ],
+          "mobility": "semiRestricted",
+          "widthM": 1
+        },
+        {
+          "points": [
+            [
+              320,
+              590
+            ],
+            [
+              320,
+              582
+            ],
+            [
+              352,
+              582
+            ]
+          ],
+          "mobility": "semiRestricted",
+          "widthM": 1
+        },
+        {
+          "points": [
+            [
+              320,
+              590
+            ],
+            [
+              320,
+              610
+            ],
+            [
+              330,
+              610
+            ]
+          ],
+          "mobility": "restricted"
+        }
+      ],
+      "chambers": [
+        {
+          "at": [
+            330,
+            610
+          ],
+          "widthM": 4,
+          "depthM": 4
+        }
+      ],
+      "portals": [
+        {
+          "id": "field",
+          "at": [
+            250,
+            600
+          ],
+          "knownToEnemy": true
+        },
+        {
+          "id": "house",
+          "at": [
+            352,
+            582
+          ]
+        }
+      ]
+    }
+  ]
+}

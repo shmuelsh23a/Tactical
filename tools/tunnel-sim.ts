@@ -13,7 +13,7 @@
  * No keys and no network. A fight is seeded `9001 + run`, so a case is the same
  * numbers on any machine; the cost column is the one figure that is not.
  */
-import { InteriorFight, Rng, defaultDefence, generateTunnelPlan, type Kit } from "../src/engine/index.js";
+import { InteriorFight, Rng, defaultDefence, generateTunnelPlan, trapSites, type Kit } from "../src/engine/index.js";
 import { PROTOTYPE_TUNNEL } from "../src/engine/interior/testTunnels.js";
 
 const args = process.argv.slice(2);
@@ -25,17 +25,8 @@ const kitAt = args.indexOf("--defender"); // the defender's kit, as optics/lamp:
 const DEFENDER_KIT = kitAt >= 0 ? (() => { const [optics, lamp] = args[kitAt + 1]!.split("/"); return { optics, lamp } as Kit; })() : undefined;
 const TRAPS = args.includes("--traps"); // booby traps at the portals and junctions (question 11)
 const plan = generateTunnelPlan(PROTOTYPE_TUNNEL, 7);
-// A trap a cell in from each portal, and at the middle cell of each junction.
-const traps: number[] = [];
-if (TRAPS) {
-  const st = plan.storeys[0]!, w = plan.width;
-  for (const door of plan.outsideDoors) for (const j of [door - 1, door + 1, door - w, door + w]) if (st.roomOf[j]! >= 0 && st.cells[j] === 1) { traps.push(j); break; }
-  for (const r of plan.underground!.junctions) {
-    const cells: number[] = [];
-    st.roomOf.forEach((room, i) => { if (room === r) cells.push(i); });
-    traps.push(cells[Math.floor(cells.length / 2)]!);
-  }
-}
+// A trap a cell in from each portal, and at the middle cell of each junction (the engine's own sites).
+const traps: number[] = TRAPS ? trapSites(plan) : [];
 const rooms = plan.storeys[0]!.rooms.length;
 console.log(`tunnel-sim: ${PROTOTYPE_TUNNEL.id}, ${rooms} segments (${plan.underground!.junctions.length} junctions, ${plan.underground!.turns.length} turns, ${plan.underground!.chambers.length} chambers), ${RUNS} fights a case${PREPARED ? ", prepared" : ""}${HOLD ? ", holding" : ""}${TRAPS ? `, ${traps.length} traps` : ""}${DEFENDER_KIT ? `, the defender with ${DEFENDER_KIT.optics}/${DEFENDER_KIT.lamp}` : ""}`);
 console.log("case      cleared repulsed standoff overext  minutes  attackers out  defenders out  out per defender  ms a turn");

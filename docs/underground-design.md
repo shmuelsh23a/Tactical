@@ -728,7 +728,8 @@ in order under his standing word.
      `tunnel:<id>` in the reports. The attackers come up their portal at
      the end, or the nearest one not sealed since, and a defender who
      withdraws comes up the portal farthest from them that is not sealed.
-     With every portal sealed, a force stays below. A game without closed
+     With every portal sealed, a force stays below, out of play for the
+     rest of the battle. A game without closed
      terrain (decision 96) refuses the order: nobody would fight below.
    - **Grenades** (question 9). Below, none unless the force's plan asks.
    - **A plan changed below** (question 12) reaches the men a turn late:
@@ -744,10 +745,46 @@ in order under his standing word.
      Each side's known portals and the sealed ones are in the state's
      digest.
 
-   **5b, still to come:** a scenario with a tunnel, measured; the portals
-   and the two orders on the screen; the fight below in the fight's tab
-   (until then a tunnel's tab is named as a house's and drawn empty); the
-   defender's charges at portals and junctions as traps (question 11).
+   **5b, built 2026-12-31:**
+   - **The scenario**, `yokneamTunnel` (tools/scenarios/yokneam-tunnel.json),
+     to measure this step. A RED tunnel under the field west of the edge
+     house: one portal 150 m into the field, known to BLUE from
+     intelligence, and one beside a house at the town's edge, not known. A
+     RED squad of six holds it with two charges; a BLUE platoon starts among
+     the houses. 60 turns (⚠️ ours, as the rest of it). `make-scenario`
+     takes `"below": "<tunnel>"` on a force.
+   - **On the screen.** The side's known portals are drawn on the map, a
+     dark square, crossed out once sealed. A force on foot within 25 m of
+     one gets "אטימת פיר" in the movement phase, and "טהר מנהרה" in the
+     combat phase at an enemy portal. The log tells a portal found, the
+     work of sealing and its end, and the fight below in a tunnel's words
+     (passages, traps found and gone off). The fight's tab draws the
+     tunnel's plan, under the fog of what the side has seen. The tab's
+     headings still read as a house's; the tunnel's own tab is step 7.
+   - **Traps** (question 11). A defender who may lay charges (decision 16)
+     lays those he carries at `trapSites`: a cell in from each portal,
+     then each junction's middle. They are spent as the fight begins.
+     Charges not counted (no ammunition rule) fill every site.
+   - **Shut in.** A force below whose tunnel has every portal sealed
+     counts as out of the battle when victory is judged (`Game.shutBelow`),
+     as one put out of action does: the mission's "or seal its portals"
+     can be won.
+   - **Measured**, on `yokneamTunnel`, 20 seeds against the computer: a
+     BLUE squad walks to the field portal and goes down it (the
+     scenario's test, `play`). Cleared 20 of 20 (19 of 20 before the
+     traps). The fight runs 13 to 47 minutes. BLUE loses 0.9 men,
+     RED 3, and 1.75 traps are found and 0.25 go off a fight. **For the
+     author:** the attacker pays far less here than in `tunnel-sim` (1.12
+     attackers out per defender out at 8 v 4), because the map's own rule
+     puts RED's squad out of action at half strength. It then leaves the
+     fight, as a house's defenders do, and the passages left are cleared
+     unopposed. The same holds inside a house (decision 96); below, where
+     doctrine has the defender fight on, it may deserve its own ruling.
+   - **Driven in the browser** (Playwright on the dev server): a BLUE
+     squad found the house portal on its first bound, went down the field
+     portal and fought it out, while another sealed the house portal in
+     three turns. Both lines reached the log, the tab drew the plan, and
+     the console stayed clean.
 6. **Movement under the map** (question 5). Measured: what an
    unseen way round does to a defence.
 7. **The screen** for a tunnel (question 16).

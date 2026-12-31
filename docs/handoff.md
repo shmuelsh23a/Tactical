@@ -419,6 +419,9 @@ the urban manuals, and ends in sixteen questions, each with options and our
 recommendation (*What it has to settle*), and an *Order of work* whose step
 1 is a throwaway prototype. **Ruled the same day: "All as recommended"**
 (README decision 137). Not waiting any more; kept here for the record.
+Built since, step by step (the design doc's *Order of work*): steps 2-5,
+tunnels as data to the coupling to the map and the scenario
+`yokneamTunnel`. Next is step 6, movement under the map.
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

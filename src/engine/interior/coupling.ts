@@ -10,7 +10,7 @@ import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
 import { InteriorFight, defaultDefence, plannedDefence, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
-import { generateTunnelPlan } from "./tunnel.js";
+import { generateTunnelPlan, trapSites } from "./tunnel.js";
 
 /**
  * The fight inside a building, coupled to the turn (README, rules decision
@@ -84,6 +84,8 @@ export interface InteriorReport {
   attackersWithdrew: number;
   /** Defenders who broke and, cornered, gave themselves up inside this turn (decision 103). */
   defendersYielded?: number;
+  /** Below ground (decision 137, question 11): the defender's traps found and made safe this turn, and gone off. */
+  traps?: { found: number; fired: number };
   roomsCleared: number;
   rooms: number;
   /** Set on the turn the fight ended. */
@@ -277,6 +279,9 @@ export class InteriorBattles {
     for (let k = log.length - 1; k >= 0; k--) if (log[k]!.turn < turn) return log[k]!.plan;
     return undefined;
   }
+
+  /** What each fight's traps had come to by the last turn (decision 137), so a report counts the turn's own. */
+  private readonly trapsSeen = new WeakMap<InteriorEngagement, { found: number; fired: number }>();
 
   /** The turn each attacking force went below (decision 137): its first minute there goes by its plan on the surface. */
   private readonly wentBelow = new Map<string, number>();
@@ -836,6 +841,10 @@ export class InteriorBattles {
         }
       }
       const result = e.fight.result();
+      // The traps this turn: the fight counts them from its start.
+      const trapsWere = this.trapsSeen.get(e) ?? { found: 0, fired: 0 };
+      const trapsNow = result.traps && { found: result.traps.found - trapsWere.found, fired: result.traps.fired - trapsWere.fired };
+      if (result.traps) this.trapsSeen.set(e, { ...result.traps });
       reports.push({
         buildingId: e.buildingId,
         attackerSide: e.attackerSide,
@@ -851,6 +860,7 @@ export class InteriorBattles {
         defendersWithdrew,
         attackersWithdrew,
         ...(defendersYielded ? { defendersYielded } : {}),
+        ...(trapsNow && (trapsNow.found || trapsNow.fired) ? { traps: trapsNow } : {}),
         roomsCleared: result.roomsCleared,
         rooms: result.rooms,
         ...(e.fight.finished ? { outcome: result.outcome } : {}),
@@ -1021,7 +1031,8 @@ export class InteriorBattles {
         security.push(...st.security);
       });
       // Grenades as the plan says, set each minute (resolveTurn); none unless it asks (question 9).
-      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams, squads, ...(security.length ? { security } : {}), breach: plan.outsideDoors[k]!, blast: false }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}) }, rng);
+      const traps = this.trapsOf(plan, defenders);
+      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams, squads, ...(security.length ? { security } : {}), breach: plan.outsideDoors[k]!, blast: false }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(traps.length ? { traps } : {}) }, rng);
       const index = this.soldierIndex(world, { attackerUnits: attackers.map((u) => u.id), defenderUnits: defenders.map((u) => u.id) });
       for (const m of fight.soldiers) {
         const sd = index.get(m.id)?.soldier;
@@ -1043,6 +1054,26 @@ export class InteriorBattles {
       begun.push(e);
     }
     return begun;
+  }
+
+  /**
+   * The booby traps the defenders below have placed (decision 137, question
+   * 11): a force that may lay charges (decision 16) puts the charges it
+   * carries at the portals and junctions, `trapSites`' order, as the fight
+   * begins; they are spent. A force whose charges are not counted (no
+   * ammunition rule) fills every site. ⚠️ Ours: placed at the start, and spent
+   * whatever becomes of them.
+   */
+  private trapsOf(plan: FloorPlan, defenders: readonly Unit[]): number[] {
+    const sites = trapSites(plan);
+    const traps: number[] = [];
+    for (const u of defenders) {
+      if (!u.canLayCharges) continue;
+      const n = Math.min(sites.length - traps.length, u.charges ?? sites.length);
+      traps.push(...sites.slice(traps.length, traps.length + n));
+      if (u.charges !== undefined) u.charges -= n;
+    }
+    return traps;
   }
 
   /** A tunnel's way out for its defender (decision 137): the portal not sealed farthest from the attack's. */
