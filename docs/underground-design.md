@@ -25,11 +25,17 @@ bunker drills; ATP 3-21.8 (2024) and ATP 3-21.10 (2026) for a line each.
   generating the graphics".
 - ✅ **Design first** (the author, 2026-12-31): underground is designed
   from doctrine, with the questions for him, before any code.
+- ✅ **The sixteen questions, all as recommended** (the author, 2026-12-31:
+  "All as recommended"): every answer under *What it has to settle* below
+  is the recommended one, and is now his. The figures inside them (paces,
+  ranges, the turn's delay, the sealing time, the blast's factor) stay ⚠️
+  ours until measured: he ruled the choices, not the numbers.
 
 His follow-up answers of 2026-10-15 (plans randomised, the commander only
 plans, the defender the same, inside and outside coupled) were given about
-houses. ⚠️ Ours: that they hold underground too. This design assumes so,
-and question 1 below asks about the first of them.
+houses. ⚠️ Ours: that they hold underground too. This design assumes so;
+the author's "all as recommended" took question 1's answer for the first
+of them (drawn by hand first, the seed after).
 
 ## What doctrine says
 
@@ -383,14 +389,16 @@ lines (ATTP 3-06.11, paras 7-237, 7-238).
 
 ## What it has to settle
 
-Each question is one choice. Our recommendation comes first.
+Each question is one choice. **✅ Ruled 2026-12-31: all as recommended**
+(the author). Each question keeps its options and the reasons, for the
+record; the recommended answer is the ruling.
 
 1. **Where tunnels come from.**
    (a) Drawn in the scenario spec only.
    (b) Generated from the game's seed.
    (c) Both: the spec draws the portals and the route, and the generator
    fills in widths, chambers and turns from the seed.
-   *We recommend (a) for the first slice and (c) after it.* Nothing on the
+   ✅ *Ruled, as we recommended, (a) for the first slice and (c) after it.* Nothing on the
    map says where a tunnel runs, and doctrine's tunnels are built for a
    purpose (para 1-3). A seed alone would put them anywhere. ⚠️ ours.
 
@@ -399,7 +407,7 @@ Each question is one choice. Our recommendation comes first.
    (Hezbollah, Hamas, Cu Chi).
    (b) Category 2: a basement and sewers in Yokneam.
    (c) Category 3: an underground facility with blast doors.
-   *We recommend (a).* It tests the passage drill, and nonstate threats use
+   ✅ *Ruled, as we recommended, (a).* It tests the passage drill, and nonstate threats use
    categories 1 and 2 (para 2-6). (c) needs blast doors and engineers the
    game does not have (paras 1-40, 4-122).
 
@@ -407,7 +415,7 @@ Each question is one choice. Our recommendation comes first.
    (a) Every portal is known to both sides.
    (b) A side knows its own portals; the other side knows none until found.
    (c) As (b), and the scenario may mark some as known from intelligence.
-   *We recommend (c).* A manhole is in plain sight (ATTP 3-06.11, para
+   ✅ *Ruled, as we recommended, (c).* A manhole is in plain sight (ATTP 3-06.11, para
    7-218), and a dug portal is hidden (para 1-35).
 
 4. **How a portal is found.**
@@ -415,7 +423,7 @@ Each question is one choice. Our recommendation comes first.
    run, and better for a scout.
    (b) Only when the enemy comes out of it or fires from it.
    (c) Both.
-   *We recommend (c).* Doctrine names both ways (paras 3-34, 4-17). The
+   ✅ *Ruled, as we recommended, (c).* Doctrine names both ways (paras 3-34, 4-17). The
    figures are the document's, for a charge; using them for a portal is ⚠️
    ours. A portal found raises the finder's readiness (decision 86).
 
@@ -424,7 +432,7 @@ Each question is one choice. Our recommendation comes first.
    (b) A tunnel that joins two portals carries a force between them, unseen,
    at a walking pace.
    (c) As (b), and only through portals and passages its side knows.
-   *We recommend (c).* Unseen movement is doctrine's main threat (ATP
+   ✅ *Ruled, as we recommended, (c).* Unseen movement is doctrine's main threat (ATP
    3-06.11, para 1-35; ATP 3-21.51, para 2-9). The defender knows his own
    network; an attacker uses only the passages he has cleared. The pace is
    ⚠️ ours.
@@ -432,7 +440,7 @@ Each question is one choice. Our recommendation comes first.
 6. **What sends a force in.**
    (a) As a house: only an assault on an enemy force inside.
    (b) Also an order to clear a tunnel whose occupants are unknown.
-   *We recommend (b).* A house's defender is seen at its windows. A
+   ✅ *Ruled, as we recommended, (b).* A house's defender is seen at its windows. A
    tunnel's enemy is usually not seen at all, and doctrine clears without
    knowing who is there (para 5-7: "The size and scope of the underground
    facility is unknown upon entry"). (c) of question 5 also needs a way in
@@ -443,7 +451,7 @@ Each question is one choice. Our recommendation comes first.
    (b) A "seal" order: a force at the portal with explosives or tools seals
    it after a time.
    (c) As (b), plus a call out before going in.
-   *We recommend (b).* Containment is doctrine's next-to-last option (para
+   ✅ *Ruled, as we recommended, (b).* Containment is doctrine's next-to-last option (para
    4-26), and it costs no fight inside. A call out waits: the game's
    surrender inside follows a break (decision 103), not an offer. The
    sealing time is ⚠️ ours.
@@ -453,7 +461,7 @@ Each question is one choice. Our recommendation comes first.
    (b) A sight range per man, by his equipment: thermal or enhanced night
    vision sees in the dark; night vision without a light source does not;
    a white light shows the man who carries it.
-   *We recommend (b).* Doctrine makes it the clearing team's need (paras
+   ✅ *Ruled, as we recommended, (b).* Doctrine makes it the clearing team's need (paras
    6-99 to 6-102). Every range is ⚠️ ours.
 
 9. **Grenades and overpressure.**
@@ -461,7 +469,7 @@ Each question is one choice. Our recommendation comes first.
    (b) No fragmentation grenades underground unless the plan asks for them;
    when used, the blast runs along the passage and finds both sides.
    (c) As (b), and stun grenades as the default.
-   *We recommend (b).* Doctrine says to control them tightly (para 5-30),
+   ✅ *Ruled, as we recommended, (b).* Doctrine says to control them tightly (para 5-30),
    and the game has no stun grenade. The house's default is the author's;
    underground it is a new default for him to rule. The factor is ⚠️ ours.
 
@@ -469,7 +477,7 @@ Each question is one choice. Our recommendation comes first.
     (a) Not modelled.
     (b) Modelled as events: firing raises a passage's bad air until a team
     halts; a collapse cuts a passage.
-    *We recommend (a) for now.* Doctrine ranks air first (para 1-11), but
+    ✅ *Ruled, as we recommended, (a) for now.* Doctrine ranks air first (para 1-11), but
     nothing to measure it against is in the corpus, and the figures would
     all be ours.
 
@@ -477,14 +485,14 @@ Each question is one choice. Our recommendation comes first.
     (a) None.
     (b) The defender's plan places the charges he has, as on the map, at
     portals and junctions inside, found at the same rule.
-    *We recommend (b).* That is where doctrine puts them (para 5-14), and
+    ✅ *Ruled, as we recommended, (b).* That is where doctrine puts them (para 5-14), and
     the engine already has charges and finding them.
 
 12. **Orders to men below.**
     (a) As in a house: a plan may change every turn.
     (b) A change reaches men below one turn late.
     (c) No change after entry until they come out.
-    *We recommend (b).* Radios fail below (para 6-91) and runners take time
+    ✅ *Ruled, as we recommended, (b).* Radios fail below (para 6-91) and runners take time
     (para 6-94). The turn's delay is ⚠️ ours.
 
 13. **Bunkers.**
@@ -492,14 +500,14 @@ Each question is one choice. Our recommendation comes first.
     (decision 98), fought by Knock Out a Bunker.
     (b) A tunnel kind: a chamber at a portal.
     (c) Both: a bunker above ground is (a), a buried one (b).
-    *We recommend (c).* Doctrine has both (paras 1-3, 1-48).
+    ✅ *Ruled, as we recommended, (c).* Doctrine has both (paras 1-3, 1-48).
 
 14. **Trenches.**
     (a) Cover on the map only, as a force dug in is today.
     (b) Always their own grid, fought by Enter a Trench.
     (c) The map until a force assaults into one, then its own grid, as a
     house is.
-    *We recommend (c).* It keeps the map's fire on a trench as it is, and
+    ✅ *Ruled, as we recommended, (c).* It keeps the map's fire on a trench as it is, and
     gives the drill where doctrine has one. The trench drill ends at the
     foothold; clearing past it would be ⚠️ ours.
 
@@ -507,7 +515,7 @@ Each question is one choice. Our recommendation comes first.
     (a) None.
     (b) A storey below the ground floor in a house's random plan.
     (c) A basement only where a tunnel joins the house.
-    *We recommend (c).* A basement on its own adds a storey and nothing
+    ✅ *Ruled, as we recommended, (c).* A basement on its own adds a storey and nothing
     else. A tunnel's way into a house is what matters (ATTP 3-06.11, para
     5-97; ATP 3-06.11, para C-29).
 
@@ -519,14 +527,15 @@ Each question is one choice. Our recommendation comes first.
     (b) A tab of its own, the same component, with the map's zoom and pan
     (`mapZoom.ts`), because a tunnel is long and thin.
     (c) Drawn on the map itself, where it runs, as a layer.
-    *We recommend (b), with (a) for a basement.* A 300 m tunnel at the
+    ✅ *Ruled, as we recommended, (b), with (a) for a basement.* A 300 m tunnel at the
     plan's 0.5 m cells is 600 cells long. Drawn whole beside a house's
     storeys, it would be a line. ⚠️ ours.
 
 ## Order of work
 
-Each step is built, measured and reviewed before the next. Steps 2 onwards
-wait for the author's answers.
+Each step is built, measured and reviewed before the next. The author's
+answers came 2026-12-31 (all as recommended), so the steps below go ahead
+in order under his standing word.
 
 1. **A throwaway prototype.** Draw one tunnel by hand: 200 m, a few turns,
    two junctions, three chambers, two portals ⚠️ ours. Rasterise it into a

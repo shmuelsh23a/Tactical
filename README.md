@@ -6013,6 +6013,36 @@ on the stated reasoning, still awaiting the author's word.
     - The picker's one-line brief stays: it is read before a side is
       taken, as the card on the box.
 
+137. ✅ **Underground and trenches, as designed** (the author, 2026-12-31:
+    "Design first", then, on the sixteen questions of
+    [docs/underground-design.md](docs/underground-design.md), "All as
+    recommended"). Decision 96's "under ground" fought soldier by soldier,
+    ruled choice by choice; the figures inside the choices stay ⚠️ ours
+    until measured. Nothing is built yet; the design's *Order of work* goes
+    step by step, a throwaway prototype first. In short:
+    - **The first tunnels** are a dug tactical tunnel with chambers (ATP
+      3-21.51's category 1), drawn by hand in the scenario spec; the seed
+      fills in the details later.
+    - **Knowing and finding.** A side knows its own portals, plus any the
+      scenario marks as known from intelligence. A portal is found by the
+      concealed charge's rule, or by the enemy coming out of it or firing
+      from it.
+    - **Moving below.** A force moves under the map between portals,
+      unseen, only through portals and passages its side knows.
+    - **Going in.** An assault, or an order to clear a tunnel whose
+      occupants are unknown. Short of clearing: a "seal" order.
+    - **Fighting below.** Sight in the dark by each man's equipment. No
+      fragmentation grenades unless planned; a blast runs along the passage
+      and finds both sides. A changed plan reaches the men below a turn
+      late. Booby traps at portals and junctions from the defender's
+      charges. Air, fire and collapse not modelled for now.
+    - **Bunkers** are both: a one-room building above ground (Knock Out a
+      Bunker), a chamber of a tunnel below. **Trenches** are cover on the
+      map until a force assaults into one, then a grid of their own (Enter
+      a Trench). **Basements** only where a tunnel joins a house.
+    - **The screen:** a tunnel has a tab of its own with the map's zoom and
+      pan; a basement is a storey on its house's tab.
+
 Still modelled by reasonable assumption (flag if you want them changed):
 
 - **Small-arms band edges** (`299-100`, `400-300`) encoded as ≤100 / ≤299 / ≤400.
@@ -6326,8 +6356,8 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed 2026-12-31, for the author's rulings, nothing built** (the
-   author: "Design first"): [docs/underground-design.md](docs/underground-design.md).
+   **Designed and ruled 2026-12-31 (decision 137), nothing built yet**:
+   [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived
    from them (rules decision 15), Naismith's climb cost in movement, the true
