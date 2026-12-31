@@ -3061,43 +3061,8 @@ on the stated reasoning, still awaiting the author's word.
         (balance.md, *The fight inside, in the game*).
       - **Played by hand, the fight inside opens as a tab** beside the
         outside map, as a phone's browser opens one (the author,
-        2026-10-20; urban-design.md, *Two modes, one resolver*). **Built
-        2026-12-31** (the author: "let's do the screen for the fight inside
-        the buildings"; [`InteriorView.tsx`](src/app/components/InteriorView.tsx),
-        [`interiorView.ts`](src/app/interiorView.ts)):
-        - A tab, *בתוך המבנה בריבוע …*, for each house a side has men
-          fighting in, beside *מפת הקרב*. A dot marks a turn not yet looked at.
-        - Every storey of the house drawn side by side (on a phone, one
-          under another), with the map's north marked: walls, windows,
-          doors, the stairs, and the rooms cleared.
-        - The turn just closed is played back a second at a time: play,
-          stop, a second back or on, and a slider. The engine keeps the
-          fight's seconds while asked (`InteriorBattles.recording`, which
-          the app sets and the harness does not). Keeping them draws no
-          number, so a fight recorded plays as one not
-          (`interior/tape.test.ts`).
-        - A fight resumed from a save, before a turn closes, is shown as it
-          stands.
-        - ⚠️ Ours, what a side sees of the enemy inside: a man only while
-          one of its own men there has him in sight (on his storey, nothing
-          solid between: the resolver's own sight), and one put down where
-          he fell once seen. A shot is drawn only between men the side sees;
-          a grenade's burst, the side's own or one thrown in sight. The plan
-          of the house is drawn whole for both sides, as decision 96's
-          "Door Kickers 2" screen does; the rooms cleared too, whose count
-          the log already gives both.
-        - **The plans inside from the panel** (decision 101's plan, until
-          now given only by the harness): a selected force's card, in
-          planning and in its turn. Attacking: the way in (the door, the
-          roof, or the door and up the stairs to the top) and grenades;
-          once in, only grenades. Defending, in a house: the storeys held,
-          windows or the depth of the rooms, the attack expected from
-          below or above, and falling back or holding; once in a fight,
-          only falling back or holding. Each change is logged to the side
-          and journaled.
-        - Not yet: the tab in the debrief; the plans inside under an order
-          (OPORD mode keeps the defaults); a fight seen by a side with no
-          men in it.
+        2026-10-20; urban-design.md, *Two modes, one resolver*). Not built
+        yet; it goes with the UX/UI pass.
       - **The plans inside, unless otherwise planned** (✅ the author,
         2026-10-20): the attacker goes in by the front door with a grenade
         into each room, in teams of four, and the defender spreads one man
@@ -6240,8 +6205,6 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed 2026-12-31, for the author's rulings, nothing built** (the
-   author: "Design first"): [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived
    from them (rules decision 15), Naismith's climb cost in movement, the true
