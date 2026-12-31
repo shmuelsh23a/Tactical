@@ -5,6 +5,7 @@ import { Rng } from "../rng.js";
 import { CELL_KIND, type FloorPlan } from "./floorPlan.js";
 import { generateTunnelPlan } from "./tunnel.js";
 import { InteriorFight, defaultDefence } from "./resolver.js";
+import { CLOSE_QUARTERS } from "../data/interior.js";
 
 const { outside: OUTSIDE, floor: FLOOR, door: DOOR } = CELL_KIND;
 
@@ -270,6 +271,46 @@ describe("darkness, blast and traps below (decision 137, step 4)", () => {
     expect(firstShots({ optics: "nightVision", lamp: "none" }, none)).toEqual([]); // night vision with no source: nothing to see by
     expect(firstShots({ optics: "none", lamp: "white" }, none)).toEqual(["a1", "d1"]); // the white light shows its carrier too
     expect(firstShots(none, none)).toEqual([]);
+  });
+
+  /** Every shot misses: who sees whom, not who is hit (a man hit loses his aim). */
+  class Miss extends Rng {
+    override chance(): boolean {
+      return false;
+    }
+  }
+
+  it("shows a man by his muzzle flash, from the second after he fires and only while he fires (TC 3-21.98, B-720)", () => {
+    const none: Kit = { optics: "none", lamp: "none" };
+    const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams: [["a1"]] }, defence: [{ id: "d1", storey: 0, cell: at(30), prepared: false }], kit: { BLUE: { optics: "nightVision", lamp: "infrared" }, RED: none } }, new Miss(1));
+    fight.keepFrames = true;
+    const a1 = fight.soldiers.find((m) => m.id === "a1")!, d1 = fight.soldiers.find((m) => m.id === "d1")!;
+    Object.assign(a1, { cell: at(15), waiting: false });
+    a1.aim = { target: "d1", since: -10 };
+    d1.aim = { target: "a1", since: -10 };
+    const inside = fight as unknown as Inside & { second: number; shotsNow: unknown[] };
+    const second = () => {
+      inside.shotsNow = [];
+      inside.fire();
+      const from = fight.frame().shots.map((s) => s.from).sort();
+      inside.second += 1;
+      return from;
+    };
+    // 15 m off in the dark, d1 sees nothing, until a1's fire shows where he is: from the next second, not the same
+    // one, and then he must still take aim at him.
+    expect(second()).toEqual(["a1"]);
+    const after = Array.from({ length: CLOSE_QUARTERS.reactionSeconds + 1 }, second);
+    expect(after.at(-1)).toEqual(["a1", "d1"]);
+    expect(after.slice(0, -1).every((from) => !from.includes("d1"))).toBe(true);
+    // A second without firing, and he is in the dark again.
+    a1.out = true;
+    second();
+    a1.out = false;
+    a1.aim = undefined;
+    a1.cell = at(2); // 28 m off: past his own infrared, so he has nothing to fire at
+    expect(second()).toEqual([]);
+    // Whichever side fires first, the flash shows from the next second: the order of the men decides nothing.
+    expect(firstShots({ optics: "none", lamp: "none" }, { optics: "nightVision", lamp: "infrared" })).toEqual(["d1"]);
   });
 
   it("runs a blast along the passage to both sides, a hit close in and a stun farther (question 9)", () => {

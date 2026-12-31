@@ -6028,7 +6028,9 @@ on the stated reasoning, still awaiting the author's word.
     the men below a turn late; and on the screen (step 5b): a scenario
     with a tunnel (`yokneamTunnel`), the portals drawn on the map, the
     buttons to clear and to seal, the defender's charges laid as traps
-    at the portals and junctions, and a side shut in below beaten. Two points of ours (⚠️) in step 4 are
+    at the portals and junctions, and a side shut in below beaten. A man
+    firing below is shown by his muzzle flash for the second after (TC
+    3-21.98, B-720), found missing by the 5b review. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
