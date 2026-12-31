@@ -1,0 +1,593 @@
+# Underground and trenches: the design (2026-12-31)
+
+The roadmap's *Underground infrastructure* (README backlog 5: "tunnels,
+bunkers, subterranean movement & detection") and urban-design.md's *Order
+of work* step 6, *Trenches and tunnels*. **Nothing here is built.** The
+author asked on 2026-12-31 for **a design first**: doctrine, then the
+questions for his rulings, then code, the way the urban work began. Every
+figure and every choice not quoted from doctrine is marked ⚠️ ours. The
+quotes were found by text search in the corpus (`tools/doctrine.py`,
+release 20261009-211022). Where a citation has no paragraph number, it gives
+the table or drill step, as urban-doctrine.md does.
+
+Manuals used: ATP 3-21.51 (2019) *Subterranean Operations* (the main one);
+ATTP 3-06.11 (2011), Section VII *Subterranean Operations*; ATP 3-06.11
+(2024); ATP 3-06 (2022); ATP 3-21.71 (2024), Appendix C, for the trench and
+bunker drills; ATP 3-21.8 (2024) and ATP 3-21.10 (2026) for a line each.
+
+## The rulings so far
+
+- ✅ **Decision 96** (the author, 2026-10-15): "Fighting in closed terrain
+  (trenches, houses, under ground) should be simulated to the soldier
+  level … in a manner similar to 'Door Kickers 2'". At squad and platoon
+  the player goes "into a separate screen when the force is going into a
+  house/trench"; at company and above the system calculates it "without
+  generating the graphics".
+- ✅ **Design first** (the author, 2026-12-31): underground is designed
+  from doctrine, with the questions for him, before any code.
+
+His follow-up answers of 2026-10-15 (plans randomised, the commander only
+plans, the defender the same, inside and outside coupled) were given about
+houses. ⚠️ Ours: that they hold underground too. This design assumes so,
+and question 1 below asks about the first of them.
+
+## What doctrine says
+
+### Kinds of subterranean space
+
+ATP 3-21.51 sorts every space below ground into three categories (Table
+1-1, pdf p. 21):
+
+| Category | Subcategories | Examples |
+|---|---|---|
+| 1. Tunnels, caves and natural cavities | rudimentary ("Lack of shoring"), sophisticated ("Shoring; basic amenities") | hand-dug tactical tunnels, caves |
+| 2. Urban subsurface systems | substructures, civil works | "Basements, parking garages"; "Subways, sewers, aqueducts" |
+| 3. Underground facilities (military) | shallow (< 20 m overburden), deep (> 20 m) | "Silos, bunkers"; "Military bases" |
+
+- A system mixes them: "a rudimentary tunnel may utilize a natural cave
+  opening … which may lead to a deep underground facility" (para 1-49).
+- Nonstate threats "are limited in their capability to build underground
+  facilities (category 3). They can repurpose" categories 1 and 2: "Taliban
+  caves in Afghanistan, Hezbollah tunnels, and fortified urban areas
+  controlled by Hamas" (para 2-6).
+- A bunker is a fighting work, not a shelter: "The purposes of military
+  bunkers fall under the operations category", which includes a
+  "reinforced defensive network of bunkers, tunnels, and fighting
+  positions" (para 1-3). "Basement bunkers" are a shallow underground
+  facility (para 1-48).
+- Terms (Table 1-2): a **tunnel** is "open to the surface at both ends"; a
+  **drift** "does not open to the surface on both ends"; a **portal** is
+  "the mouth of a cave or tunnel"; a **shaft** is "often vertical".
+- **Mobility** is labelled by size (para 1-41): *restricted*, where
+  "Soldiers may need to crawl or walk single file"; *semi-restricted*, "one
+  or two abreast … similar in size to those found in buildings"; and
+  *unrestricted*, "wider than two Soldiers abreast with tactical spacing".
+- In towns: basements, garages, subways, utility tunnels, sewers and storm
+  drains (ATP 3-06.11 (2024), para 1-35). "Sanitary sewers … are normally
+  too small for troop movement"; storm sewers "are often large enough"
+  (ATTP 3-06.11 (2011), para 7-220). Subways may be cleared "in the same
+  manners as in hallways" (para 7-222). Basements "may contain entrances
+  to tunnels" (para 5-97).
+
+### Doctrine's first answer: stay out
+
+- "As a general premise, U.S. forces should avoid entering and operating
+  in subterranean environments when possible" (ATP 3-21.51, para 3-1).
+  "Attackers should avoid entering subterranean areas unless necessary,
+  preferring to instead to seal, guard, or otherwise bypass entrances;
+  however, they will likely have to clear them eventually" (ATP 3-06.11,
+  para 3-21).
+- The commander has five options to mitigate a facility: "Bypass.
+  Neutralize. Control. Contain. Clear." (ATP 3-21.51, para 3-40). Figure
+  3-2 ranks them by time and combat power, from bypass (low) to clear
+  (maximum).
+  - **Bypass**: report the portal and go on (paras 4-8, 4-23).
+  - **Neutralize**: "overwatch and blocking positions on all known portals"
+    (para 4-24).
+  - **Control**: elements around each portal, to seize or secure it
+    (para 4-25).
+  - **Contain**: a security element holds the cordon while a sealing
+    element "uses explosives to collapse the portal, engineer support to
+    block the entrances with earthen material, or welding equipment"
+    (paras 4-26 to 4-28).
+  - **Clear**: "the most time and resource intensive of the five options"
+    (para 4-30).
+- Before a breach comes a **tactical call out**: "The preferred method is
+  always enemy capitulation" (para 4-102). Sealing portals and ventilation
+  shafts "may force the occupants of the facility to leave or surrender"
+  (para 4-104).
+
+### Finding them
+
+- First contact is by fire or by sight of "entry portals or ventilation
+  shafts". A unit near one should "always assume they are in visual contact
+  with the facility" (para 4-17). Well-camouflaged portals "may go
+  undetected until they initiate contact with the unit's main body" (para
+  3-34).
+- Indicators of a portal: worn handholds on trees, small trails, cut trees,
+  "Air holes. Smoke. Mechanical sounds from generators. Dead or discolored
+  vegetation. Soil discoloration. Ventilation shafts" (para 4-19). In
+  towns: "Sewer, storm drain, or utility grates or manhole covers", and
+  "Enemy contact where the enemy withdraws without decisive engagement"
+  (ATTP 3-06.11, para 7-218).
+- "The key to finding a tunnel system is through terrain analysis and a
+  physical ground search of every square meter of an area" (same para).
+- The enemy hides them: small tunnels may start "inside existing
+  buildings"; portals are built over or netted. "Units should always assume
+  that without control of the subterranean environment the enemy has
+  freedom of maneuver" (ATP 3-21.51, para 1-35). Enemy may "emerge from
+  previously undiscovered or hastily developed portals" (para 4-2), and a
+  reserve "rarely" acts if it "would reveal the location of subterranean
+  portals" (para 2-13).
+
+### Isolating and entering
+
+- "Soldiers must first fight and win the surface battle before preparing
+  to enter". The patrol "should locate other entrances and exits prior to
+  entering … covering potential enemy escape routes", but "should avoid
+  entering … from multiple locations to avoid potential for fratricide"
+  (para 5-2).
+- An outer cordon of blocking positions covers every "portal, ventilation
+  shaft, or other terrain" (para 4-90). An inner cordon isolates the point
+  of breach (para 4-101). "Ensure all known entry portals, ventilation
+  shafts, and possible escape routes are covered" (para 4-106).
+- The point of breach is "the most lightly defended or the easiest to
+  access", usually a personnel portal (para 4-114). Breaching is
+  "mechanical, ballistic, thermal, or explosive" (para 4-117). "Explosive
+  breaching is the least preferred method in a subterranean facility"
+  (para 6-70). Nothing is placed "directly outside of, or on the axis of,
+  the planned breach site" (para 4-113).
+- Inside the portal: "The clearing force enters and establishes a foothold.
+  Once the entry portal is open, air quality must be determined" (para
+  5-5). The older manual gives figures: wait 15 minutes with the manhole
+  open, the point man goes down on a safety line and stays 10 minutes
+  before the rest follow (ATTP 3-06.11, para 7-241).
+- After the foothold, "the company commander should take a tactical pause
+  and assess the situation" (ATP 3-21.51, para 4-124).
+
+### Clearing and holding
+
+- Inside, the force meets "Tunnels, drifts, and rooms of varying size";
+  "Intersections of various types"; "Interior obstacles that require
+  breaching"; and "Reaching the limit of clearing force capacity" (para
+  4-126). In tunnels and rooms "they execute the appropriate battle drill
+  for the given situation" (para 4-132).
+- **Never alone.** "No Soldier should move through a passageway alone"
+  (para 5-1). If the lead carries a shield, "A number two Soldier … is the
+  primary shooter" (para 5-8). "The second Soldier in the element
+  coordinates movement", and automatic weapons are "weapons tight" (para
+  5-17).
+- **Spacing** (ATTP 3-06.11, para 7-242): "the point man moves about 10
+  meters in front of the team leader. Other squad members maintain 5-meter
+  intervals."
+- **Halts at corners.** "never stop in a long straight stretch of the
+  passageway. Move to a turn or corner to conduct halts" (ATP 3-21.51,
+  para 5-26).
+- **Intersections.** "The clearing force should only clear one direction
+  at a time, while the control points secure the remaining passageways",
+  and abandons a control point only "if the entire element has to
+  evacuate" (para 4-133). "At least a two Soldier team" holds each (para
+  5-19); a branch left behind gets "two Soldiers, an automatic weapon, and
+  an air quality monitor at a minimum" (para 5-25).
+- **Levels.** Stairs, ramps and shafts are key terrain; at a minimum a
+  security element at each, or "they clear each level independently prior
+  to entry into a stairwell" (para 4-140).
+- **Contact.** The leader decides "to stay in position (attack by fire),
+  assault, or break contact"; "they should only consider assault if they
+  have no choice or if the enemy force is small" (para 5-30). The assault
+  needs the squad to be "numerically superior" (para 5-35). Break contact
+  is bounding back with the shields kept between (para 5-36).
+- **Principles**: "Surprise. Speed. Controlled violence of action" (para
+  5-31). "Surprise is harder to attain when facing an alert, prepared, and
+  well-trained enemy" (para 5-32).
+- **Limits.** "It is easy for a unit to underestimate how many rooms and
+  corridors exist and become over-extended" (para 1-30). The leader may
+  "withdraw to the portal entrance and request additional enablers" (para
+  5-22). One technique against fratricide is "breach and hold versus
+  breach and clear" (para 5-7).
+- **Contingencies**: a fire, "evacuating forces from the immediate area"
+  (para 4-152); a collapse (para 4-153).
+- **Marking**: the rear security marks the route out; the unit relays
+  "distance traveled, azimuth, and approximate incline or decline for every
+  leg" (para 5-27).
+
+### The dangers
+
+- **Air.** "Environmental and atmospheric considerations are the most
+  complex and dynamic of the five categories and pose the greatest hazard"
+  (para 1-11). "Firing of ammunition in a confined space immediately
+  increases carbon monoxide content and can achieve incapacitating effect"
+  (para 6-106). Below 9 percent oxygen, "Personnel become unconscious"
+  (pdf p. 15).
+- **Darkness.** "night vision equipment, which intensifies ambient light,
+  cannot 'see' in no-light conditions" (para 1-32). "Soldiers can use
+  thermal imagers in complete darkness" (para 6-99). In a tunnel, "use an
+  infrared source or white light" (ATTP 3-06.11, para 7-234). Obscurants
+  "tend to persist for much longer" (ATP 3-21.51, para 1-19).
+- **Overpressure.** It is "significantly higher than when on the surface …
+  Shock waves reverberate, combine, and cancel" (para 1-17). It "travel[s]
+  along walls and around corners" (pdf p. 175). Blast waves are "neither
+  absorbed nor attenuated by the environment" (para A-4). Figure 3-12
+  shows one breach in a 10 ft by 10 ft tunnel against the open, read 83 m
+  away: about 145 psi in the tunnel and 10 psi in the open. Its thresholds
+  are "> 60 psi = Lethal", "45 psi = 99% chance of eardrum rupture", "15
+  psi = Possible lung damage". ⚠ The figure's title says 73 psi is lethal,
+  its legend says 60: these are values read off a chart, so check them
+  against the PDF first.
+- **Grenades.** "Tightly control the use of hand grenades, grenade
+  launchers, and other explosives" (para 5-30). Leaders can replace
+  fragmentation grenades with stun grenades, but "the use of these
+  grenades still causes over pressure injuries" (para 6-106). Concussion and fragmentation grenades
+  "could, if used excessively, collapse the tunnel" (ATTP 3-06.11, para
+  7-235). "Employ small-arms weapons as the main weapon system in tunnels
+  and sewers" (para 7-225). Passages amplify "the effect of munitions,
+  such as grenades" (para 7-224).
+- **Ricochet.** Keep off the walls and avoid prone positions (ATP 3-21.51,
+  para 5-30); "Bullets can ricochet multiple times" (para 6-106).
+- **Communications.** Radios do "not function effectively in subterranean
+  environments" (para 6-91). Mesh radios can "hop" eleven times (para
+  6-93); otherwise runners (para 6-94) or wire as a tag line (ATTP
+  3-06.11, para 7-237).
+- **Booby traps** are placed "near openings and hallway junctions" (ATP
+  3-21.51, para 5-14), and portals get "military grade munitions and land
+  mines" (para 5-15). Standing water hides mines (ATTP 3-06.11, para
+  7-228).
+- **The enemy's advantage.** The structure lets him "Canalize and control
+  movement … Delay and degrade … Maintain observation" (ATP 3-21.51, para
+  2-25). His engagement areas use "Sharp turns that limit visibility"
+  (para 2-27). In a medium passage, "one defender can hold off a much
+  larger force" (para 5-12). He "may have the advantage of marked routes
+  and detailed reconnaissance" and "typically has the element of surprise"
+  (ATTP 3-06.11, para 7-227). Obstacles at tunnel intersections "turn the
+  subterranean passages into a deadly maze" (para 7-223; ATP 3-06.11, para
+  4-85). Yet passages are "more a disadvantage to the defender than the
+  attacker", who forces him "to fight on two levels" (ATTP 3-06.11, paras
+  7-216, 7-215).
+- **Movement under the map.** Subterranean areas "Facilitate troop
+  movement that is undetectable from the surface", to attack "from
+  unexpected locations" or "withdraw safely" (ATP 3-06.11, para 1-35).
+  "Connected passageways allow threat forces to withdraw, infiltrate, or
+  conduct attacks against friendly communication elements and sustainment
+  forces" (ATP 3-21.51, para 2-9).
+- **The men.** "isolation, entrapment, and claustrophobia" (para 1-28).
+  "Many personnel are unsuited for operations below ground" (ATTP 3-06.11,
+  para 7-239).
+
+### How the drill differs from clearing a room
+
+| | Enter and Clear a Room (built) | Underground (doctrine) |
+|---|---|---|
+| Where | rooms behind doors | passages, drifts, chambers, junctions |
+| The team | four in a stack, two corners each side (ATP 3-06.11, paras C-66, C-67) | single file or two abreast by size (ATP 3-21.51, paras 5-10 to 5-13); shield first, #2 shoots (para 5-8) |
+| Grenades | one into each room, the author's default | "Tightly control[led]" (para 5-30); stun instead (para 6-106) |
+| Behind | the cleared rooms are held ground | a control point of two at each junction, one direction at a time (paras 4-133, 5-19) |
+| Pace | brisk, room by room | methodical, halts at corners (para 5-26), air tested first (para 5-5) |
+| Weapons | rifles and grenades | small arms the main weapon (ATTP 3-06.11, para 7-225); a pistol in small passages (ATP 3-21.51, para 5-10); a handgun each (para 6-105) |
+
+The big passages are the house drill: "units may use standard close
+quarters battle style maneuvering, clearing hallways and rooms the same as
+they would buildings on the surface" (para 5-13). The small ones are the
+opposite: Soldiers go in "only as the last resort", after call outs, dogs,
+"pyro-technics, hand grenades, and other explosives" (para 5-11).
+
+### Equipment
+
+Thermal and enhanced night vision for the clearing team (paras 6-99,
+6-100); weapon lights with infrared (para 6-102); suppressors (para
+6-103); infrared pointers, which also find tripwires (paras 5-16, 6-104);
+ballistic shields, which "only provide temporary protection" (the
+warning at pdf p. 148; para 6-107); robots for reconnaissance and air tests (paras 4-128 to
+4-131); dogs, whose senses confined spaces "may overwhelm" (para 6-29);
+oxygen and CBRN sensors with the lead element (para 5-37); safety and tag
+lines (ATTP 3-06.11, paras 7-237, 7-238).
+
+### Trenches and bunkers
+
+- **Enter a Trench to Secure a Foothold – Platoon** (07-PLT-D9510, battle
+  drill 7 in ATP 3-21.8 (2024), app. E). Its steps are in ATP 3-21.71
+  (2024), app. C:
+  - the platoon leader selects the entry point and a covered route (step 3);
+  - indirect fire, a base-of-fire squad and smoke cover it (step 4);
+  - one team suppresses while the assault team breaches the wire (step 5a);
+  - two Soldiers lie "parallel to the trench on their backs", shout "FRAG
+    OUT", throw two grenades in, and "roll into the trench, landing on
+    their feet, back-to-back" (step 5b);
+  - they "move in opposite directions down the trench firing three-round
+    bursts clearing to the first corner or intersection" (step 5b), and the
+    team clears "to the first trench junction and announces, CLEAR" (step
+    5d);
+  - "NEXT TEAM IN" widens the foothold (step 6), then the platoon goes on
+    "as part of the platoon actions to clear a trench line" (step 7).
+- "The assault force normally moves within the enemy's trenches to avoid
+  exposure to enemy fire" (ATP 3-21.10 (2026), para 2-179). Positions "are
+  connected by tunnels and trenches" (ATP 3-21.8 (2024), para 5-225).
+- **Knock Out a Bunker – Squad** (07-SQD-D9406, battle drill 5 in ATP
+  3-21.8, app. E; its steps in ATP 3-21.71, app. C): one
+  team supports by fire, the other works to "a blind spot". One Soldier
+  covers the exit; the other "announces, FRAG OUT, and throws a grenade
+  through an aperture". After it detonates, "the first Soldier covering the
+  exit enters first and the team clears the bunker" (step 6). A unit in
+  contact with a facility's surface defences runs this drill (ATP 3-21.51,
+  para 3-35).
+- Shallow underground facilities come "in conjunction with supporting
+  trenches, bunkers, and hardened artillery sites" (para 2-17).
+
+## How it fits the engine
+
+### What it reuses
+
+- **A grid of its own, the same shape.** `FloorPlan` (floorPlan.ts) is
+  cells (`CELL_KIND`: outside, floor, wall, window, door, stair) on a grid
+  laid on the map by `origin` and `axis`, storey by storey, with `roomOf`
+  and `rooms` from a flood fill bounded by doors. A tunnel can be the same
+  data: passage and chamber cells are floor, the rock is wall, portals are
+  `outsideDoors`, a shaft or ramp is stair. Then `InteriorFight`,
+  `FightFrame`, `FightTape` and the screen read it unchanged.
+- **The tick loop.** `InteriorFight.tick()` runs a second at a time: those
+  who break give way, each team's `drill`, the trails, the posts, the
+  defenders' `fallBack`, `fire`, `judge`. `InteriorBattles.resolveTurn`
+  runs 60 of them as the turn closes. Underground needs no other clock.
+- **Fire and wounds.** `sees()` (walls block), `fire()` with
+  `CLOSE_QUARTERS.hitBySecond`, `woundSoldier()` with decision 26's d10,
+  stuns, caught unready (decision 85), and morale's break (decision 103).
+- **Plans as data.** `InteriorPlan` (decision 101) and `AttackPlan`. An
+  underground plan adds fields; it does not need a new path to the game.
+- **Holding behind.** `InteriorSoldier.post` (drill audit, I1) already
+  leaves a man to secure a cleared room's way to ground not cleared. That
+  is the start of doctrine's control point.
+- **The coupling.** `InteriorBattles` caches a plan per building
+  (`plan()`), takes a force in by an assault order (`goIn`), starts and
+  joins fights, writes wounds back (`writeBack`), and exchanges contacts. A
+  portal is a door on the map, as `frontDoor()` is.
+- **The rules of the engine.** A plan seeded on its own stream, as
+  `floorPlanSeed` is (`unitSeed(gameSeed, "floorplan:" + id)`); never
+  `game.rng`, `Math.random` or `Date.now`; DOM-free; basic arithmetic only,
+  which `eslint.config.js` already enforces under `src/engine/interior/`.
+
+### What is new
+
+- **A generator for a passage network.** `generateFloorPlan` takes a
+  `MapObject` of kind building with a polygon footprint, and throws for
+  anything else. A tunnel is not on OpenStreetMap: urban-design.md already
+  says "a scenario spec draws them". Something builds a `FloorPlan` from a
+  network of points, widths and chambers.
+- **Rooms out of passages.** The resolver's room is what a man reaches
+  without passing a door. A tunnel with no doors is one room, so a team
+  would "clear" the whole network as one. The plan must cut it into
+  segments at junctions and turns, or the resolver must learn passages.
+- **A passage drill.** `pick`, `stack`, `enter` and `pointsOfDomination`
+  are made for a room with corners. A 1 m passage has none. New: move in
+  file at doctrine's intervals, the lead and #2 forward, halt at a turn,
+  leave two at a junction, clear one branch at a time.
+- **Sight with light.** `sees()` is line of sight with no range. In the
+  dark, sight depends on the man's night vision and lights, so cells need
+  a light level and men a sight range.
+- **Blast along a passage.** `grenade()` rolls only for the enemy in the
+  team's room, at the document's 30% × `ENCLOSED_BLAST_FACTOR` (2.5, ⚠️
+  ours, decision 77). Underground the wave travels the passage and round
+  corners and finds men of both sides. Charges and breaches (decision 124)
+  get the same.
+- **Portals on the map.** `MapObject` has no portal kind and `Terrain` no
+  tunnel. A portal is a point a force reaches, sees or does not see, and
+  finds. The engine has a finding rule: a concealed charge within 20 m at
+  the document's 30% at a walk and 5% at a run (concealment.ts,
+  `floorIsConcealedChargeChance`). Decision 86 already waits on this:
+  "Tunnel entrances wait for underground warfare (backlog 5)".
+- **A force under the map**, if question 5 rules it in: a force in a
+  tunnel is on no map point, so nobody sees it, until it comes out of
+  another portal.
+- **Trenches open to the sky.** A trench grid has no roof. Every cell can
+  be fired into from outside and seen into from above it. That is decision
+  98's window coupling, along the whole length.
+
+## What it has to settle
+
+Each question is one choice. Our recommendation comes first.
+
+1. **Where tunnels come from.**
+   (a) Drawn in the scenario spec only.
+   (b) Generated from the game's seed.
+   (c) Both: the spec draws the portals and the route, and the generator
+   fills in widths, chambers and turns from the seed.
+   *We recommend (a) for the first slice and (c) after it.* Nothing on the
+   map says where a tunnel runs, and doctrine's tunnels are built for a
+   purpose (para 1-3). A seed alone would put them anywhere. ⚠️ ours.
+
+2. **Which kind first.**
+   (a) A category 1 tactical tunnel: dug, semi-restricted, with chambers
+   (Hezbollah, Hamas, Cu Chi).
+   (b) Category 2: a basement and sewers in Yokneam.
+   (c) Category 3: an underground facility with blast doors.
+   *We recommend (a).* It tests the passage drill, and nonstate threats use
+   categories 1 and 2 (para 2-6). (c) needs blast doors and engineers the
+   game does not have (paras 1-40, 4-122).
+
+3. **What a side knows of a portal it has not found.**
+   (a) Every portal is known to both sides.
+   (b) A side knows its own portals; the other side knows none until found.
+   (c) As (b), and the scenario may mark some as known from intelligence.
+   *We recommend (c).* A manhole is in plain sight (ATTP 3-06.11, para
+   7-218), and a dug portal is hidden (para 1-35).
+
+4. **How a portal is found.**
+   (a) By the concealed charge's rule: within 20 m, 30% at a walk, 5% at a
+   run, and better for a scout.
+   (b) Only when the enemy comes out of it or fires from it.
+   (c) Both.
+   *We recommend (c).* Doctrine names both ways (paras 3-34, 4-17). The
+   figures are the document's, for a charge; using them for a portal is ⚠️
+   ours. A portal found raises the finder's readiness (decision 86).
+
+5. **Movement under the map.**
+   (a) None: a tunnel is a place fought where it is.
+   (b) A tunnel that joins two portals carries a force between them, unseen,
+   at a walking pace.
+   (c) As (b), and only through portals and passages its side knows.
+   *We recommend (c).* Unseen movement is doctrine's main threat (ATP
+   3-06.11, para 1-35; ATP 3-21.51, para 2-9). The defender knows his own
+   network; an attacker uses only the passages he has cleared. The pace is
+   ⚠️ ours.
+
+6. **What sends a force in.**
+   (a) As a house: only an assault on an enemy force inside.
+   (b) Also an order to clear a tunnel whose occupants are unknown.
+   *We recommend (b).* A house's defender is seen at its windows. A
+   tunnel's enemy is usually not seen at all, and doctrine clears without
+   knowing who is there (para 5-7: "The size and scope of the underground
+   facility is unknown upon entry"). (c) of question 5 also needs a way in
+   without a fight.
+
+7. **The orders short of clearing.**
+   (a) None new: overwatch of a portal is an ordinary position.
+   (b) A "seal" order: a force at the portal with explosives or tools seals
+   it after a time.
+   (c) As (b), plus a call out before going in.
+   *We recommend (b).* Containment is doctrine's next-to-last option (para
+   4-26), and it costs no fight inside. A call out waits: the game's
+   surrender inside follows a break (decision 103), not an offer. The
+   sealing time is ⚠️ ours.
+
+8. **Darkness.**
+   (a) Ignored: men see as far as the walls let them.
+   (b) A sight range per man, by his equipment: thermal or enhanced night
+   vision sees in the dark; night vision without a light source does not;
+   a white light shows the man who carries it.
+   *We recommend (b).* Doctrine makes it the clearing team's need (paras
+   6-99 to 6-102). Every range is ⚠️ ours.
+
+9. **Grenades and overpressure.**
+   (a) As in a house: a grenade into each space by default.
+   (b) No fragmentation grenades underground unless the plan asks for them;
+   when used, the blast runs along the passage and finds both sides.
+   (c) As (b), and stun grenades as the default.
+   *We recommend (b).* Doctrine says to control them tightly (para 5-30),
+   and the game has no stun grenade. The house's default is the author's;
+   underground it is a new default for him to rule. The factor is ⚠️ ours.
+
+10. **Air, fire and collapse.**
+    (a) Not modelled.
+    (b) Modelled as events: firing raises a passage's bad air until a team
+    halts; a collapse cuts a passage.
+    *We recommend (a) for now.* Doctrine ranks air first (para 1-11), but
+    nothing to measure it against is in the corpus, and the figures would
+    all be ours.
+
+11. **Booby traps at portals and junctions.**
+    (a) None.
+    (b) The defender's plan places the charges he has, as on the map, at
+    portals and junctions inside, found at the same rule.
+    *We recommend (b).* That is where doctrine puts them (para 5-14), and
+    the engine already has charges and finding them.
+
+12. **Orders to men below.**
+    (a) As in a house: a plan may change every turn.
+    (b) A change reaches men below one turn late.
+    (c) No change after entry until they come out.
+    *We recommend (b).* Radios fail below (para 6-91) and runners take time
+    (para 6-94). The turn's delay is ⚠️ ours.
+
+13. **Bunkers.**
+    (a) A building kind: a small house of one room, its loopholes windows
+    (decision 98), fought by Knock Out a Bunker.
+    (b) A tunnel kind: a chamber at a portal.
+    (c) Both: a bunker above ground is (a), a buried one (b).
+    *We recommend (c).* Doctrine has both (paras 1-3, 1-48).
+
+14. **Trenches.**
+    (a) Cover on the map only, as a force dug in is today.
+    (b) Always their own grid, fought by Enter a Trench.
+    (c) The map until a force assaults into one, then its own grid, as a
+    house is.
+    *We recommend (c).* It keeps the map's fire on a trench as it is, and
+    gives the drill where doctrine has one. The trench drill ends at the
+    foothold; clearing past it would be ⚠️ ours.
+
+15. **Basements.**
+    (a) None.
+    (b) A storey below the ground floor in a house's random plan.
+    (c) A basement only where a tunnel joins the house.
+    *We recommend (c).* A basement on its own adds a storey and nothing
+    else. A tunnel's way into a house is what matters (ATTP 3-06.11, para
+    5-97; ATP 3-06.11, para C-29).
+
+16. **The screen.** The house tab being built (`InteriorView.tsx`, with
+    `shownSeconds` in `src/app/interiorView.ts`) draws every storey of the
+    plan side by side, whole, with a playback a second at a time.
+    (a) A tunnel is one more "storey" on the tab of the house it starts in.
+    (b) A tab of its own, the same component, with the map's zoom and pan
+    (`mapZoom.ts`), because a tunnel is long and thin.
+    (c) Drawn on the map itself, where it runs, as a layer.
+    *We recommend (b), with (a) for a basement.* A 300 m tunnel at the
+    plan's 0.5 m cells is 600 cells long. Drawn whole beside a house's
+    storeys, it would be a line. ⚠️ ours.
+
+## Order of work
+
+Each step is built, measured and reviewed before the next. Steps 2 onwards
+wait for the author's answers.
+
+1. **A throwaway prototype.** Draw one tunnel by hand: 200 m, a few turns,
+   two junctions, three chambers, two portals ⚠️ ours. Rasterise it into a
+   `FloorPlan`, and run the existing `InteriorFight` on it unchanged, with
+   4 to 8 a side. Measure the cost of a turn, and list what the house drill
+   does wrong there. We expect it to take the network for one room, stack
+   in a 1 m passage and look for corners. Nothing of it is kept.
+2. **The tunnel as data.** A `tunnels` entry in the scenario spec
+   (`tools/make-scenario.py`), built into a `FloorPlan` on its own seeded
+   stream, cut into segments at junctions and turns. Pinned by a golden
+   hash; covered by the plain-arithmetic lint.
+3. **The passage drill.** Files at doctrine's intervals, the lead and #2,
+   halts at turns, a control point of two at each junction, one branch at a
+   time. Measured against doctrine: a defender in a passage costs far more
+   than one in a room (para 5-12); a team over-extends when it runs out of
+   men for control points (para 1-30).
+4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
+   who fires first; a grenade costs the thrower's side too.
+5. **The coupling.** Portals on the map, hidden or known, found by the
+   rule chosen; an assault or an order to clear goes in; seal. Measured on
+   a scenario with one tunnel.
+6. **Movement under the map** (question 5), if ruled in. Measured: what an
+   unseen way round does to a defence.
+7. **The screen** for a tunnel (question 16).
+8. **Bunkers** (question 13) and **basements** (question 15).
+9. **Trenches** (question 14): the trench grid and Enter a Trench.
+
+## Cost and determinism
+
+**Cost** (an estimate to prove, ⚠️ ours):
+- A 200 m tunnel, 1–2 m wide, at 0.5 m cells is about 1,600 floor cells,
+  about the size of a two-storey house (urban-design.md: about 800 a
+  storey).
+- Sight lines are longer down a straight passage, up to a few hundred
+  cells, and fewer, since turns break them.
+- A house cost 1.2–1.7 ms a turn (balance.md), so a tunnel should cost a
+  few ms.
+- **The trap is the grid's box.** A `FloorPlan` is a dense rectangle. A
+  winding 300 m network in a 300 m by 300 m box is 360,000 cells a storey,
+  nearly all rock: a `Uint8Array` and an `Int32Array` of that size, and
+  flood fills over all of it. Step 1 measures this. If it costs too much,
+  a tunnel is cut into local grids joined at their ends, or stored
+  sparsely.
+
+**Determinism** is as for the house: the generator on its own `unitSeed`
+stream, every draw in the fight from `Rng`, every plan journaled, and only
+basic arithmetic. Sight ranges compare squared distances, and anything
+more uses floorPlan.ts's own `squareRoot`.
+
+## Not found in the corpus
+
+- **No pace or time** for clearing a tunnel or a trench. The searches for
+  "per hour", "minutes" and "rate of" in ATP 3-21.51 found none. The one
+  figure near it is ATTP 3-06.11's 15 and 10 minutes at a manhole
+  (para 7-241).
+- **No steps past the foothold in a trench.** The drill ends with "the
+  platoon actions to clear a trench line", which ATP 3-21.71 names but
+  does not give.
+- **TC 3-21.76 (2025) has no trench or bunker drill text** in the corpus.
+  The text of both drills is ATP 3-21.71 (2024)'s.
+- **FM 3-34.170**, which ATTP 3-06.11 (para 7-217) sends the reader to
+  for "subterranean detection, reconnaissance, maneuver, and destruction",
+  is not in the corpus. Neither is FM 3-21.8.
+- **No hit or blast figures for a hand grenade in a tunnel.** Figure 3-12
+  is one breaching charge, as an example.
+- "Ground penetrating" radar: no hit.
