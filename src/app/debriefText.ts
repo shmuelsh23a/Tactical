@@ -6,6 +6,7 @@ import { GO_ASKED_EVERY, LOA_RANGE_M, type HoldRelease, type MeasureKind, type O
 import {
   ASSAULT_RANGE_M,
   turnsOfWork,
+  TUNNEL_REFUSAL,
   MAX_REGISTERED_TARGETS_PER_WEAPON,
   OBSERVATION_SECTOR,
   PREPARED_POSITION_REACH_M,
@@ -264,6 +265,27 @@ export function reasonHe(reason?: string): string {
       return "מרותק תחת אש — יכול רק לסגת";
     case "heads down":
       return "מרותק תחת אש — ראשים למטה, המטרה רחוקה מדי";
+    // …a tunnel (decision 137)
+    case TUNNEL_REFUSAL.below:
+      return "הכוח מתחת לקרקע — אינו נע על המפה";
+    case TUNNEL_REFUSAL.enemyBelow:
+      return "האויב מתחת לקרקע — יש לטהר את המנהרה";
+    case TUNNEL_REFUSAL.noPortal:
+      return "אין פיר כזה";
+    case TUNNEL_REFUSAL.unknownPortal:
+      return "הפיר אינו ידוע לנו";
+    case TUNNEL_REFUSAL.sealed:
+      return "הפיר אטום";
+    case TUNNEL_REFUSAL.ownTunnel:
+      return "המנהרה שלנו";
+    case TUNNEL_REFUSAL.tooFar:
+      return `רחוק מדי מהפיר (עד ${ASSAULT_RANGE_M}מ')`;
+    case TUNNEL_REFUSAL.notInfantry:
+      return "רק כוח רגלי יורד למנהרה";
+    case TUNNEL_REFUSAL.notPlayed:
+      return "במשחק זה אין קרב בשטח סגור";
+    case TUNNEL_REFUSAL.fightingBelow:
+      return "האויב כבר נלחם במנהרה";
     default:
       return reason ?? "לא ניתן לבצע";
   }

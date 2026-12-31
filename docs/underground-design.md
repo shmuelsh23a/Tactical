@@ -713,9 +713,12 @@ in order under his standing word.
      found by the enemy coming out or firing waits for step 6, since
      nobody comes up yet.
    - **Below** (`Unit.below`). Nothing on the map sees a man below, fires
-     at him, shells him or reaches him with a charge. He sees and fires at
-     nothing on it, and does not move on the map; movement under the map
-     is step 6. An assault on him is refused: his tunnel is cleared.
+     at him (small arms, explosive, covering fire), shells him, suppresses
+     him with a burst above or reaches him with a charge. He sees, watches
+     a fall of shot, fires, covers and throws smoke at nothing on it,
+     reaches no cache or bearer on it, and does not move on it; movement
+     under the map is step 6. An assault on him is refused: his tunnel is
+     cleared.
    - **Clearing** (question 6), `Game.clearTunnel(unit, portal)`. The
      unit must be infantry, in the combat phase, within the assault's 25 m
      of a portal its side knows, nobody has sealed, and its enemy's. It
@@ -723,12 +726,15 @@ in order under his standing word.
      whoever is below. With nobody below, it clears the tunnel passage by
      passage. Its side's other forces join by a portal. The fight goes by
      `tunnel:<id>` in the reports. The attackers come up their portal at
-     the end, and a defender who withdraws comes up the portal farthest
-     from them that is not sealed.
+     the end, or the nearest one not sealed since, and a defender who
+     withdraws comes up the portal farthest from them that is not sealed.
+     With every portal sealed, a force stays below. A game without closed
+     terrain (decision 96) refuses the order: nobody would fight below.
    - **Grenades** (question 9). Below, none unless the force's plan asks.
    - **A plan changed below** (question 12) reaches the men a turn late:
-     the defenders always, the attackers from their second turn below.
-     Going down, they take the plan they had on the surface.
+     the defenders always, an attacking force from its own second turn
+     below. Going down, a force takes the plan it had on the surface,
+     whether it went first or joined later.
    - **Sealing** (question 7), `Game.layCharge(unit, "seal", undefined,
      portal)`. Any infantry force can seal, with tools or explosives,
      spending no charge. The portal must be one it knows, within 25 m. It
@@ -739,8 +745,9 @@ in order under his standing word.
      digest.
 
    **5b, still to come:** a scenario with a tunnel, measured; the portals
-   and the two orders on the screen; the defender's charges at portals and
-   junctions as traps (question 11).
+   and the two orders on the screen; the fight below in the fight's tab
+   (until then a tunnel's tab is named as a house's and drawn empty); the
+   defender's charges at portals and junctions as traps (question 11).
 6. **Movement under the map** (question 5). Measured: what an
    unseen way round does to a defence.
 7. **The screen** for a tunnel (question 16).

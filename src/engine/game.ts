@@ -1154,7 +1154,7 @@ export class Game {
    */
   private collapseOn(o: MapObject): { unitId: string; casualties: number }[] {
     const crushed: { unitId: string; casualties: number }[] = [];
-    for (const u of this.units) {
+    for (const u of this.onSurface()) {
       if (u.kind === "vehicle" || distanceToFootprint(o.footprint, u.position) > OBJECT_COVER_REACH_M) continue;
       let casualties = 0;
       for (const s of u.soldiers ?? []) {
@@ -2828,6 +2828,7 @@ export class Game {
     return this.units.some(
       (u) =>
         u.side === side &&
+        !u.below &&
         canObserve(u) &&
         !u.surrendered &&
         !u.routing &&
@@ -2918,7 +2919,7 @@ export class Game {
         // Who it suppresses: those its blast reached, and since decision 63
         // everyone within its suppression reach (S1); a roof takes half (S3).
         const suppressed = this.suppressionReach
-          ? this.units.filter((u) => !u.neutralized && !u.surrendered && (reached.has(u.id) || roundSuppression(round.weapon, distance(u.position, round.dispersion.impact), this.checked) > 0))
+          ? this.onSurface().filter((u) => !u.neutralized && !u.surrendered && (reached.has(u.id) || roundSuppression(round.weapon, distance(u.position, round.dispersion.impact), this.checked) > 0))
           : this.units.filter((u) => reached.has(u.id));
         for (const unit of suppressed) {
           if (this.suppressionByChance) {
@@ -3458,6 +3459,8 @@ export class Game {
       return;
     }
     if (unit.neutralized) throw new Error("neutralised");
+    // Below ground it watches nothing on the map (decision 137).
+    if (unit.below) throw new Error(TUNNEL_REFUSAL.below);
     const moraleRefusal = this.moraleRefusal(unit);
     if (moraleRefusal) throw new Error(moraleRefusal);
     if (unit.firedThisTurn) throw new Error("already acted");
@@ -3495,7 +3498,8 @@ export class Game {
     trigger: CoveringFireResult["trigger"],
     from?: Point,
   ): CoveringFireResult[] {
-    if (this.reacting) return [];
+    // Nobody on the map sees a man below act, nor answers him (decision 137).
+    if (this.reacting || actor.below) return [];
     const taken: CoveringFireResult[] = [];
     const destination = { ...actor.position };
     this.reacting = true;
@@ -3504,7 +3508,7 @@ export class Game {
         const posture = coverer.covering;
         if (!posture) continue;
         if (coverer.side === actor.side) continue;
-        if (coverer.neutralized) continue;
+        if (coverer.neutralized || coverer.below) continue;
         if (this.moraleRefusal(coverer) || this.headsDownRefusal(coverer, actor)) continue;
         // A force the ground or another coverer has already put down is not
         // the target that set out: nobody spends a posture finishing it.
@@ -3987,7 +3991,7 @@ export class Game {
     this.requirePhase("combat");
     const attacker = this.getUnit(attackerId);
     const target = this.getUnit(targetId);
-    const moraleRefusal = this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
+    const moraleRefusal = this.belowRefusal(attacker, target) ?? this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
     // Through the windows nobody sees anybody (decision 98): a shot never taken draws no answer.
     const blind = this.throughWindows(attacker, target)?.seen === false ? NO_LINE_OF_SIGHT : undefined;
     // Who fires, where ammunition is counted (decision 127): a man with rounds,
@@ -4154,7 +4158,7 @@ export class Game {
     const collateral = (opts.collateralIds ?? []).map((id) => this.getUnit(id));
     const attacker = this.getUnit(attackerId);
     const target = this.getUnit(targetId);
-    const moraleRefusal = this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
+    const moraleRefusal = this.belowRefusal(attacker, target) ?? this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
     const blind = this.throughWindows(attacker, target)?.seen === false ? NO_LINE_OF_SIGHT : undefined;
     // Its 40 mm or its rockets, where they are counted (decision 127).
     const stockKey = this.ammunition && attacker.ammo ? squadStockKey(weaponKey) : undefined;
@@ -4280,7 +4284,7 @@ export class Game {
     const reached = new Set(caught.map((t) => t.unitId));
     const reaches = this.suppressionReach && LETHAL_AREA_M2[weaponKey] !== undefined;
     const scale = SUPPRESSION.explosive / SUPPRESSION.indirect;
-    for (const unit of this.units) {
+    for (const unit of this.onSurface()) {
       if (unit === target || unit.neutralized || unit.surrendered) continue;
       const amount = reached.has(unit.id)
         ? SUPPRESSION.explosive
@@ -4525,7 +4529,7 @@ export class Game {
     if (source !== "grenade" && source !== "rifleGrenade") return;
     const reach = source === "grenade" ? SMOKE_GRENADE_THROW_M : EXPLOSIVES.rifleGrenade!.toHitBands!.at(-1)!.maxRange;
     const fighting = (u: Unit) => (u.soldiers ?? []).filter((s) => !s.neutralized && s.morale?.state !== "broken").length;
-    const able = this.units.some(
+    const able = this.onSurface().some(
       (u) =>
         u.side === side &&
         (source === "grenade"
@@ -4983,7 +4987,8 @@ export class Game {
   private resupply(): AmmunitionReport[] {
     const reports: AmmunitionReport[] = [];
     const reach = RESUPPLY.reachM;
-    const standing = (u: Unit) => !u.neutralized && !u.surrendered;
+    // A man below ground reaches no cache on the map, nor a bearer on it (decision 137).
+    const standing = (u: Unit) => !u.neutralized && !u.surrendered && !u.below;
     for (const cache of [...this.caches]) {
       const near = (u: Unit) => standing(u) && distance(u.position, cache.position) <= reach;
       const own = this.units.find((u) => u.side === cache.side && near(u));
@@ -5004,7 +5009,7 @@ export class Game {
       cache.stock = { rounds: 0, grenades: 0, rifleGrenades: 0, rockets: 0 };
       reports.push({ kind: "cacheTaken", cacheId: cache.id, side: cache.side, position: { ...cache.position }, by: by.id });
     }
-    const quiet = new Set(this.units.filter((u) => tracksAmmunition(u) && !u.neutralized && this.quietTurn(u)).map((u) => u.id));
+    const quiet = new Set(this.onSurface().filter((u) => tracksAmmunition(u) && !u.neutralized && this.quietTurn(u)).map((u) => u.id));
     for (const u of this.units) {
       if (!quiet.has(u.id)) continue;
       if (shareOut(u)) reports.push({ kind: "sharedOut", unitId: u.id });
@@ -5088,7 +5093,7 @@ export class Game {
    */
   private fallsBack(unit: Unit, to: Point): boolean {
     const known = this.units.filter(
-      (u) => u.side !== unit.side && !u.neutralized && (!this.trackIntel || this.knows(unit.side, u.id)),
+      (u) => u.side !== unit.side && !u.neutralized && !u.below && (!this.trackIntel || this.knows(unit.side, u.id)),
     );
     if (known.length === 0) return true;
     const nearest = known.reduce((a, b) =>
@@ -5272,6 +5277,8 @@ export class Game {
    */
   clearTunnel(unitId: string, ref: PortalRef): void {
     this.requirePhase("combat");
+    // The fight below is closed terrain's (decision 96): without it, nobody would ever fight there.
+    if (!this.closedTerrain) throw new Error(TUNNEL_REFUSAL.notPlayed);
     const unit = this.getUnit(unitId);
     if (unit.kind !== "infantry") throw new Error(TUNNEL_REFUSAL.notInfantry);
     if (unit.neutralized) throw new Error(LAY_CHARGE_REFUSAL.neutralised);
@@ -5295,6 +5302,15 @@ export class Game {
     unit.firedThisTurn = true;
     this.interior.goBelow(unit, found.tunnel, ref.portalId);
     this.journal({ kind: "clearTunnel", unitId, tunnelId: ref.tunnelId, portalId: ref.portalId });
+  }
+
+  /**
+   * The ground between two forces (decision 137): a man below fires at
+   * nothing on the map, and nothing on it fires at him. Absent when neither
+   * is below.
+   */
+  private belowRefusal(attacker: Unit, target: Unit): string | undefined {
+    return attacker.below ? TUNNEL_REFUSAL.below : target.below ? TUNNEL_REFUSAL.enemyBelow : undefined;
   }
 
   /** An assault not made: nothing fired, nothing changed. */

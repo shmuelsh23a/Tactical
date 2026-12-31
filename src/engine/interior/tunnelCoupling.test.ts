@@ -7,6 +7,7 @@ import { PORTAL_SEAL } from "../data/engineering.js";
 import type { Tunnel } from "../terrain.js";
 import { PROTOTYPE_TUNNEL } from "./testTunnels.js";
 import { TUNNEL_REFUSAL, type InteriorReport } from "./coupling.js";
+import { SMOKE_REFUSAL } from "../game.js";
 
 /**
  * A tunnel coupled to the map (decision 137, step 5): who knows its portals,
@@ -17,8 +18,8 @@ import { TUNNEL_REFUSAL, type InteriorReport } from "./coupling.js";
 const EAST = { tunnelId: "t1", portalId: "east" } as const; // known to BLUE from intelligence
 const WEST = { tunnelId: "t1", portalId: "west" } as const; // not known to BLUE
 
-function battle(seed = 1, opts: { defenders?: number; tunnel?: Tunnel; blueAt?: { x: number; y: number } } = {}) {
-  const g = new Game({ seed, enforceC2: false, terrain: { objects: [], tunnels: [opts.tunnel ?? PROTOTYPE_TUNNEL] } });
+function battle(seed = 1, opts: { defenders?: number; tunnel?: Tunnel; blueAt?: { x: number; y: number }; closedTerrain?: boolean; smokeNeedsThrower?: boolean } = {}) {
+  const g = new Game({ seed, enforceC2: false, terrain: { objects: [], tunnels: [opts.tunnel ?? PROTOTYPE_TUNNEL] }, ...(opts.closedTerrain === false ? { closedTerrain: false } : {}), ...(opts.smokeNeedsThrower ? { smokeNeedsThrower: true } : {}) });
   if ((opts.defenders ?? 4) > 0) g.addUnit({ ...makeInfantry("R-1", "RED", "squad", { x: 110, y: 29 }, opts.defenders ?? 4), below: "t1" });
   g.addUnit(makeInfantry("B-1", "BLUE", "squad", opts.blueAt ?? { x: 140, y: 29 }, 8));
   return g;
@@ -70,6 +71,52 @@ describe("men below the map (decision 137)", () => {
     expect(g.assault("B-1", "R-1", 0).reason).toBe(TUNNEL_REFUSAL.enemyBelow);
   });
 
+  it("are not fired at by the game's own fire, nor fire out of the ground, small arms or explosive", () => {
+    const g = battle(1, { blueAt: { x: 150, y: 29 } });
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    const before = g.getUnit("R-1").soldiers!.filter((s) => s.neutralized).length;
+    expect(g.fire("B-1", "R-1", { weapon: "smallArms" })).toMatchObject({ fired: false, reason: TUNNEL_REFUSAL.enemyBelow });
+    expect(g.fire("R-1", "B-1", { weapon: "smallArms" })).toMatchObject({ fired: false, reason: TUNNEL_REFUSAL.below });
+    expect(g.fireExplosive("rifleGrenade", "B-1", "R-1")).toMatchObject({ fired: false, reason: TUNNEL_REFUSAL.enemyBelow });
+    expect(g.fireExplosive("rifleGrenade", "R-1", "B-1")).toMatchObject({ fired: false, reason: TUNNEL_REFUSAL.below });
+    expect(g.getUnit("R-1").soldiers!.filter((s) => s.neutralized).length).toBe(before);
+    expect(g.getUnit("B-1").soldiers!.filter((s) => s.neutralized)).toEqual([]);
+  });
+
+  it("hold no covering fire over the map, and answer nothing on it", () => {
+    const g = battle(1, { blueAt: { x: 150, y: 29 } });
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    expect(() => g.setCovering("R-1", true)).toThrow(TUNNEL_REFUSAL.below);
+    // A posture held from before it went down, however it came by one: it still answers nothing.
+    g.getUnit("R-1").covering = { weapon: "smallArms", declaredTurn: 1 };
+    g.advanceToPhase("movement");
+    g.advanceToPhase("summary");
+    g.advancePhase();
+    g.advanceToPhase("movement");
+    g.getUnit("R-1").covering = { weapon: "smallArms", declaredTurn: g.turn };
+    expect(g.moveUnit("B-1", { x: 130, y: 29 }).coveringFire).toEqual([]);
+  });
+
+  it("are not suppressed by a burst on the ground above them", () => {
+    const g = battle(1, { blueAt: { x: 180, y: 29 } });
+    g.addUnit(makeInfantry("R-2", "RED", "squad", { x: 113, y: 29 }, 8)); // on the ground, over the portal
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    const r = g.fireExplosive("rifleGrenade", "B-1", "R-2", { hasLineOfSight: true });
+    expect(r.fired).toBe(true);
+    expect(g.fireReceived("R-1", 0)).toEqual([]); // no fire noted on it, so nothing to suppress it or stand it to
+    expect(g.fireReceived("R-2", 0).length).toBeGreaterThan(0);
+  });
+
+  it("throw no smoke on the map", () => {
+    const g = battle(1, { smokeNeedsThrower: true });
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    expect(() => g.deploySmoke("grenade", "RED", { x: 112, y: 29 })).toThrow(SMOKE_REFUSAL.noThrower);
+  });
+
   it("do not move on the map", () => {
     const g = battle();
     g.beginTurn();
@@ -118,6 +165,31 @@ describe("clearing a tunnel (decision 137, question 6)", () => {
     expect(() => g.clearTunnel("B-1", WEST)).toThrow(TUNNEL_REFUSAL.unknownPortal);
     expect(() => g.clearTunnel("B-1", EAST)).toThrow(TUNNEL_REFUSAL.tooFar);
     expect(() => g.clearTunnel("R-2", EAST)).toThrow(TUNNEL_REFUSAL.ownTunnel);
+  });
+
+  it("is refused in a game that plays no closed terrain, where nobody would ever fight below", () => {
+    const g = battle(1, { closedTerrain: false });
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    expect(() => g.clearTunnel("B-1", EAST)).toThrow(TUNNEL_REFUSAL.notPlayed);
+  });
+
+  it("comes up another portal when its own was sealed behind it", () => {
+    const g = battle(3);
+    g.addUnit(makeInfantry("B-2", "BLUE", "squad", { x: 138, y: 31 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("movement");
+    g.layCharge("B-2", "seal", undefined, EAST);
+    g.advanceToPhase("combat");
+    g.clearTunnel("B-1", EAST);
+    for (let k = 0; k < 200 && g.interior.engagements.length + (k === 0 ? 1 : 0) > 0; k++) {
+      closeTurn(g);
+      g.advanceToPhase("combat");
+    }
+    expect(g.isSealed(EAST)).toBe(true);
+    const blue = g.getUnit("B-1");
+    expect(blue.below).toBeUndefined();
+    expect(blue.position).toEqual({ x: 0, y: 10 }); // up the west portal: the east one lets nobody out
   });
 
   it("goes down as the turn closes, fights the men below, and comes up its portal at the end", () => {
@@ -175,6 +247,26 @@ describe("a plan changed below reaches the men a turn late (decision 137, questi
     g.advanceToPhase("combat");
     closeTurn(g);
     expect(teams.some((t) => t.grenades)).toBe(true); // the next: the new
+  });
+});
+
+describe("a force that joins the fight below later (decision 137, question 12)", () => {
+  it("goes down with the plan it had on the surface, as the first force did", () => {
+    const g = battle(3);
+    g.addUnit(makeInfantry("B-2", "BLUE", "squad", { x: 138, y: 31 }, 8));
+    goDown(g);
+    closeTurn(g);
+    const fight = g.interior.engagements[0]!.fight;
+    g.advanceToPhase("combat");
+    g.setInteriorPlan("B-2", { grenades: true });
+    g.clearTunnel("B-2", EAST);
+    closeTurn(g);
+    expect(fight.finished).toBe(false);
+    const ids = new Set(g.getUnit("B-2").soldiers!.map((m) => m.id));
+    const teams = (fight as unknown as { teams: { grenades: boolean; members: { id: string }[] }[] }).teams;
+    const its = teams.filter((t) => t.members.some((m) => ids.has(m.id)));
+    expect(its.length).toBeGreaterThan(0);
+    expect(its.every((t) => t.grenades)).toBe(true);
   });
 });
 

@@ -38,6 +38,7 @@ export type {
   SquadAmmo,
   BreachTarget,
   ChargeWork,
+  PortalRef,
   CoveringPosture,
   ObservationSector,
   SmokeScreen,
@@ -256,6 +257,9 @@ export { generateTunnelPlan, tunnelSeed } from "./interior/tunnel.js";
 export {
   GOES_INSIDE,
   INTERIOR_REFUSAL,
+  TUNNEL_REFUSAL,
+  portalKey,
+  tunnelPlace,
   InteriorBattles,
   type InteriorEngagement,
   type InteriorPlan,
