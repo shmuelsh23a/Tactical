@@ -552,28 +552,38 @@ in order under his standing word.
 
    | Case | 8 v 4 cleared | 4 v 4 | 8 v 8 | Minutes (8 v 4) | A turn's cost |
    |---|---|---|---|---|---|
-   | One room | 98% | 70% | 78% | 37 | 3 to 9 ms |
-   | Cut | 100% | 90% | 93% | 28 | 7 to 15 ms |
+   | One room | 98% | 70% | 78% | 37 | about 3 to 10 ms |
+   | Cut | 100% | 90% | 93% | 28 | about 7 to 17 ms |
 
    What the house drill does wrong there:
    - **The network as one room.** Uncut, the drill takes it all for one
-     room: the first team clears it alone, and the second team waits at
-     the portal for the whole fight.
+     room: in the traced fight (seed 9001) the first team clears it alone,
+     and the second team waits at the portal for the whole fight.
    - **The defence stacked.** `defaultDefence` gives each man a room. In
-     one room, all four defenders stood on the same cell at its back.
+     one room, all four defenders stood on the same cell at its back
+     (for any seed: `backOfRoom` gives one cell a room).
    - **A space it cannot reach.** In a first draw, one chamber missed its
-     passage by a metre. The drill did not report it; it waited for the
-     time limit, 100% standoffs. A house's generator never makes such a
-     space, but a hand-drawn tunnel can: step 2 must refuse it when the
-     tunnel is built.
-   - **Both portals.** Cut, the second team went in by the far portal on
+     passage by a metre, and nearly every fight stood off (90 to 100%).
+     That was the prototype's fault: it left the storey's `cutOff` empty.
+     A house's generator fills `cutOff` with the rooms it cannot reach
+     (`floorPlan.ts`), the resolver counts such a room as cleared, and no
+     defender is put in one. With `cutOff` filled, the same draw had no
+     standoffs. ⚠️ Ours, for step 2: refuse a hand-drawn tunnel with a
+     space it cannot reach, since a scenario's author drew it to be
+     reached; filling `cutOff` as `generateFloorPlan` does is the
+     fallback.
+   - **Both portals.** Cut, in the traced fight (seed 9001), the second team went in by the far portal on
      its own. That is the house's second door, and it is right only if
      the attacker knows that portal (question 3).
-   - **The cost is no obstacle**: at most 15 ms a turn, a fight of half an
-     hour costs under half a second.
+   - **The cost is no obstacle**: under 20 ms a turn on this container
+     (Linux, Node), about half a second for a half-hour fight. Timing is
+     not seeded; reruns moved it by about 2 ms.
 
    Not examined: how men stack in a 1 m passage, halts at corners, and the
-   control points at junctions. Those belong to step 3's measurement.
+   control points at junctions. Those belong to step 3's measurement. Seen
+   in passing: in the cut trace a team left by one portal and walked
+   outside the grid to the other, as round a house; below, step 5's
+   coupling decides that.
 
 2. **The tunnel as data.** A `tunnels` entry in the scenario spec
    (`tools/make-scenario.py`), built into a `FloorPlan` on its own seeded
