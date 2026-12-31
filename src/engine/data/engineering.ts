@@ -30,3 +30,19 @@ export const BREACHING_CHARGES_EACH = 2;
  * the US rifle platoon's three.
  */
 export const SQUADS_A_PLATOON = 3;
+
+/**
+ * Sealing a tunnel's portal (decision 137, question 7): a force at the portal
+ * with explosives or tools closes it, "after a time". Containment is
+ * doctrine's next-to-last option (ATP 3-21.51, para 4-26); the time is ours
+ * (⚠️). The force works within the assault's last bound of it, as at a wall.
+ */
+export const PORTAL_SEAL = {
+  /** Turns of uninterrupted work, the first the turn it is begun, as a charge's. */
+  turnsToSeal: 3,
+} as const;
+
+/** How many turns a piece of work takes. */
+export function turnsOfWork(type: "antiPersonnel" | "antiTank" | "breach" | "seal"): number {
+  return type === "seal" ? PORTAL_SEAL.turnsToSeal : CHARGE_LAYING.turnsToLay;
+}

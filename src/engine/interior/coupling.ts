@@ -1,7 +1,7 @@
 import { distance, pointInPolygon, type Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
-import type { MapObject, Terrain } from "../terrain.js";
+import type { MapObject, Terrain, Tunnel } from "../terrain.js";
 import type { Side, Soldier, Unit } from "../types.js";
 import { refreshUnitStatus } from "../units.js";
 import { CASUALTY_RULES } from "../data/casualties.js";
@@ -10,6 +10,7 @@ import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
 import { InteriorFight, defaultDefence, plannedDefence, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
+import { generateTunnelPlan } from "./tunnel.js";
 
 /**
  * The fight inside a building, coupled to the turn (README, rules decision
@@ -138,6 +139,37 @@ function copyPlan(plan: InteriorPlan): InteriorPlan {
 /** The reason an assault gives when it goes into the building rather than being resolved outside. */
 export const GOES_INSIDE = "goes inside";
 
+/** Why an order about a tunnel is refused (decision 137). Short keys, shown to a Hebrew player through `reasonHe`. */
+export const TUNNEL_REFUSAL = {
+  /** A force below ground does not move on the map (movement under it is step 6). */
+  below: "below ground",
+  /** An enemy below ground is not assaulted on the map: his tunnel is cleared. */
+  enemyBelow: "the enemy is below ground",
+  noPortal: "no such portal",
+  unknownPortal: "portal not known",
+  sealed: "portal sealed",
+  ownTunnel: "its own side's tunnel",
+  tooFar: "too far from the portal",
+  notInfantry: "only men on foot go below",
+  /** A fight below already on: joined by its own side, never by the other. */
+  fightingBelow: "the other side is fighting below",
+} as const;
+
+/** A portal's key: `tunnel/portal`. */
+export function portalKey(tunnelId: string, portalId: string): string {
+  return `${tunnelId}/${portalId}`;
+}
+
+/** The id a tunnel's fight goes by, where a house's is its building's: `tunnel:<id>`. */
+export function tunnelPlace(tunnelId: string): string {
+  return `tunnel:${tunnelId}`;
+}
+
+/** The tunnel a fight's place names, if it is one. */
+function tunnelOf(world: { terrain: Terrain }, place: string): Tunnel | undefined {
+  return place.startsWith("tunnel:") ? world.terrain.tunnels?.find((t) => `tunnel:${t.id}` === place) : undefined;
+}
+
 /** What the coupling needs of the game. */
 export interface InteriorWorld {
   readonly units: Unit[];
@@ -159,6 +191,10 @@ export interface InteriorWorld {
    * house — while it gives one.
    */
   readonly ammoSupply?: { outside: (side: Side, buildingId: string) => boolean };
+  /** Decision 137: a side comes to know a tunnel's portal, by clearing its way to it. */
+  readonly portalFound?: (side: Side, tunnelId: string, portalId: string) => void;
+  /** Decision 137: is this portal sealed? */
+  readonly portalSealed?: (tunnelId: string, portalId: string) => boolean;
 }
 
 /** A man of a force fighting inside whom the street can see, and who can see it (decision 98). */
@@ -215,9 +251,55 @@ export class InteriorBattles {
     return o ? copyPlan(o) : undefined;
   }
 
-  /** Keep a force's plan (decision 101). The game's, which journals it. */
-  setOrder(unitId: string, plan: InteriorPlan): void {
+  /** Keep a force's plan (decision 101). The game's, which journals it. `turn`: when it was given, for the men below (decision 137). */
+  setOrder(unitId: string, plan: InteriorPlan, turn = 0): void {
     this.orders.set(unitId, copyPlan(plan));
+    const log = this.orderLog.get(unitId) ?? [];
+    log.push({ plan: copyPlan(plan), turn });
+    this.orderLog.set(unitId, log);
+  }
+
+  /** Each force's plans as given, and when: men below get a change a turn late (decision 137, question 12). */
+  private readonly orderLog = new Map<string, { plan: InteriorPlan; turn: number }[]>();
+
+  /**
+   * The plan a force fights by this minute. Below ground, a plan changed
+   * reaches the men a turn late (decision 137, question 12; radios fail
+   * below, para 6-91, and runners take time, para 6-94): the last given
+   * before this turn. ⚠️ Ours, the turn. A force that went down this turn
+   * goes with the plan it had on the surface.
+   */
+  private planNow(unitId: string, below: boolean, turn: number): InteriorPlan | undefined {
+    if (!below) return this.orders.get(unitId);
+    const log = this.orderLog.get(unitId) ?? [];
+    for (let k = log.length - 1; k >= 0; k--) if (log[k]!.turn < turn) return log[k]!.plan;
+    return undefined;
+  }
+
+  /** Forces going below this turn, by the portal they go down (decision 137). */
+  private readonly byPortal = new Map<string, string>();
+
+  /** A tunnel's plan, built once a game from the game's seed (decision 137). */
+  tunnelPlan(world: InteriorWorld, tunnel: Tunnel): FloorPlan {
+    const key = tunnelPlace(tunnel.id);
+    let p = this.plans.get(key);
+    if (!p) { p = generateTunnelPlan(tunnel, world.seed); this.plans.set(key, p); }
+    return p;
+  }
+
+  /** A force goes down a tunnel's portal to clear it, as the turn closes (decision 137, question 6). */
+  goBelow(attacker: Unit, tunnel: Tunnel, portalId: string): void {
+    const portal = tunnel.portals.find((p) => p.id === portalId);
+    if (!portal) throw new Error(TUNNEL_REFUSAL.noPortal);
+    moveTo(attacker, portal.at);
+    this.entering.set(attacker.id, tunnelPlace(tunnel.id));
+    this.byPortal.set(attacker.id, portalId);
+  }
+
+  /** A force comes up out of the ground at a portal (decision 137). */
+  private surface(u: Unit, at: Point | undefined): void {
+    delete u.below;
+    if (at) moveTo(u, at);
   }
   /** Forces that assaulted into a building this turn: they go in as it closes. */
   private readonly entering = new Map<string, string>();
@@ -549,7 +631,8 @@ export class InteriorBattles {
         if (attacking) {
           e.fight.leave((u.soldiers ?? []).map((s) => s.id));
           const door = e.way ?? (building ? this.frontDoor(world, building) : undefined);
-          if (door) moveTo(u, door);
+          if (u.below) this.surface(u, door); // up out of a tunnel (decision 137)
+          else if (door) moveTo(u, door);
         } else {
           // As morale's surrender does outside (decision 19); the game does the rest of it.
           u.surrendered = true;
@@ -609,34 +692,41 @@ export class InteriorBattles {
   resolveTurn(world: InteriorWorld): InteriorReport[] {
     const reports: InteriorReport[] = [];
     const joinedBy = new Map<InteriorEngagement, { facing: Facing; blown: boolean }[]>();
-    const started = new Set(this.startFights(world, joinedBy));
+    const started = new Set([...this.startFights(world, joinedBy), ...this.startTunnelFights(world)]);
     const { joined, countered } = this.joinFights(world, joinedBy);
     this.entering.clear();
     this.byHole.clear();
+    this.byPortal.clear();
     // Fighting room by room, each side goes on knowing who it is fighting, minute by minute
     // (decision 104: a reserve commits on what its side knows fresh).
     if (world.counterattackInside && world.contact) {
       for (const e of this.engagements) for (const a of e.attackerUnits) for (const d of e.defenderUnits) world.contact(this.unit(world, a), this.unit(world, d));
     }
     // The plans as they stand this turn: grenades, and fall back or hold (decision 101).
+    // Below ground (decision 137): no fragmentation grenades unless the plan asks for them (question 9), and a
+    // plan changed reaches the men a turn late (question 12) — the defenders always, the attackers once a turn below.
     for (const e of this.engagements) {
+      const below = tunnelOf(world, e.buildingId) !== undefined;
       for (const id of e.attackerUnits) {
         const ids = (this.unit(world, id).soldiers ?? []).map((m) => m.id);
-        e.fight.setGrenades(ids, this.orders.get(id)?.grenades ?? true);
+        e.fight.setGrenades(ids, (below ? this.planNow(id, e.startedTurn < world.turn, world.turn) : this.orders.get(id))?.grenades ?? !below);
       }
       for (const id of e.defenderUnits) {
         const ids = (this.unit(world, id).soldiers ?? []).map((m) => m.id);
-        e.fight.setHolds(ids, this.orders.get(id)?.fallBack === false);
+        e.fight.setHolds(ids, (below ? this.planNow(id, true, world.turn) : this.orders.get(id))?.fallBack === false);
       }
     }
     const ticks = Math.round(TURN_SECONDS / CLOSE_QUARTERS.tickSeconds);
     for (const e of [...this.engagements]) {
-      const building = world.terrain.objects.find((o) => o.id === e.buildingId);
+      const tunnel = tunnelOf(world, e.buildingId);
+      const building = tunnel ? undefined : world.terrain.objects.find((o) => o.id === e.buildingId);
       // A building brought down over the fight ends it: rubble is ground outside (decision 76).
-      if (!building || building.kind !== "building") {
+      if (!tunnel && (!building || building.kind !== "building")) {
         this.engagements.splice(this.engagements.indexOf(e), 1);
         continue;
       }
+      // The way out: a house's front door; a tunnel's, for a defender, the portal farthest from the attack and not sealed.
+      const doorOut = (): Point | undefined => (building ? this.frontDoor(world, building) : tunnel ? this.backPortal(world, tunnel, e.way) : undefined);
       const byId = this.soldierIndex(world, e);
       // What happened to the men outside since the last minute comes in with
       // them: a wound from a shell through the roof, bleeding, a man put out.
@@ -658,8 +748,9 @@ export class InteriorBattles {
           e.attackerUnits = e.attackerUnits.filter((a) => a !== id);
           e.defenderUnits = e.defenderUnits.filter((d) => d !== id);
           // Out the way his side came in (decision 124): the breach for an attacker who went in by one.
-          const door = (attacking ? e.way : undefined) ?? this.frontDoor(world, building);
-          if (door) moveTo(u, door);
+          // Below ground (decision 137): an attacker up his portal; a defender stays in his own tunnel.
+          if (tunnel) { if (attacking) this.surface(u, e.way); }
+          else { const door = (attacking ? e.way : undefined) ?? doorOut(); if (door) moveTo(u, door); }
         }
       }
       // Who is broken, as the last morale step left them (decision 103).
@@ -707,8 +798,9 @@ export class InteriorBattles {
         const u = this.unit(world, id);
         const men = fit(u);
         if (men.length > 0 && men.every((s) => e.fight.soldiers.find((m) => m.id === s.id)?.withdrew)) {
-          const door = this.frontDoor(world, building);
-          if (door) moveTo(u, door);
+          const door = doorOut();
+          if (tunnel) { if (door) this.surface(u, door); } // up another portal; with every other sealed, still below
+          else if (door) moveTo(u, door);
           e.defenderUnits = e.defenderUnits.filter((d) => d !== id);
         }
       }
@@ -718,6 +810,7 @@ export class InteriorBattles {
         const men = fit(this.unit(world, id));
         if (men.length > 0 && men.every((s) => e.fight.soldiers.find((m) => m.id === s.id)?.withdrew)) {
           e.attackerUnits = e.attackerUnits.filter((a) => a !== id);
+          if (tunnel) this.surface(this.unit(world, id), e.way);
         }
       }
       const result = e.fight.result();
@@ -741,7 +834,15 @@ export class InteriorBattles {
         ...(e.fight.finished ? { outcome: result.outcome } : {}),
         ...(frames ? { frames } : {}),
       });
-      if (e.fight.finished) this.engagements.splice(this.engagements.indexOf(e), 1);
+      if (e.fight.finished) {
+        this.engagements.splice(this.engagements.indexOf(e), 1);
+        // Below ground (decision 137): the attackers come up their portal; a tunnel cleared is mapped, and
+        // mapping it "may reveal other hidden entrances" (ATP 3-21.50 (2025), para 5-141) — all of them, ⚠️ ours.
+        if (tunnel) {
+          for (const id of e.attackerUnits) this.surface(this.unit(world, id), e.way);
+          if (result.outcome === "cleared") for (const p of tunnel.portals) world.portalFound?.(e.attackerSide, tunnel.id, p.id);
+        }
+      }
     }
     return reports;
   }
@@ -863,6 +964,76 @@ export class InteriorBattles {
     return begun;
   }
 
+  /**
+   * New fights below ground (decision 137): a tunnel a force went down to
+   * clear this turn, its occupants known or not (question 6, para 5-7: "The
+   * size and scope of the underground facility is unknown upon entry"). A
+   * tunnel with nobody in it is still cleared, passage by passage. By the
+   * portal the first force went down; the defence by default, at the turns,
+   * junctions and chambers. Tunnels in the map's order, so a replay starts
+   * the same fights.
+   */
+  private startTunnelFights(world: InteriorWorld): InteriorEngagement[] {
+    const begun: InteriorEngagement[] = [];
+    const free = (u: Unit) => !this.inFight(u.id) && !u.surrendered && fit(u).length > 0;
+    for (const t of world.terrain.tunnels ?? []) {
+      const place = tunnelPlace(t.id);
+      if (this.engagements.some((e) => e.buildingId === place)) continue;
+      const attackers = world.units.filter((u) => this.entering.get(u.id) === place && free(u) && u.kind === "infantry" && !u.neutralized && !u.routing && !u.below);
+      if (attackers.length === 0) continue;
+      const attackerSide = attackers[0]!.side;
+      const defenders = world.units.filter((u) => free(u) && u.side !== attackerSide && u.below === t.id && (u.kind === "infantry" || u.kind === "command"));
+      const plan = this.tunnelPlan(world, t);
+      const k = t.portals.findIndex((p) => p.id === this.byPortal.get(attackers[0]!.id));
+      if (k < 0) continue;
+      const rng = new Rng(unitSeed(world.seed, `interior:${place}:${world.turn}`));
+      const prepared = defenders.some((u) => u.front !== undefined);
+      const defence = defaultDefence(plan, defenders.flatMap((u) => fit(u).map((m) => m.id)), rng, prepared);
+      const teams: string[][] = [];
+      const security: string[] = [];
+      const squads: number[] = [];
+      attackers.forEach((u, i) => {
+        const st = this.stackOf(u);
+        teams.push(...st.teams);
+        squads.push(...st.teams.map(() => i));
+        security.push(...st.security);
+      });
+      // Grenades as the plan says, set each minute (resolveTurn); none unless it asks (question 9).
+      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams, squads, ...(security.length ? { security } : {}), breach: plan.outsideDoors[k]!, blast: false }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}) }, rng);
+      const index = this.soldierIndex(world, { attackerUnits: attackers.map((u) => u.id), defenderUnits: defenders.map((u) => u.id) });
+      for (const m of fight.soldiers) {
+        const sd = index.get(m.id)?.soldier;
+        if (sd) m.damage = sd.damagePoints;
+      }
+      for (const u of attackers) u.below = t.id;
+      if (world.contact) for (const a of attackers) for (const d of defenders) world.contact(a, d);
+      const e: InteriorEngagement = {
+        buildingId: place,
+        fight,
+        attackerSide,
+        attackerUnits: attackers.map((u) => u.id),
+        defenderUnits: defenders.map((u) => u.id),
+        startedTurn: world.turn,
+        way: { ...t.portals[k]!.at },
+        wayCell: plan.outsideDoors[k]!,
+      };
+      this.engagements.push(e);
+      begun.push(e);
+    }
+    return begun;
+  }
+
+  /** A tunnel's way out for its defender (decision 137): the portal not sealed farthest from the attack's. */
+  private backPortal(world: InteriorWorld, tunnel: Tunnel, attack: Point | undefined): Point | undefined {
+    let best: Point | undefined, far = -1;
+    for (const p of tunnel.portals) {
+      if (world.portalSealed?.(tunnel.id, p.id)) continue;
+      const d = attack ? distance(attack, p.at) : 0;
+      if (d > far) { far = d; best = p.at; }
+    }
+    return best && { ...best };
+  }
+
   /** The way the enemy is from a building, in its grid's own axes. */
   private toward(b: MapObject, plan: FloorPlan, enemy: readonly Point[]): { x: number; y: number } | undefined {
     if (enemy.length === 0 || b.footprint.shape !== "polygon") return undefined;
@@ -907,6 +1078,22 @@ export class InteriorBattles {
       // A fight entered from the roof is joined only by its hatch, which this does not model (decision 101).
       if (e.fight.entryWay === "top") continue;
       const s = this.stackOf(u);
+      // Below ground (decision 137): down the portal it came to.
+      const tunnel = tunnelOf(world, e.buildingId);
+      if (tunnel) {
+        const plan = this.tunnelPlan(world, tunnel);
+        const k = tunnel.portals.findIndex((p) => p.id === this.byPortal.get(u.id));
+        e.fight.join(s.teams, s.security, k >= 0 ? { breach: plan.outsideDoors[k]!, blast: false } : undefined);
+        u.below = tunnel.id;
+        for (const m of e.fight.soldiers) {
+          const x = men.find((y) => y.id === m.id);
+          if (x) m.damage = x.damagePoints;
+        }
+        e.attackerUnits.push(u.id);
+        if (world.contact) for (const d of e.defenderUnits) world.contact(u, this.unit(world, d));
+        joined.set(e, [...(joined.get(e) ?? []), u.id]);
+        continue;
+      }
       // By a breach of its own other than the fight's way (the author, 2026-11-17): blown as it goes in, the room behind stunned.
       const own = this.liveHole(e.buildingId, this.byHole.get(u.id));
       const hole = own && own.cell !== e.wayCell ? own : undefined;

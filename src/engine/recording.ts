@@ -7,6 +7,7 @@ import type {
   MovementMode,
   ObservationSector,
   PendingFireMission,
+  PortalRef,
   Side,
   SmokeScreen,
   Unit,
@@ -107,13 +108,15 @@ export type RecordedAction =
       opts: { hasLineOfSight?: boolean; collateralIds?: string[] };
     }
   | { kind: "assault"; attackerId: string; defenderId: string; grenades: number }
+  /** Down a tunnel's portal to clear it (decision 137). */
+  | { kind: "clearTunnel"; unitId: string; tunnelId: string; portalId: string }
   | { kind: "deploySmoke"; source: SmokeSource; side: Side; center: Point; radius: number }
   | { kind: "issueOrders"; unitId: string; commanderPosition?: Point }
   | { kind: "setStandingOrder"; unitId: string; order: Omit<StandingOrder, "issuedTurn"> }
   | { kind: "executeStandingOrders"; side: Side }
   | { kind: "setCamouflage"; unitId: string; on: boolean }
   /** Null calls the work off; the charge itself is derived, not recorded. */
-  | { kind: "layCharge"; unitId: string; type: Mine["type"] | "breach" | null; breach?: BreachTarget }
+  | { kind: "layCharge"; unitId: string; type: Mine["type"] | "breach" | "seal" | null; breach?: BreachTarget; portal?: PortalRef }
   /** חיפוי: the shots it goes on to take are derived by the replay. */
   | { kind: "setCovering"; unitId: string; on: boolean; weapon: WeaponClass }
   | { kind: "setScouting"; unitId: string; on: boolean }
@@ -603,12 +606,13 @@ export type ActionOutcome =
   | { kind: "fire"; result: WithCoveringFire<DirectFireResult> }
   | { kind: "fireExplosive"; result: WithCoveringFire<DirectExplosiveResult> }
   | { kind: "assault"; result: WithCoveringFire<AssaultResult> }
+  | { kind: "clearTunnel" }
   | { kind: "deploySmoke"; order: SmokeOrder }
   | { kind: "issueOrders"; accepted: boolean }
   | { kind: "setStandingOrder"; accepted: boolean }
   | { kind: "executeStandingOrders"; executions: StandingOrderExecution[] }
   | { kind: "setCamouflage"; on: boolean }
-  | { kind: "layCharge"; type: Mine["type"] | "breach" | null }
+  | { kind: "layCharge"; type: Mine["type"] | "breach" | "seal" | null }
   | { kind: "setCovering"; on: boolean; weapon: WeaponClass }
   | { kind: "setScouting"; on: boolean }
   | { kind: "setInteriorPlan"; plan: InteriorPlan }
@@ -924,6 +928,10 @@ export function replayWithOutcomes(
           result: game.assault(action.attackerId, action.defenderId, action.grenades),
         };
         break;
+      case "clearTunnel":
+        game.clearTunnel(action.unitId, { tunnelId: action.tunnelId, portalId: action.portalId });
+        outcome = { kind: "clearTunnel" };
+        break;
       case "deploySmoke":
         outcome = {
           kind: "deploySmoke",
@@ -959,7 +967,7 @@ export function replayWithOutcomes(
         outcome = { kind: "setDisengagement", plan: action.plan };
         break;
       case "layCharge":
-        game.layCharge(action.unitId, action.type, action.breach && { buildingId: action.breach.buildingId, facing: action.breach.facing });
+        game.layCharge(action.unitId, action.type, action.breach && { buildingId: action.breach.buildingId, facing: action.breach.facing }, action.portal && { tunnelId: action.portal.tunnelId, portalId: action.portal.portalId });
         outcome = { kind: "layCharge", type: action.type };
         break;
       case "setCovering":

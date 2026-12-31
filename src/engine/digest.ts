@@ -63,6 +63,8 @@ export function stateDigest(game: Game): string {
       ...(game.preparedPositions.length ? { preparedPositions: game.preparedPositions } : {}),
       ...(game.interior.breachList().length ? { breaches: game.interior.breachList() } : {}),
       ...(game.caches.length ? { caches: game.caches } : {}),
+      // Tunnels (decision 137): what each side knows of their portals, and which are sealed.
+      ...(game.tunnels.length ? { portals: { known: game.knownPortals(), sealed: game.sealedPortals() } } : {}),
       rng: game.rng.getState(),
     }),
   );

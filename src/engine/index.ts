@@ -112,7 +112,7 @@ export {
   PREPARED_POSITION_REACH_M,
   DEPLOY_CLEAR_OF_ENEMY_M,
 } from "./data/planning.js";
-export { BREACHING_CHARGES_EACH, CHARGE_LAYING } from "./data/engineering.js";
+export { BREACHING_CHARGES_EACH, CHARGE_LAYING, PORTAL_SEAL, turnsOfWork } from "./data/engineering.js";
 export { BASIC_LOAD, CONSERVE, RESUPPLY, ROUNDS_A_TURN } from "./data/ammunition.js";
 export { ammunitionState, basicRounds, conserving, tracksAmmunition, type AmmunitionReport } from "./ammunition.js";
 export { CASUALTY_RULES, ASSAULT } from "./data/casualties.js";

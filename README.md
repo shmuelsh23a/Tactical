@@ -6022,7 +6022,10 @@ on the stated reasoning, still awaiting the author's word.
     so far (each step's measurements are in the design doc): tunnels as
     data, drawn in the spec and laid on a grid by `generateTunnelPlan`
     (step 2); the passage drill (step 3); darkness, the blast along the
-    passage and booby traps (step 4). Two points of ours (⚠️) in step 4 are
+    passage and booby traps (step 4); the engine's coupling to the map
+    (step 5a): portals known and found, men below out of the map's reach,
+    the orders to clear a tunnel and to seal a portal, and a plan reaching
+    the men below a turn late. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6365,7 +6368,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-4 of 9 done**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-4 and 5a of 9 done**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

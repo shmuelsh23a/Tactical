@@ -696,6 +696,51 @@ in order under his standing word.
 5. **The coupling.** Portals on the map, hidden or known, found by
    question 4's rule; an assault or an order to clear goes in; seal. Measured on
    a scenario with one tunnel.
+
+   **5a, the engine, built 2026-12-31** (game.ts, interior/coupling.ts;
+   a map without tunnels plays and draws as before):
+   - **Knowing** (question 3). Each side knows its own portals, and those
+     its enemy's tunnels mark `knownToEnemy`, from the start
+     (`Game.knowsPortal`, `portalsKnownTo`). It finds more, and a tunnel
+     it clears is mapped: every portal of it becomes known, since mapping
+     "may reveal other hidden entrances" (ATP 3-21.50, para 5-141; ⚠️ ours,
+     all of them).
+   - **Finding** (question 4). A bound that passes within 20 m of an
+     unknown enemy portal rolls the hidden charge's chance at its gait (30%
+     walking, 5% running), times the mover's eyes and readiness. A find
+     raises readiness, as a charge does, and comes back in
+     `MoveResult.foundPortals`. It draws only for a portal in reach. Being
+     found by the enemy coming out or firing waits for step 6, since
+     nobody comes up yet.
+   - **Below** (`Unit.below`). Nothing on the map sees a man below, fires
+     at him, shells him or reaches him with a charge. He sees and fires at
+     nothing on it, and does not move on the map; movement under the map
+     is step 6. An assault on him is refused: his tunnel is cleared.
+   - **Clearing** (question 6), `Game.clearTunnel(unit, portal)`. The
+     unit must be infantry, in the combat phase, within the assault's 25 m
+     of a portal its side knows, nobody has sealed, and its enemy's. It
+     goes down as the turn closes and fights the passage drill against
+     whoever is below. With nobody below, it clears the tunnel passage by
+     passage. Its side's other forces join by a portal. The fight goes by
+     `tunnel:<id>` in the reports. The attackers come up their portal at
+     the end, and a defender who withdraws comes up the portal farthest
+     from them that is not sealed.
+   - **Grenades** (question 9). Below, none unless the force's plan asks.
+   - **A plan changed below** (question 12) reaches the men a turn late:
+     the defenders always, the attackers from their second turn below.
+     Going down, they take the plan they had on the surface.
+   - **Sealing** (question 7), `Game.layCharge(unit, "seal", undefined,
+     portal)`. Any infantry force can seal, with tools or explosives,
+     spending no charge. The portal must be one it knows, within 25 m. It
+     takes `PORTAL_SEAL.turnsToSeal` turns (3, ⚠️ ours) of the charge's
+     work, lost as a charge's is. A sealed portal lets nobody in or out.
+   - **Recorded**: the `clearTunnel` action, and `layCharge`'s `portal`.
+     Each side's known portals and the sealed ones are in the state's
+     digest.
+
+   **5b, still to come:** a scenario with a tunnel, measured; the portals
+   and the two orders on the screen; the defender's charges at portals and
+   junctions as traps (question 11).
 6. **Movement under the map** (question 5). Measured: what an
    unseen way round does to a defence.
 7. **The screen** for a tunnel (question 16).

@@ -23,7 +23,8 @@ import type {
   Side,
   Unit,
 } from "./types.js";
-import type { AmmoCache, AmmoStock, Echelon, MovementMode, Readiness, Soldier } from "./types.js";
+import type { AmmoCache, AmmoStock, Echelon, MovementMode, PortalRef, Readiness, Soldier } from "./types.js";
+import type { Tunnel, TunnelPortal } from "./terrain.js";
 import { BASIC_LOAD, CONSERVE, RESUPPLY } from "./data/ammunition.js";
 import {
   drewAny,
@@ -71,10 +72,11 @@ import {
   type SmokeSource,
 } from "./data/smoke.js";
 import { SUCCESSION_TURNS, orderInterval } from "./data/c2.js";
-import { BREACHING_CHARGES_EACH, CHARGE_LAYING, SQUADS_A_PLATOON } from "./data/engineering.js";
+import { BREACHING_CHARGES_EACH, CHARGE_LAYING, PORTAL_SEAL, SQUADS_A_PLATOON } from "./data/engineering.js";
 import {
   canObserve,
   detectByMovement,
+  sweepsGroundCrossed,
   detectByUav,
   isHidden,
   lookingThroughBinoculars,
@@ -117,7 +119,7 @@ import {
 import { resolveIndirectFire, postureFactor, shellFactor, type IndirectFireResult } from "./combat/indirectFire.js";
 import { ASSAULT_RANGE_M, resolveAssault, type AssaultResult } from "./combat/assault.js";
 import { applyBleeding, decaySmoke, endTurnUnitUpkeep } from "./upkeep.js";
-import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
+import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, TUNNEL_REFUSAL, portalKey, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
 import { fitSoldiers, killOutright, refreshUnitStatus } from "./units.js";
 import {
   FLAT_GROUND,
@@ -174,7 +176,7 @@ import {
   type SoldierSnapshot,
   unitSeed,
 } from "./morale.js";
-import { firingOrder, rushFactor, tracePace, updateFatigue } from "./traits.js";
+import { eyesFactor, firingOrder, rushFactor, tracePace, updateFatigue } from "./traits.js";
 import { BEST_VISUAL_FIX_SIGMA_M, LOCATION_ERROR, UAV_LOCATION_ERROR_M, locationSigma } from "./data/locationError.js";
 import { HEADS_DOWN, ROOF_SUPPRESSION_FACTOR, SUPPRESSION, SUPPRESSION_CHANCE } from "./data/morale.js";
 import { type RuleVariants } from "./data/variants.js";
@@ -429,6 +431,8 @@ export interface MoveResult {
    * interrupted, never cancelled.
    */
   coveringFire: CoveringFireResult[];
+  /** The enemy's portals the bound found (decision 137, question 4), when it found any. */
+  foundPortals?: PortalRef[];
 }
 
 /** A shot or an assault, with whatever covering fire it drew in reply. */
@@ -441,7 +445,11 @@ export type WithCoveringFire<T> = T & { coveringFire: CoveringFireResult[] };
  */
 export interface ChargeWorkReport {
   unitId: string;
-  type: Mine["type"] | "breach";
+  type: Mine["type"] | "breach" | "seal";
+  /** The portal being sealed (decision 137). */
+  portal?: PortalRef;
+  /** It is sealed, on the turn the work was finished. */
+  sealed?: boolean;
   position: Point;
   /** The charge that went in, on the turn the work was finished. */
   mine?: Mine;
@@ -1282,6 +1290,7 @@ export class Game {
    * What a computer player should aim by, since it is what the engine fires by.
    */
   canEngage(firer: Unit, target: Unit): boolean {
+    if (firer.below || target.below) return false; // decision 137: no fire into or out of the ground
     if (!this.windowFire) return this.hasLineOfSight(firer, target); // as recorded before it
     if (this.sameFightRefusal(firer, target)) return false;
     const windows = this.throughWindows(firer, target);
@@ -1295,10 +1304,91 @@ export class Game {
    * force to force otherwise.
    */
   spots(observer: Unit, target: Unit): boolean {
+    // Below ground, nothing on the map sees a man, nor he anything on it (decision 137); a fight below has its own sight.
+    if (observer.below || target.below) return false;
     if (!this.windowFire) return this.hasLineOfSight(observer, target); // as recorded before it
     if (this.sameFightRefusal(observer, target)) return true;
     const windows = this.throughWindows(observer, target);
     return windows ? windows.seen : this.hasLineOfSight(observer, target);
+  }
+
+  /** The forces on the map, not below ground (decision 137): what fire, shells and charges on the map can reach. */
+  private onSurface(): Unit[] {
+    return this.units.some((u) => u.below) ? this.units.filter((u) => !u.below) : this.units;
+  }
+
+  /** The map's tunnels (decision 137). */
+  get tunnels(): readonly Tunnel[] {
+    return this.terrain.tunnels ?? [];
+  }
+
+  /** A tunnel's portal, by its ids; undefined for none. */
+  portal(ref: PortalRef): { tunnel: Tunnel; portal: TunnelPortal } | undefined {
+    const tunnel = this.tunnels.find((t) => t.id === ref.tunnelId);
+    const portal = tunnel?.portals.find((p) => p.id === ref.portalId);
+    return tunnel && portal ? { tunnel, portal } : undefined;
+  }
+
+  /** Does `side` know this portal (decision 137, question 3)? */
+  knowsPortal(side: Side, ref: PortalRef): boolean {
+    return this.portalsKnown[side].has(portalKey(ref.tunnelId, ref.portalId));
+  }
+
+  /** The portals `side` knows, in the map's order: what its screen may draw. */
+  portalsKnownTo(side: Side): (PortalRef & { at: Point; sealed: boolean; own: boolean })[] {
+    return this.tunnels.flatMap((t) => t.portals.filter((p) => this.portalsKnown[side].has(portalKey(t.id, p.id))).map((p) => ({ tunnelId: t.id, portalId: p.id, at: { ...p.at }, sealed: this.isSealed({ tunnelId: t.id, portalId: p.id }), own: t.side === side })));
+  }
+
+  /** Is this portal sealed (question 7)? */
+  isSealed(ref: PortalRef): boolean {
+    return this.portalsSealed.has(portalKey(ref.tunnelId, ref.portalId));
+  }
+
+  /** The portals sealed, by `portalKey`, sorted: for the state's digest. */
+  sealedPortals(): string[] {
+    return [...this.portalsSealed].sort();
+  }
+
+  /** Each side's known portals, by `portalKey`, sorted: for the state's digest. */
+  knownPortals(): Record<Side, string[]> {
+    return { RED: [...this.portalsKnown.RED].sort(), BLUE: [...this.portalsKnown.BLUE].sort() };
+  }
+
+  /**
+   * The enemy's portals a bound found (decision 137, question 4): each one its
+   * side does not know, within the charge's 20 m of the ground searched, at
+   * the gait's chance for a hidden charge — 30% at a walk, 5% at a run — as
+   * the mover's eyes make it (`detectByMovement`'s rule for a charge). ⚠️ Ours,
+   * the figures for a portal. Draws only for a portal in reach, so a map
+   * without tunnels draws as before.
+   */
+  private findPortals(unit: Unit, from: Point, gait: MovementMode): PortalRef[] {
+    const found: PortalRef[] = [];
+    const profile = MOVEMENT_PROFILES[gait];
+    const reach = profile.hiddenDetectRange;
+    const sweeping = sweepsGroundCrossed(gait);
+    for (const t of this.tunnels) {
+      if (t.side === unit.side) continue;
+      for (const p of t.portals) {
+        const ref = { tunnelId: t.id, portalId: p.id };
+        if (this.knowsPortal(unit.side, ref)) continue;
+        const near = sweeping ? segmentIntersectsCircle(from, unit.position, p.at, reach) : distance(unit.position, p.at) <= reach;
+        if (!near) continue;
+        if (this.rng.chance(Math.min(1, profile.hiddenDetectChance * eyesFactor(unit) * this.alertness(unit)))) {
+          this.revealPortal(unit.side, ref);
+          found.push(ref);
+        }
+      }
+    }
+    return found;
+  }
+
+  /** A side comes to know a portal: found, or cleared its way to (questions 3, 4). Derived, never journalled. */
+  revealPortal(side: Side, ref: PortalRef): boolean {
+    const key = portalKey(ref.tunnelId, ref.portalId);
+    if (this.portalsKnown[side].has(key)) return false;
+    this.portalsKnown[side].add(key);
+    return true;
   }
 
   /** How many of a force fighting inside can fire at `target` from its windows; undefined for a force in no fight (decision 98). */
@@ -1339,6 +1429,14 @@ export class Game {
   phase: Phase = "summary"; // pre-game; first beginTurn() starts turn 1
   units: Unit[] = [];
   mines: Mine[] = [];
+  /**
+   * The portals each side knows (decision 137, question 3), by `portalKey`:
+   * its own tunnels' and those the scenario marks known to the enemy from
+   * the start, then those it finds (question 4) or clears its way to.
+   */
+  private readonly portalsKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
+  /** Portals sealed (question 7), by `portalKey`: no way in or out for anyone. */
+  private readonly portalsSealed = new Set<string>();
   smoke: SmokeScreen[] = [];
   pendingFire: PendingFireMission[] = [];
   pendingSmoke: PendingSmokeMission[] = [];
@@ -1458,6 +1556,17 @@ export class Game {
     this.trackIntel = opts.trackIntel ?? false;
     this.mapTerrain = opts.terrain ?? FLAT_GROUND;
     this.ground = this.mapTerrain;
+    // Tunnels (decision 137): each side knows its own portals, and the enemy those marked known from intelligence.
+    const tunnelIds = new Set<string>();
+    for (const t of this.mapTerrain.tunnels ?? []) {
+      if (tunnelIds.has(t.id)) throw new Error(`tunnels: ${t.id} twice`);
+      tunnelIds.add(t.id);
+      const enemy: Side = t.side === "BLUE" ? "RED" : "BLUE";
+      for (const p of t.portals) {
+        this.portalsKnown[t.side].add(portalKey(t.id, p.id));
+        if (p.knownToEnemy) this.portalsKnown[enemy].add(portalKey(t.id, p.id));
+      }
+    }
     this.morale = opts.morale ?? false;
     this.variants = opts.variants ?? {};
     this.commandEchelons = { ...(opts.commandEchelon ?? {}) };
@@ -1745,6 +1854,13 @@ export class Game {
   // ---- setup ----
 
   private placeUnit(unit: Unit): Unit {
+    // Below ground at the start (decision 137): in a tunnel of the map, its own side's, and on foot.
+    if (unit.below !== undefined) {
+      const t = this.tunnels.find((x) => x.id === unit.below);
+      if (!t) throw new Error(`${unit.id}: no tunnel ${unit.below}`);
+      if (t.side !== unit.side) throw new Error(`${unit.id}: below in the enemy's tunnel ${t.id}`);
+      if (unit.kind !== "infantry" && unit.kind !== "command") throw new Error(`${unit.id}: only men on foot go below`);
+    }
     // A force is placed with the protection it already has, from the first
     // turn rather than the first upkeep: whatever the ground offers where it
     // stands, *and* the position it prepared before the battle — "a force that
@@ -1933,7 +2049,7 @@ export class Game {
         // The minute inside every building being fought for (rules decision
         // 96), before the upkeep: the morale step finds its losses itself.
         const interior = this.closedTerrain
-          ? this.interior.resolveTurn({ units: this.units, terrain: this.terrain, turn: this.turn, seed: this.seed, contact: (a, b) => this.exchangeContact(a, b), windowFire: this.windowFire, moraleInside: this.moraleInside && this.morale, counterattackInside: this.counterattackInside, ...(this.ammunition ? { ammoSupply: { outside: (side: Side, buildingId: string) => this.grenadeFromOutside(side, buildingId) } } : {}) })
+          ? this.interior.resolveTurn({ units: this.units, terrain: this.terrain, turn: this.turn, seed: this.seed, contact: (a, b) => this.exchangeContact(a, b), windowFire: this.windowFire, moraleInside: this.moraleInside && this.morale, counterattackInside: this.counterattackInside, ...(this.ammunition ? { ammoSupply: { outside: (side: Side, buildingId: string) => this.grenadeFromOutside(side, buildingId) } } : {}), portalFound: (side, tunnelId, portalId) => { this.revealPortal(side, { tunnelId, portalId }); }, portalSealed: (tunnelId, portalId) => this.isSealed({ tunnelId, portalId }) })
           : [];
         // The turn ends here, and with it any charge-laying work that was
         // going on: the step that closes the turn reports what became of it.
@@ -2026,7 +2142,7 @@ export class Game {
   /** Detect enemies/charges within a UAV or drone footprint. */
   uavSweep(uavKey: string, footprintCenter: Point, viewer: Side): DetectionResult {
     this.requirePhase("intel");
-    const enemies = this.units.filter((u) => u.side !== viewer);
+    const enemies = this.onSurface().filter((u) => u.side !== viewer);
     const result = detectByUav(this.rng, uavKey, footprintCenter, enemies, this.mines);
     for (const id of result.spottedUnitIds) this.observe(viewer, id, "uav", undefined);
     this.journal({ kind: "uavSweep", uavKey, footprintCenter, viewer });
@@ -2738,7 +2854,7 @@ export class Game {
     const results = due.flatMap((m) => {
       const { cepM, adjustments } = this.cepFor(m);
       const fired = Array.from({ length: m.rounds ?? 1 }, () =>
-        resolveIndirectFire(this.rng, m.weapon, m.target, this.units, {
+        resolveIndirectFire(this.rng, m.weapon, m.target, this.onSurface(), {
           firingFrom: (m as PendingFireMission & { firingFrom?: Point }).firingFrom,
           fixedWingObserved: m.observedByUav,
           turn: this.turn,
@@ -2873,6 +2989,7 @@ export class Game {
       throw new Error(`${unitId} is neutralised and cannot act`);
     }
     if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (unit.below) throw new Error(TUNNEL_REFUSAL.below); // movement under the map is step 6 of decision 137
     if (unit.movementBlocked) {
       throw new Error(`${unitId} was hit last turn and cannot move this turn`);
     }
@@ -2952,7 +3069,7 @@ export class Game {
     if (gait === "run") unit.ranThisTurn = true;
     if (climb > 0) this.climbedThisTurn.set(unit.id, (this.climbedThisTurn.get(unit.id) ?? 0) + climb);
 
-    const enemies = this.units.filter((u) => u.side !== unit.side);
+    const enemies = this.onSurface().filter((u) => u.side !== unit.side);
     // Smoke stops the eye as well as the bullet, so observation runs through
     // the same line of sight fire does — where the knowledge model is in play,
     // or where there is ground to see over. A flat game without the model
@@ -2969,6 +3086,9 @@ export class Game {
     for (const id of detection.spottedUnitIds) this.observe(unit.side, id, "movement", unit);
     // A charge found is an indication of the enemy (decision 86).
     if (detection.foundMineIds.length) this.raiseReadiness(unit, "level");
+    // An enemy's portal, found as a charge is (decision 137, question 4) — and, as one, an indication of him.
+    const foundPortals = this.findPortals(unit, from, gait);
+    if (foundPortals.length) this.raiseReadiness(unit, "level");
 
     // Charges are tested against the whole path walked, so a bound cannot vault
     // a minefield. Any that fired are spent.
@@ -2978,7 +3098,7 @@ export class Game {
       from,
       unit.position,
       this.mines,
-      this.units,
+      this.onSurface(),
       this.turn,
       this.armour,
       this.checked,
@@ -2998,7 +3118,7 @@ export class Game {
     const coveringFire = this.answerWithCoveringFire(unit, "move", from);
 
     this.journal({ kind: "moveUnit", unitId, to, mode });
-    return { detection, mineDetonations: detonations, coveringFire };
+    return { detection, mineDetonations: detonations, coveringFire, ...(foundPortals.length ? { foundPortals } : {}) };
   }
 
   // ---- what each side knows ----
@@ -3209,7 +3329,7 @@ export class Game {
    *
    * Passing `null` calls the work off, and what has been banked is lost.
    */
-  layCharge(unitId: string, type: Mine["type"] | "breach" | null, breach?: BreachTarget): void {
+  layCharge(unitId: string, type: Mine["type"] | "breach" | "seal" | null, breach?: BreachTarget, portal?: PortalRef): void {
     this.requirePhase("movement");
     const unit = this.getUnit(unitId);
 
@@ -3218,7 +3338,7 @@ export class Game {
       // the work is already lost this turn, which spends it (decision 125).
       if (unit.layingCharge?.type === "breach" && !this.chargeWorkLost(unit)) unit.breachingCharges = (unit.breachingCharges ?? 0) + 1;
       // A mine or IED not yet laid goes back in the pack too, where they are counted (decision 127).
-      if (unit.layingCharge && unit.layingCharge.type !== "breach" && this.ammunition && unit.charges !== undefined && !this.chargeWorkLost(unit)) unit.charges += 1;
+      if (unit.layingCharge && unit.layingCharge.type !== "breach" && unit.layingCharge.type !== "seal" && this.ammunition && unit.charges !== undefined && !this.chargeWorkLost(unit)) unit.charges += 1;
       delete unit.layingCharge;
       this.journal({ kind: "layCharge", unitId, type });
       return;
@@ -3227,11 +3347,15 @@ export class Game {
     // player through `reasonHe`, the way an order's refusals are.
     // A breach in hand counts: moving it to another wall needs no second charge.
     const breachingCharges = (unit.breachingCharges ?? 0) + (unit.layingCharge?.type === "breach" ? 1 : 0);
-    if (type === "breach" ? breachingCharges <= 0 : !unit.canLayCharges) {
+    // A portal is sealed with explosives or tools (decision 137, question 7): any force on foot, no charge spent.
+    if (type === "seal") {
+      if (unit.kind !== "infantry") throw new Error(TUNNEL_REFUSAL.notInfantry);
+    } else if (type === "breach" ? breachingCharges <= 0 : !unit.canLayCharges) {
       throw new Error(type === "breach" ? LAY_CHARGE_REFUSAL.noBreachingCharge : LAY_CHARGE_REFUSAL.untrained);
     }
     // Its mines and IEDs, where they are counted (decision 127): one in hand counts, as a breach's does.
-    if (type !== "breach" && this.ammunition && unit.charges !== undefined && unit.charges + (unit.layingCharge && unit.layingCharge.type !== "breach" ? 1 : 0) <= 0) {
+    const counted = (t: ChargeWork["type"] | undefined) => t !== undefined && t !== "breach" && t !== "seal";
+    if (counted(type) && this.ammunition && unit.charges !== undefined && unit.charges + (counted(unit.layingCharge?.type) ? 1 : 0) <= 0) {
       throw new Error(LAY_CHARGE_REFUSAL.noCharges);
     }
     if (unit.neutralized) throw new Error(LAY_CHARGE_REFUSAL.neutralised);
@@ -3253,6 +3377,15 @@ export class Game {
       const wall = this.interior.breachPoint(this, building, breach.facing);
       if (!wall) throw new Error(LAY_CHARGE_REFUSAL.noWall);
       if (distance(unit.position, wall) > ASSAULT_RANGE_M) throw new Error(LAY_CHARGE_REFUSAL.tooFar);
+    }
+    // A portal (decision 137): one its side knows, not sealed yet, within the assault's last bound; not from below.
+    if (type === "seal") {
+      const found = portal && this.portal(portal);
+      if (!portal || !found) throw new Error(TUNNEL_REFUSAL.noPortal);
+      if (!this.knowsPortal(unit.side, portal)) throw new Error(TUNNEL_REFUSAL.unknownPortal);
+      if (this.isSealed(portal)) throw new Error(TUNNEL_REFUSAL.sealed);
+      if (unit.below) throw new Error(TUNNEL_REFUSAL.below);
+      if (distance(unit.position, found.portal.at) > ASSAULT_RANGE_M) throw new Error(TUNNEL_REFUSAL.tooFar);
     }
     // The turn has to be spent on the work, so a force that has already used
     // some of its bound cannot start one with what is left of it.
@@ -3279,6 +3412,7 @@ export class Game {
     const work: ChargeWork = {
       type,
       ...(type === "breach" && breach ? { breach: { buildingId: breach.buildingId, facing: breach.facing } } : {}),
+      ...(type === "seal" && portal ? { portal: { tunnelId: portal.tunnelId, portalId: portal.portalId } } : {}),
       position: { ...unit.position },
       turnsWorked: 0,
       startedTurn: this.turn,
@@ -3288,11 +3422,11 @@ export class Game {
     if (type === "breach") unit.breachingCharges = (unit.breachingCharges ?? 0) - 1;
     // …and a mine's or an IED's the same way, where they are counted (decision 127).
     if (this.ammunition && unit.charges !== undefined) {
-      if (unit.layingCharge && unit.layingCharge.type !== "breach") unit.charges += 1;
-      if (type !== "breach") unit.charges -= 1;
+      if (counted(unit.layingCharge?.type)) unit.charges += 1;
+      if (counted(type)) unit.charges -= 1;
     }
     unit.layingCharge = work;
-    this.journal({ kind: "layCharge", unitId, type, ...(work.breach ? { breach: { ...work.breach } } : {}) });
+    this.journal({ kind: "layCharge", unitId, type, ...(work.breach ? { breach: { ...work.breach } } : {}), ...(work.portal ? { portal: { ...work.portal } } : {}) });
   }
 
   /**
@@ -3511,7 +3645,7 @@ export class Game {
     if (plan.entry !== undefined && plan.entry !== "door" && plan.entry !== "top" && plan.entry !== "stair") throw new Error(`no such way in: ${String(plan.entry)}`);
     if (plan.expects !== undefined && plan.expects !== "below" && plan.expects !== "above") throw new Error(`no such direction: ${String(plan.expects)}`);
     if (plan.holdStoreys !== undefined && !(Array.isArray(plan.holdStoreys) && plan.holdStoreys.length > 0 && plan.holdStoreys.every((k) => Number.isInteger(k) && k >= 0))) throw new Error("storeys are counted from 0, the ground floor");
-    this.interior.setOrder(unitId, plan);
+    this.interior.setOrder(unitId, plan, this.turn);
     this.journal({ kind: "setInteriorPlan", unitId, plan: cloneForRecord(plan) });
   }
 
@@ -4055,7 +4189,7 @@ export class Game {
       // decision 75) — save another vehicle, which only the round aimed at
       // it connects with when it is an anti-armour round.
       collateral: asShell
-        ? this.units.filter((u) => u !== target && !(u.kind === "vehicle" && EXPLOSIVES[weaponKey]?.usesArmorTable))
+        ? this.onSurface().filter((u) => u !== target && !(u.kind === "vehicle" && EXPLOSIVES[weaponKey]?.usesArmorTable))
         : collateral,
       turn: this.turn,
       lethality: this.lethality,
@@ -4197,6 +4331,8 @@ export class Game {
     // decision 96): the attacker stands at its door, and the fight is fought
     // room by room as the turn closes, not resolved here from outside.
     const target = this.getUnit(defenderId);
+    // One below ground, by clearing his tunnel (decision 137): an assault on the map does not reach him.
+    if (target.below || attacker.below) return { ...this.noAssault(attackerId, defenderId), reason: target.below ? TUNNEL_REFUSAL.enemyBelow : TUNNEL_REFUSAL.below };
     // An enemy fighting in a building is in that building, wherever his force's mark stands (its door).
     const foughtIn = this.closedTerrain && this.counterattackInside ? this.interior.engagementOf(defenderId) : undefined;
     const inside =
@@ -4495,6 +4631,7 @@ export class Game {
     if (!order.destination) return null; // holding
     if (unit.neutralized && !unit.canOnlyRetreat) return { ...base, reason: "neutralised" };
     if (this.interior.inFight(unit.id)) return { ...base, reason: INTERIOR_REFUSAL.fightingInside };
+    if (unit.below) return { ...base, reason: TUNNEL_REFUSAL.below };
     if (unit.movementBlocked) return { ...base, reason: "hit last turn" };
     if (unit.surrendered) return { ...base, reason: MORALE_REFUSAL.surrendered };
     if (suppressionLevel(unit) === "pinned" && !order.withdraw && !unit.routing) {
@@ -5125,6 +5262,41 @@ export class Game {
     return distance(unit.position, target.position) > HEADS_DOWN.aimedWithinM ? { aimFactor: HEADS_DOWN.beyondAimFactor } : {};
   }
 
+  /**
+   * Go down a tunnel's portal to clear it (decision 137, question 6): an
+   * infantry force within the assault's last bound of a portal its side
+   * knows and nobody has sealed, in the combat phase, as an assault is. It
+   * goes in as the turn closes, whoever is below or nobody (para 5-7); its
+   * plan says whether it throws grenades, and by default it does not
+   * (question 9). The other side's own tunnel only.
+   */
+  clearTunnel(unitId: string, ref: PortalRef): void {
+    this.requirePhase("combat");
+    const unit = this.getUnit(unitId);
+    if (unit.kind !== "infantry") throw new Error(TUNNEL_REFUSAL.notInfantry);
+    if (unit.neutralized) throw new Error(LAY_CHARGE_REFUSAL.neutralised);
+    if (unit.surrendered) throw new Error(MORALE_REFUSAL.surrendered);
+    if (unit.routing) throw new Error(MORALE_REFUSAL.routing);
+    const morale = this.moraleRefusal(unit);
+    if (morale) throw new Error(morale);
+    if (unit.below) throw new Error(TUNNEL_REFUSAL.below);
+    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (unit.covering) throw new Error(HOLDING_COVERING_FIRE);
+    if (fitSoldiers(unit) === 0) throw new Error(LAY_CHARGE_REFUSAL.noOneLeft);
+    const found = this.portal(ref);
+    if (!found) throw new Error(TUNNEL_REFUSAL.noPortal);
+    if (found.tunnel.side === unit.side) throw new Error(TUNNEL_REFUSAL.ownTunnel);
+    if (!this.knowsPortal(unit.side, ref)) throw new Error(TUNNEL_REFUSAL.unknownPortal);
+    if (this.isSealed(ref)) throw new Error(TUNNEL_REFUSAL.sealed);
+    if (distance(unit.position, found.portal.at) > ASSAULT_RANGE_M) throw new Error(TUNNEL_REFUSAL.tooFar);
+    const fighting = this.interior.attackerSideIn(`tunnel:${found.tunnel.id}`);
+    if (fighting !== undefined && fighting !== unit.side) throw new Error(TUNNEL_REFUSAL.fightingBelow);
+    this.raiseReadiness(unit, 3);
+    unit.firedThisTurn = true;
+    this.interior.goBelow(unit, found.tunnel, ref.portalId);
+    this.journal({ kind: "clearTunnel", unitId, tunnelId: ref.tunnelId, portalId: ref.portalId });
+  }
+
   /** An assault not made: nothing fired, nothing changed. */
   private noAssault(attackerId: string, defenderId: string): AssaultResult & { coveringFire: [] } {
     const attacker = this.getUnit(attackerId), defender = this.getUnit(defenderId);
@@ -5270,7 +5442,14 @@ export class Game {
         continue;
       }
       work.turnsWorked += 1;
-      if (work.turnsWorked < CHARGE_LAYING.turnsToLay) continue;
+      if (work.turnsWorked < (work.type === "seal" ? PORTAL_SEAL.turnsToSeal : CHARGE_LAYING.turnsToLay)) continue;
+      // A portal sealed (decision 137, question 7): no way in or out by it for anyone, from now on.
+      if (work.type === "seal") {
+        delete unit.layingCharge;
+        if (work.portal && this.portal(work.portal)) this.portalsSealed.add(portalKey(work.portal.tunnelId, work.portal.portalId));
+        reports.push({ unitId: unit.id, type: "seal", position: work.position, ...(work.portal ? { portal: { ...work.portal } } : {}), sealed: true });
+        continue;
+      }
       // A breaching charge is set against the wall, to be blown as its side
       // goes in (decision 124) — unless the house fell, or another breach
       // went in first, while the work was on.

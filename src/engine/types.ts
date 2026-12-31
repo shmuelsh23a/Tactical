@@ -306,6 +306,11 @@ export interface Unit {
   carried?: AmmoStock;
   /** The charge this force is laying, while it is laying one. */
   layingCharge?: ChargeWork;
+  /**
+   * Below ground, in this tunnel (decision 137): its mark stays where it went
+   * down, and nothing on the map sees it, fires at it or reaches it.
+   */
+  below?: string;
 
   // --- covering fire (חיפוי, rules decision 18) ---
   /**
@@ -406,6 +411,12 @@ export interface BreachTarget {
   facing: Facing;
 }
 
+/** A tunnel's portal, as the map knows it (decision 137). */
+export interface PortalRef {
+  tunnelId: string;
+  portalId: string;
+}
+
 /**
  * A charge being laid during play (rules decision 16).
  *
@@ -415,10 +426,15 @@ export interface BreachTarget {
  * unit object happens to be by the time the turn ends.
  */
 export interface ChargeWork {
-  /** A charge for the ground, or a breaching charge against a house's wall (decision 124). */
-  type: Mine["type"] | "breach";
+  /**
+   * A charge for the ground, a breaching charge against a house's wall
+   * (decision 124), or the work of sealing a tunnel's portal (decision 137).
+   */
+  type: Mine["type"] | "breach" | "seal";
   /** The breaching charge's wall. */
   breach?: BreachTarget;
+  /** The portal being sealed. */
+  portal?: PortalRef;
   position: Point;
   /** Turns of work banked. Counted at the end of each turn it survived. */
   turnsWorked: number;

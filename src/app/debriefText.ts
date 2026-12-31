@@ -5,7 +5,7 @@ import type { TriggerLineEvent } from "./company.js";
 import { GO_ASKED_EVERY, LOA_RANGE_M, type HoldRelease, type MeasureKind, type OrderProblem, type OrderProblemCode } from "./order.js";
 import {
   ASSAULT_RANGE_M,
-  CHARGE_LAYING,
+  turnsOfWork,
   MAX_REGISTERED_TARGETS_PER_WEAPON,
   OBSERVATION_SECTOR,
   PREPARED_POSITION_REACH_M,
@@ -304,8 +304,8 @@ export function coveringFireHe(
 }
 
 /** What a charge is called, by kind. */
-export const chargeHe = (type: Mine["type"] | "breach") =>
-  type === "breach" ? "מטען פריצה" : type === "antiTank" ? 'מטען נ"ט' : 'מטען נ"א';
+export const chargeHe = (type: Mine["type"] | "breach" | "seal") =>
+  type === "seal" ? "אטימת פיר" : type === "breach" ? "מטען פריצה" : type === "antiTank" ? 'מטען נ"ט' : 'מטען נ"א';
 
 /** A face of a house, by the compass (decision 124). */
 export const facingHe: Record<Facing, string> = { north: "הצפוני", east: "המזרחי", south: "הדרומי", west: "המערבי" };
@@ -327,6 +327,12 @@ export function chargeWorkHe(
   opts: { where?: boolean } = {},
 ): string {
   const where = opts.where === false ? "" : ` ${at(report.position)}`;
+  // Sealing a portal (decision 137).
+  if (report.type === "seal") {
+    if (report.sealed) return `${name} אטם את הפיר${where} — אין עוד דרך בו פנימה או החוצה`;
+    const lost = report.interrupted === "moved" ? "זז ממקומו" : report.interrupted === "fought" ? "פתח באש" : report.interrupted === "neutralized" ? "נוטרל" : "נפגע";
+    return `${name} הפסיק לאטום את הפיר — ${lost}, העבודה אבדה`;
+  }
   if (report.mine) return `${name} סיים להניח ${chargeHe(report.type)}${where}`;
   if (report.placed && report.breach) return `${name} הציב מטען פריצה בקיר ${facingHe[report.breach.facing]} — יופעל עם ההסתערות פנימה`;
   if (report.breach) {
@@ -834,8 +840,12 @@ export function describeAction(action: RecordedAction, names: Map<string, string
       return `${who(action.unitId)} — תוכנית לקרב בתוך מבנה: ${describeInteriorPlan(action.plan)}`;
     case "setDisengagement":
       return action.plan ? `${who(action.unitId)} — תנאי ניתוק: ${describeDisengagement(action.plan)}` : `${who(action.unitId)} — תנאי הניתוק בוטלו`;
+    case "clearTunnel":
+      return `${who(action.unitId)} יורד במנהרה לטהר אותה`;
     case "layCharge":
-      return action.type === "breach" && action.breach
+      return action.type === "seal"
+        ? `${who(action.unitId)} מתחיל לאטום פיר`
+        : action.type === "breach" && action.breach
         ? `${who(action.unitId)} מתחיל להציב מטען פריצה בקיר ${facingHe[action.breach.facing]}`
         : action.type
         ? `${who(action.unitId)} מתחיל להניח ${chargeHe(action.type)}`
@@ -1133,9 +1143,12 @@ export function describeOutcome(
     case "setDisengagement":
       return outcome.plan ? "כשתנאי מתקיים — ניתוק מגע בתרגולת, אל העמדה הבאה" : "הכוח נשאר בעמדתו";
 
+    case "clearTunnel":
+      return "יורד עם סגירת התור, מעבר אחר מעבר; רימונים רק אם התוכנית מבקשת";
+
     case "layCharge":
       return outcome.type
-        ? `${CHARGE_LAYING.turnsToLay} תורות עבודה — הכוח נשאר במקומו ואינו לוחם`
+        ? `${turnsOfWork(outcome.type)} תורות עבודה — הכוח נשאר במקומו ואינו לוחם`
         : "העבודה שנצברה אבדה";
 
     case "setCovering":

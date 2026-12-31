@@ -15,6 +15,7 @@ import {
   CAMOUFLAGE,
   READINESS,
   CHARGE_LAYING,
+  turnsOfWork,
   DIG_IN,
   OBSERVATION_SECTOR,
   SCOUTING,
@@ -3193,7 +3194,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                         <p className="hint">
                           מניח {chargeHe(selectedOwn.layingCharge.type)} —{" "}
                           {turnsLeftHe(
-                            CHARGE_LAYING.turnsToLay - selectedOwn.layingCharge.turnsWorked,
+                            turnsOfWork(selectedOwn.layingCharge.type) - selectedOwn.layingCharge.turnsWorked,
                           )}
                           . תנועה, ירי או פגיעה בכוח יאבדו את העבודה.
                         </p>
