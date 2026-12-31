@@ -26,6 +26,7 @@ import type { AssaultResult } from "./combat/assault.js";
 import type { DetectionResult, Observation } from "./combat/detection.js";
 import {
   Game,
+  type BelowMoveReport,
   type ChargeWorkReport,
   type MoveResult,
   type Phase,
@@ -110,6 +111,7 @@ export type RecordedAction =
   | { kind: "assault"; attackerId: string; defenderId: string; grenades: number }
   /** Down a tunnel's portal to clear it (decision 137). */
   | { kind: "clearTunnel"; unitId: string; tunnelId: string; portalId: string }
+  | { kind: "moveBelow"; unitId: string; tunnelId: string | null; portalId: string | null }
   | { kind: "deploySmoke"; source: SmokeSource; side: Side; center: Point; radius: number }
   | { kind: "issueOrders"; unitId: string; commanderPosition?: Point }
   | { kind: "setStandingOrder"; unitId: string; order: Omit<StandingOrder, "issuedTurn"> }
@@ -582,6 +584,8 @@ export type ActionOutcome =
        * produces none either.
        */
       chargeWork?: ChargeWorkReport[];
+      /** What movement under the map did as the turn closed (decision 137). Optional: none with no move below. */
+      below?: BelowMoveReport[];
       /**
        * What morale did as the turn closed (rules decision 19): men broken,
        * heroes, rallies, routs, surrenders. Optional for the same reason.
@@ -607,6 +611,7 @@ export type ActionOutcome =
   | { kind: "fireExplosive"; result: WithCoveringFire<DirectExplosiveResult> }
   | { kind: "assault"; result: WithCoveringFire<AssaultResult> }
   | { kind: "clearTunnel" }
+  | { kind: "moveBelow" }
   | { kind: "deploySmoke"; order: SmokeOrder }
   | { kind: "issueOrders"; accepted: boolean }
   | { kind: "setStandingOrder"; accepted: boolean }
@@ -803,6 +808,7 @@ export function replayWithOutcomes(
           ...(r.interior ? { interior: r.interior } : {}),
           ...(r.ammunition ? { ammunition: r.ammunition } : {}),
           ...(r.arrived ? { arrived: r.arrived } : {}),
+          ...(r.below ? { below: r.below } : {}),
         };
         break;
       }
@@ -819,6 +825,7 @@ export function replayWithOutcomes(
           ...(r.interior.length ? { interior: r.interior } : {}),
           ...(r.ammunition.length ? { ammunition: r.ammunition } : {}),
           ...(r.arrived.length ? { arrived: r.arrived } : {}),
+          ...(r.below.length ? { below: r.below } : {}),
         };
         break;
       }
@@ -931,6 +938,10 @@ export function replayWithOutcomes(
       case "clearTunnel":
         game.clearTunnel(action.unitId, { tunnelId: action.tunnelId, portalId: action.portalId });
         outcome = { kind: "clearTunnel" };
+        break;
+      case "moveBelow":
+        game.moveBelow(action.unitId, action.tunnelId !== null && action.portalId !== null ? { tunnelId: action.tunnelId, portalId: action.portalId } : null);
+        outcome = { kind: "moveBelow" };
         break;
       case "deploySmoke":
         outcome = {

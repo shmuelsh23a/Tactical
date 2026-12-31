@@ -388,6 +388,7 @@ export {
   type PreparedPosition,
   type DisengagementPlan,
   type MoveResult,
+  type BelowMoveReport,
   type ChargeWorkReport,
   type WithCoveringFire,
   type SmokeOrder,

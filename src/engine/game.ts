@@ -11,6 +11,8 @@ import {
   type Point,
 } from "./geometry.js";
 import { FACINGS } from "./interior/floorPlan.js";
+import { alongRoute, tunnelRoute, type TunnelRoute } from "./interior/tunnel.js";
+import { TUNNEL_MOVE } from "./data/interior.js";
 import type {
   BreachTarget,
   ChargeWork,
@@ -48,7 +50,7 @@ import {
 } from "./data/planning.js";
 import { MOVEMENT_PROFILES, UNDER_FIRE_SPEED_MULTIPLIER } from "./data/movement.js";
 import { ARES_AIRBURST, EXPLOSIVES, MORTAR_DOWN_CHECKED, RIFLE_GRENADIERS, SHELL_VS_MEN, shellVsMen, type Fuze, type ShellCover, type ShellVsMen } from "./data/explosives.js";
-import { DOCTRINE_MORTARS, FIRE_UNIT_TUBES, GRENADES_CARRIED, explosiveEntry, LETHALITIES, LETHAL_AREA_M2, type Checked, RATE_OF_FIRE, RESEARCH_ROUNDS_FOR_EFFECT, freshness, rollRate, type Lethality } from "./data/lethality.js";
+import { DOCTRINE_MORTARS, FIRE_UNIT_TUBES, GRENADES_CARRIED, explosiveEntry, LETHALITIES, LETHAL_AREA_M2, type Checked, RATE_OF_FIRE, RESEARCH_ROUNDS_FOR_EFFECT, TURN_SECONDS, freshness, rollRate, type Lethality } from "./data/lethality.js";
 import {
   ADJUSTMENT_RADIUS_M,
   BURST_HEIGHT_M,
@@ -119,7 +121,7 @@ import {
 import { resolveIndirectFire, postureFactor, shellFactor, type IndirectFireResult } from "./combat/indirectFire.js";
 import { ASSAULT_RANGE_M, resolveAssault, type AssaultResult } from "./combat/assault.js";
 import { applyBleeding, decaySmoke, endTurnUnitUpkeep } from "./upkeep.js";
-import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, TUNNEL_REFUSAL, portalKey, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
+import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, TUNNEL_REFUSAL, portalKey, tunnelPlace, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
 import { fitSoldiers, killOutright, refreshUnitStatus } from "./units.js";
 import {
   FLAT_GROUND,
@@ -463,6 +465,33 @@ export interface ChargeWorkReport {
    * engine marks a force that was merely shot at.
    */
   interrupted?: "moved" | "fought" | "hit" | "neutralized" | "gone";
+}
+
+/**
+ * What movement under the map did as a turn closed (decision 137, question
+ * 5): a force went down its portal; came up another, perhaps seen by the
+ * enemy, who then knows the portal; met the enemy below and came back up, or
+ * did not go down for it; or found every way out sealed.
+ */
+export interface BelowMoveReport {
+  unitId: string;
+  tunnelId: string;
+  kind: "down" | "up" | "met" | "shutIn";
+  /** The portal it went down or came up, and where that is. */
+  portalId?: string;
+  at?: Point;
+  /** The side that saw it come up, and now knows the portal. */
+  seenBy?: Side;
+}
+
+/** A force on its way under the map (decision 137, question 5): its route, and the seconds of it walked. */
+interface BelowMove {
+  tunnelId: string;
+  to: string;
+  route: TunnelRoute;
+  walkedS: number;
+  /** The first turn whose close it walks on. */
+  fromTurn: number;
 }
 
 /** What a call for smoke produced: a screen on the map, or one still in flight. */
@@ -1358,6 +1387,14 @@ export class Game {
     return [...this.portalsSealed].sort();
   }
 
+  /** Movement under the map in hand, and tunnels cleared (decision 137): for the state's digest, empty with none. */
+  belowState(): { orders?: [string, string, string | null, number][]; moves?: [string, string, string, number, number][]; cleared?: [string, Side][] } {
+    const orders = [...this.belowOrders].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, o]) => [id, o.tunnelId, o.to, o.turn] as [string, string, string | null, number]);
+    const moves = [...this.belowMoves].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, m]) => [id, m.tunnelId, m.to, m.walkedS, m.fromTurn] as [string, string, string, number, number]);
+    const cleared = [...this.tunnelsCleared].sort(([a], [b]) => (a < b ? -1 : 1));
+    return { ...(orders.length ? { orders } : {}), ...(moves.length ? { moves } : {}), ...(cleared.length ? { cleared } : {}) };
+  }
+
   /** Each side's known portals, by `portalKey`, sorted: for the state's digest. */
   knownPortals(): Record<Side, string[]> {
     return { RED: [...this.portalsKnown.RED].sort(), BLUE: [...this.portalsKnown.BLUE].sort() };
@@ -1446,6 +1483,12 @@ export class Game {
   private readonly portalsKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
   /** Portals sealed (question 7), by `portalKey`: no way in or out for anyone. */
   private readonly portalsSealed = new Set<string>();
+  /** Tunnels a side has cleared (decision 137): the other side's network it may now pass (question 5 (c)). */
+  private readonly tunnelsCleared = new Map<string, Side>();
+  /** Orders to move under the map not yet begun (question 5), by force: where to, and when given. */
+  private readonly belowOrders = new Map<string, { tunnelId: string; to: string | null; turn: number }>();
+  /** Forces on their way under the map (question 5), by force. */
+  private readonly belowMoves = new Map<string, BelowMove>();
   smoke: SmokeScreen[] = [];
   pendingFire: PendingFireMission[] = [];
   pendingSmoke: PendingSmokeMission[] = [];
@@ -2051,6 +2094,8 @@ export class Game {
     ammunition?: AmmunitionReport[];
     /** Reinforcements that came onto the map as the new turn began (decision 122). */
     arrived?: { side: Side; unitIds: string[] }[];
+    /** What movement under the map did as the turn closed (decision 137). */
+    below?: BelowMoveReport[];
   } {
     const result = this.internally(() => {
       if (this.phase === "summary") {
@@ -2058,8 +2103,10 @@ export class Game {
         // The minute inside every building being fought for (rules decision
         // 96), before the upkeep: the morale step finds its losses itself.
         const interior = this.closedTerrain
-          ? this.interior.resolveTurn({ units: this.units, terrain: this.terrain, turn: this.turn, seed: this.seed, contact: (a, b) => this.exchangeContact(a, b), windowFire: this.windowFire, moraleInside: this.moraleInside && this.morale, counterattackInside: this.counterattackInside, ...(this.ammunition ? { ammoSupply: { outside: (side: Side, buildingId: string) => this.grenadeFromOutside(side, buildingId) } } : {}), portalFound: (side, tunnelId, portalId) => { this.revealPortal(side, { tunnelId, portalId }); }, portalSealed: (tunnelId, portalId) => this.isSealed({ tunnelId, portalId }) })
+          ? this.interior.resolveTurn({ units: this.units, terrain: this.terrain, turn: this.turn, seed: this.seed, contact: (a, b) => this.exchangeContact(a, b), windowFire: this.windowFire, moraleInside: this.moraleInside && this.morale, counterattackInside: this.counterattackInside, ...(this.ammunition ? { ammoSupply: { outside: (side: Side, buildingId: string) => this.grenadeFromOutside(side, buildingId) } } : {}), portalFound: (side, tunnelId, portalId) => { this.revealPortal(side, { tunnelId, portalId }); }, portalSealed: (tunnelId, portalId) => this.isSealed({ tunnelId, portalId }), tunnelCleared: (side, tunnelId) => { this.tunnelsCleared.set(tunnelId, side); } })
           : [];
+        // Movement under the map (decision 137, question 5), once any fight below has begun or ended.
+        const below = this.belowMoves.size || this.belowOrders.size ? this.progressBelowMoves() : [];
         // The turn ends here, and with it any charge-laying work that was
         // going on: the step that closes the turn reports what became of it.
         const { chargeWork, morale, ammunition } = this.endOfTurnUpkeep();
@@ -2067,7 +2114,7 @@ export class Game {
         this.settleBreaksInside();
         interior.push(...this.brokenInside.splice(0));
         const begun = this.beginTurn();
-        return { phase: this.phase, chargeWork, ...(this.morale ? { morale } : {}), ...(interior.length ? { interior } : {}), ...(ammunition.length ? { ammunition } : {}), ...(begun.arrived ? { arrived: begun.arrived } : {}) };
+        return { phase: this.phase, chargeWork, ...(this.morale ? { morale } : {}), ...(interior.length ? { interior } : {}), ...(ammunition.length ? { ammunition } : {}), ...(begun.arrived ? { arrived: begun.arrived } : {}), ...(below.length ? { below } : {}) };
       }
       const idx = PHASES.indexOf(this.phase);
       this.phase = PHASES[idx + 1]!;
@@ -2112,7 +2159,9 @@ export class Game {
     interior: InteriorReport[];
     ammunition: AmmunitionReport[];
     arrived: { side: Side; unitIds: string[] }[];
+    below: BelowMoveReport[];
   } {
+    const below: BelowMoveReport[] = [];
     const interior: InteriorReport[] = [];
     const ammunition: AmmunitionReport[] = [];
     const arrived: { side: Side; unitIds: string[] }[] = [];
@@ -2133,11 +2182,12 @@ export class Game {
         if (step.interior) interior.push(...step.interior);
         if (step.ammunition) ammunition.push(...step.ammunition);
         if (step.arrived) arrived.push(...step.arrived);
+        if (step.below) below.push(...step.below);
         if (++guard > 100) throw new Error(`advanceToPhase: "${target}" not reached`);
       }
     });
     this.journal({ kind: "advanceToPhase", target });
-    return { phase: this.phase, resolved, smokeArrived, observed, chargeWork, morale, interior, ammunition, arrived };
+    return { phase: this.phase, resolved, smokeArrived, observed, chargeWork, morale, interior, ammunition, arrived, below };
   }
 
   private requirePhase(p: Phase): void {
@@ -3236,6 +3286,20 @@ export class Game {
   }
 
   /**
+   * A force that fires from its own side's portal shows it to the side it
+   * fires at (decision 137, question 4: a portal is found "by the enemy coming
+   * out of it or firing from it"): within `TUNNEL_MOVE.fireFromM` of it. ⚠️
+   * Ours, the distance.
+   */
+  private fireShowsPortal(attacker: Unit, target: Unit): void {
+    if (attacker.side === target.side) return;
+    for (const t of this.tunnels) {
+      if (t.side !== attacker.side) continue;
+      for (const p of t.portals) if (distance(attacker.position, p.at) <= TUNNEL_MOVE.fireFromM) this.revealPortal(target.side, { tunnelId: t.id, portalId: p.id });
+    }
+  }
+
+  /**
    * A shot puts both forces on each other's map: the firer plainly has the
    * force it is shooting at, and the force being shot at learns where the fire
    * is coming from. Direct fire only — an indirect mission comes from off the
@@ -4081,6 +4145,7 @@ export class Game {
       if (unready) this.surprise(target);
       this.tire(attacker, alreadyFired);
       this.exchangeContact(attacker, target);
+      this.fireShowsPortal(attacker, target);
       const cover = opts.cover ? COVER_MODIFIERS[opts.cover] : this.suppressionCover(target, attacker.position);
       this.noteFire(target, "direct", this.burstSuppression(opts.weapon, attacker, fireResult, cover), attacker.position, undefined, attacker.id);
       this.stress.credit(attacker, fireResult.newCasualties, target.neutralized && !targetWasNeutralized);
@@ -4232,6 +4297,7 @@ export class Game {
     if (result.fired) {
       this.tire(attacker, alreadyFired);
       this.exchangeContact(attacker, target);
+      this.fireShowsPortal(attacker, target);
       const caught = result.blast?.targets ?? [];
       const bodies = caught.reduce((n, t) => n + t.newCasualties, 0);
       // A roof halves it, as it does a shell's (decision 63, S3).
@@ -5312,6 +5378,189 @@ export class Game {
     unit.firedThisTurn = true;
     this.interior.goBelow(unit, found.tunnel, ref.portalId);
     this.journal({ kind: "clearTunnel", unitId, tunnelId: ref.tunnelId, portalId: ref.portalId });
+  }
+
+  /**
+   * The tunnels `side` may move through (question 5 (c)): its own network,
+   * and the other side's it has cleared.
+   */
+  private passable(side: Side, tunnel: Tunnel): boolean {
+    return tunnel.side === side || this.tunnelsCleared.get(tunnel.id) === side;
+  }
+
+  /**
+   * Where a force could go under the map (decision 137, question 5): from a
+   * tunnel it is in, or one with a portal in reach, the other portals of it
+   * its side knows and nobody has sealed. Empty when it may not go below.
+   */
+  belowDestinations(unitId: string): (PortalRef & { at: Point })[] {
+    const unit = this.getUnit(unitId);
+    if (unit.kind !== "infantry" || unit.neutralized || unit.surrendered || unit.routing || this.interior.inFight(unitId) || !this.closedTerrain) return [];
+    const out: (PortalRef & { at: Point })[] = [];
+    for (const t of this.tunnels) {
+      if (!this.passable(unit.side, t)) continue;
+      const open = t.portals.filter((p) => this.knowsPortal(unit.side, { tunnelId: t.id, portalId: p.id }) && !this.isSealed({ tunnelId: t.id, portalId: p.id }));
+      const entry = unit.below === t.id ? undefined : this.entryPortal(unit, t);
+      if (unit.below !== t.id && !entry) continue;
+      for (const p of open) if (p.id !== entry?.id) out.push({ tunnelId: t.id, portalId: p.id, at: { ...p.at } });
+    }
+    return out;
+  }
+
+  /** The portal of `tunnel` a force on the map would go down: the nearest its side knows, not sealed, in the assault's last bound. */
+  private entryPortal(unit: Unit, tunnel: Tunnel): TunnelPortal | undefined {
+    let best: TunnelPortal | undefined, near = ASSAULT_RANGE_M;
+    for (const p of tunnel.portals) {
+      const ref = { tunnelId: tunnel.id, portalId: p.id };
+      if (!this.knowsPortal(unit.side, ref) || this.isSealed(ref)) continue;
+      const d = distance(unit.position, p.at);
+      if (d <= near) { near = d; best = p; }
+    }
+    return best;
+  }
+
+  /** Where a force is bound under the map, if anywhere: its order, or its way. */
+  belowOrderOf(unitId: string): (PortalRef & { pending: boolean }) | undefined {
+    const o = this.belowOrders.get(unitId);
+    if (o) return o.to === null ? undefined : { tunnelId: o.tunnelId, portalId: o.to, pending: true };
+    const m = this.belowMoves.get(unitId);
+    return m ? { tunnelId: m.tunnelId, portalId: m.to, pending: false } : undefined;
+  }
+
+  /**
+   * Move under the map (decision 137, question 5 (c)), in the movement phase:
+   * a force on foot goes down a portal its side knows within the assault's
+   * last bound, and comes up `to`, another of the same tunnel, unseen on the
+   * way; or one already below makes for `to`. Only through its side's own
+   * tunnel or one it has cleared. A force on the map goes down as the turn
+   * closes and walks from the next; an order to men below reaches them a turn
+   * late (question 12). `null` stops the move: before it went down, at once;
+   * below, a turn late, where it then is.
+   */
+  moveBelow(unitId: string, to: PortalRef | null): void {
+    this.requirePhase("movement");
+    if (!this.closedTerrain) throw new Error(TUNNEL_REFUSAL.notPlayed);
+    const unit = this.getUnit(unitId);
+    if (unit.kind !== "infantry") throw new Error(TUNNEL_REFUSAL.notInfantry);
+    if (unit.neutralized) throw new Error(LAY_CHARGE_REFUSAL.neutralised);
+    if (unit.surrendered) throw new Error(MORALE_REFUSAL.surrendered);
+    if (unit.routing) throw new Error(MORALE_REFUSAL.routing);
+    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (to === null) {
+      const moving = this.belowMoves.get(unitId);
+      if (moving) this.belowOrders.set(unitId, { tunnelId: moving.tunnelId, to: null, turn: this.turn });
+      else this.belowOrders.delete(unitId);
+      this.journal({ kind: "moveBelow", unitId, tunnelId: null, portalId: null });
+      return;
+    }
+    const found = this.portal(to);
+    if (!found) throw new Error(TUNNEL_REFUSAL.noPortal);
+    if (!this.passable(unit.side, found.tunnel)) throw new Error(TUNNEL_REFUSAL.notPassable);
+    if (!this.knowsPortal(unit.side, to)) throw new Error(TUNNEL_REFUSAL.unknownPortal);
+    if (this.isSealed(to)) throw new Error(TUNNEL_REFUSAL.sealed);
+    if (unit.below && unit.below !== found.tunnel.id) throw new Error(TUNNEL_REFUSAL.below);
+    if (!unit.below) {
+      if (unit.covering) throw new Error(HOLDING_COVERING_FIRE);
+      const entry = this.entryPortal(unit, found.tunnel);
+      if (!entry) throw new Error(TUNNEL_REFUSAL.tooFar);
+      if (entry.id === to.portalId) throw new Error(TUNNEL_REFUSAL.samePortal);
+    }
+    this.belowOrders.set(unitId, { tunnelId: to.tunnelId, to: to.portalId, turn: this.turn });
+    this.journal({ kind: "moveBelow", unitId, tunnelId: to.tunnelId, portalId: to.portalId });
+  }
+
+  /** The forces below as a turn starts to close, still fighting, by tunnel and side: what a force going through would meet. */
+  private belowNow(): Set<string> {
+    return new Set(this.units.filter((u) => u.below && !u.neutralized && !u.surrendered && fitSoldiers(u) > 0).map((u) => `${u.below}/${u.side}`));
+  }
+
+  /**
+   * Movement under the map as a turn closes (decision 137, question 5):
+   * orders that have reached their men begin, and every force on its way
+   * walks a turn's worth of its route. ⚠️ Ours, all of it: a force that
+   * would go down a tunnel where the enemy is, or is fighting, stays up; one
+   * on its way that meets the enemy below comes back up the nearest portal
+   * open (who is below judged as the close begins, so two forces going down
+   * at once meet alike, a turn later); one that reaches its portal comes up it, or the nearest open if it
+   * was sealed on the way, and with all sealed it is shut in. Coming up, it
+   * is seen by an enemy force on the map with a line to it within
+   * `TUNNEL_MOVE.seenEmergingM`, and the portal is found (question 4).
+   */
+  private progressBelowMoves(): BelowMoveReport[] {
+    const reports: BelowMoveReport[] = [];
+    const fightBelow = (tunnelId: string) => this.interior.fightIn(tunnelPlace(tunnelId));
+    // Who meets whom is judged on who was below as the close began, so two forces going down at once meet alike.
+    const below = this.belowNow();
+    const enemyBelow = (side: Side, tunnelId: string) => below.has(`${tunnelId}/${side === "RED" ? "BLUE" : "RED"}`);
+    for (const [id, order] of [...this.belowOrders]) {
+      const unit = this.units.find((u) => u.id === id);
+      const tunnel = this.tunnels.find((t) => t.id === order.tunnelId);
+      if (!unit || !tunnel || unit.neutralized || unit.surrendered || this.interior.inFight(id)) { this.belowOrders.delete(id); continue; }
+      // An order to men below reaches them a turn late (question 12).
+      if (unit.below && order.turn >= this.turn) continue;
+      this.belowOrders.delete(id);
+      if (order.to === null) { this.belowMoves.delete(id); continue; }
+      const goal = tunnel.portals.find((p) => p.id === order.to);
+      if (!goal) continue;
+      if (!unit.below) {
+        const entry = this.entryPortal(unit, tunnel);
+        if (!entry) continue;
+        if (fightBelow(tunnel.id) || enemyBelow(unit.side, tunnel.id)) { reports.push({ unitId: id, tunnelId: tunnel.id, kind: "met", portalId: entry.id, at: { ...entry.at } }); continue; }
+        const route = tunnelRoute(tunnel, entry.at, goal.at);
+        if (!route) continue;
+        unit.position = { ...entry.at };
+        unit.below = tunnel.id;
+        this.belowMoves.set(id, { tunnelId: tunnel.id, to: goal.id, route, walkedS: 0, fromTurn: this.turn + 1 });
+        reports.push({ unitId: id, tunnelId: tunnel.id, kind: "down", portalId: entry.id, at: { ...entry.at } });
+      } else {
+        const route = tunnelRoute(tunnel, unit.position, goal.at);
+        if (route) this.belowMoves.set(id, { tunnelId: tunnel.id, to: goal.id, route, walkedS: 0, fromTurn: this.turn });
+        else this.belowMoves.delete(id);
+      }
+    }
+    for (const [id, move] of [...this.belowMoves]) {
+      const unit = this.units.find((u) => u.id === id);
+      const tunnel = this.tunnels.find((t) => t.id === move.tunnelId);
+      if (!unit || !tunnel || unit.below !== move.tunnelId || unit.neutralized || unit.surrendered || this.interior.inFight(id)) { this.belowMoves.delete(id); continue; }
+      if (move.fromTurn > this.turn) continue;
+      if (fightBelow(tunnel.id) || enemyBelow(unit.side, tunnel.id)) {
+        this.belowMoves.delete(id);
+        const up = this.comeUp(unit, tunnel, undefined);
+        reports.push({ unitId: id, tunnelId: tunnel.id, kind: up ? "met" : "shutIn", ...(up ? { portalId: up.portalId, at: { ...unit.position } } : {}), ...(up?.seenBy ? { seenBy: up.seenBy } : {}) });
+        continue;
+      }
+      move.walkedS += TURN_SECONDS;
+      const total = move.route.seconds[move.route.seconds.length - 1]!;
+      unit.position = alongRoute(move.route, move.walkedS);
+      if (move.walkedS < total) continue;
+      this.belowMoves.delete(id);
+      const up = this.comeUp(unit, tunnel, move.to);
+      reports.push({ unitId: id, tunnelId: tunnel.id, kind: up ? "up" : "shutIn", ...(up ? { portalId: up.portalId, at: { ...unit.position } } : {}), ...(up?.seenBy ? { seenBy: up.seenBy } : {}) });
+    }
+    return reports;
+  }
+
+  /**
+   * A force below comes up (question 5): its portal if open, else the open
+   * one nearest where it is; undefined, still below, with every one sealed.
+   * An enemy force on the map with a line to the portal, near enough, sees
+   * it come up and finds the portal (question 4).
+   */
+  private comeUp(unit: Unit, tunnel: Tunnel, portalId: string | undefined): { portalId: string; seenBy?: Side } | undefined {
+    const open = tunnel.portals.filter((p) => !this.isSealed({ tunnelId: tunnel.id, portalId: p.id }));
+    let at = open.find((p) => p.id === portalId);
+    if (!at) {
+      let near = Infinity;
+      for (const p of open) { const d = distance(unit.position, p.at); if (d < near) { near = d; at = p; } }
+    }
+    if (!at) return undefined;
+    delete unit.below;
+    unit.position = { ...at.at };
+    const enemy: Side = unit.side === "RED" ? "BLUE" : "RED";
+    const ref = { tunnelId: tunnel.id, portalId: at.id };
+    const seen = !this.knowsPortal(enemy, ref) && this.onSurface().some((e) => e.side === enemy && !e.neutralized && !e.surrendered && distance(e.position, at.at) <= TUNNEL_MOVE.seenEmergingM && this.spots(e, unit));
+    if (seen) this.revealPortal(enemy, ref);
+    return { portalId: at.id, ...(seen ? { seenBy: enemy } : {}) };
   }
 
   /**

@@ -14,6 +14,7 @@ import {
   SMOKE_REFUSAL,
   RESUPPLY,
   sectorBonus,
+  type BelowMoveReport,
 } from "../engine/index.js";
 import type {
   AmmunitionReport,
@@ -286,6 +287,10 @@ export function reasonHe(reason?: string): string {
       return "במשחק זה אין קרב בשטח סגור";
     case TUNNEL_REFUSAL.fightingBelow:
       return "האויב כבר נלחם במנהרה";
+    case TUNNEL_REFUSAL.notPassable:
+      return "רק במנהרה שלנו, או בזו שטיהרנו";
+    case TUNNEL_REFUSAL.samePortal:
+      return "זה הפיר שהכוח יורד בו";
     default:
       return reason ?? "לא ניתן לבצע";
   }
@@ -556,6 +561,29 @@ export function criticalHe(criticals: number | undefined, how: "window" | "roof"
   if (!criticals) return "";
   const where = how === "roof" ? "חדר דרך הגג" : "חדר דרך חלון או חרך";
   return criticals > 1 ? ` · ${criticals} פגזים ${where}` : ` · ${where}`;
+}
+
+/**
+ * What movement under the map did as a turn closed (decision 137, question
+ * 5), as its own side reads it.
+ */
+export function belowMoveHe(report: BelowMoveReport, name: string): string {
+  const where = report.at ? ` ב${squareHe(report.at)}` : "";
+  switch (report.kind) {
+    case "down":
+      return `${name} ירד למנהרה בפיר${where}`;
+    case "up":
+      return `${name} עלה מהמנהרה בפיר${where}`;
+    case "met":
+      return `${name} נתקל באויב במנהרה — נשאר על פני הקרקע בפיר${where}`;
+    case "shutIn":
+      return `${name} לכוד מתחת לקרקע — כל הפירים נאטמו`;
+  }
+}
+
+/** The same, as the enemy who saw the force come up reads it (question 4): a portal, not who. */
+export function belowSeenHe(report: BelowMoveReport): string {
+  return `אויב עלה מפיר מנהרה${report.at ? ` ב${squareHe(report.at)}` : ""}`;
 }
 
 /**
@@ -912,6 +940,8 @@ export function describeAction(action: RecordedAction, names: Map<string, string
       return action.plan ? `${who(action.unitId)} — תנאי ניתוק: ${describeDisengagement(action.plan)}` : `${who(action.unitId)} — תנאי הניתוק בוטלו`;
     case "clearTunnel":
       return `${who(action.unitId)} יורד במנהרה לטהר אותה`;
+    case "moveBelow":
+      return action.portalId === null ? `${who(action.unitId)} — התנועה במנהרה בוטלה` : `${who(action.unitId)} נע במנהרה אל פיר אחר`;
     case "layCharge":
       return action.type === "seal"
         ? `${who(action.unitId)} מתחיל לאטום פיר`
@@ -1011,6 +1041,11 @@ export function describeOutcome(
       for (const report of outcome.chargeWork ?? []) {
         if (!lens.isOwn(report.unitId)) continue;
         parts.push(chargeWorkHe(report, who(report.unitId)));
+      }
+      // Movement under the map (decision 137): the reader's own, and an enemy he saw come up.
+      for (const report of outcome.below ?? []) {
+        if (lens.isOwn(report.unitId)) parts.push(belowMoveHe(report, who(report.unitId)));
+        else if (report.seenBy && (lens.side == null || lens.side === report.seenBy)) parts.push(belowSeenHe(report));
       }
       // Morale (rules decision 19): the reader's own forces in full; of the
       // enemy's, only a rout or a surrender the engine says his side watched —
@@ -1217,6 +1252,9 @@ export function describeOutcome(
 
     case "clearTunnel":
       return "יורד עם סגירת התור, מעבר אחר מעבר; רימונים רק אם התוכנית מבקשת";
+
+    case "moveBelow":
+      return "יורד עם סגירת התור ונע מתחת לקרקע, בלי להיראות; לכוח שכבר מתחת לקרקע הפקודה מגיעה תור אחד באיחור";
 
     case "layCharge":
       return outcome.type

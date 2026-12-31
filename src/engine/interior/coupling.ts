@@ -143,7 +143,7 @@ export const GOES_INSIDE = "goes inside";
 
 /** Why an order about a tunnel is refused (decision 137). Short keys, shown to a Hebrew player through `reasonHe`. */
 export const TUNNEL_REFUSAL = {
-  /** A force below ground does not move on the map (movement under it is step 6). */
+  /** A force below ground does not move on the map, only under it (question 5). */
   below: "below ground",
   /** An enemy below ground is not assaulted on the map: his tunnel is cleared. */
   enemyBelow: "the enemy is below ground",
@@ -155,6 +155,10 @@ export const TUNNEL_REFUSAL = {
   notInfantry: "only men on foot go below",
   /** A game without closed terrain (decision 96) plays no fight below. */
   notPlayed: "closed terrain is not played",
+  /** Movement under the map only through its own side's tunnel, or one it has cleared (question 5 (c)). */
+  notPassable: "a tunnel its side may not pass",
+  /** A move under the map ends at another portal than the one it goes down. */
+  samePortal: "the portal it would go down",
   /** A fight below already on: joined by its own side, never by the other. */
   fightingBelow: "the other side is fighting below",
 } as const;
@@ -199,6 +203,8 @@ export interface InteriorWorld {
   readonly portalFound?: (side: Side, tunnelId: string, portalId: string) => void;
   /** Decision 137: is this portal sealed? */
   readonly portalSealed?: (tunnelId: string, portalId: string) => boolean;
+  /** A side has cleared a tunnel (decision 137): its men may move through it after (question 5 (c)). */
+  readonly tunnelCleared?: (side: Side, tunnelId: string) => void;
 }
 
 /** A man of a force fighting inside whom the street can see, and who can see it (decision 98). */
@@ -872,7 +878,10 @@ export class InteriorBattles {
         // mapping it "may reveal other hidden entrances" (ATP 3-21.50 (2025), para 5-141) — all of them, ⚠️ ours.
         if (tunnel) {
           for (const id of e.attackerUnits) this.surfaceAttacker(world, tunnel, this.unit(world, id), e.way);
-          if (result.outcome === "cleared") for (const p of tunnel.portals) world.portalFound?.(e.attackerSide, tunnel.id, p.id);
+          if (result.outcome === "cleared") {
+            for (const p of tunnel.portals) world.portalFound?.(e.attackerSide, tunnel.id, p.id);
+            world.tunnelCleared?.(e.attackerSide, tunnel.id);
+          }
         }
       }
     }

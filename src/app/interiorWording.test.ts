@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { InteriorReport } from "../engine/index.js";
-import { describeInteriorPlan, interiorReportHe, reasonHe } from "./debriefText.js";
+import type { ActionOutcome, InteriorReport } from "../engine/index.js";
+import { describeInteriorPlan, describeOutcome, interiorReportHe, reasonHe } from "./debriefText.js";
 
 /** A fight inside a building, as each side reads it (rules decisions 96 and 13). */
 const report: InteriorReport = {
@@ -123,5 +123,32 @@ describe("a fight below ground, in Hebrew (decision 137)", () => {
     expect(interiorReportHe(below, names, "RED")).not.toContain("נמצאו");
     expect(interiorReportHe(below, names, "RED")).toContain("2 מלכודות הופעלו");
     expect(interiorReportHe(below, names, "BLUE")).toContain("2 מלכודות הופעלו");
+  });
+});
+
+describe("movement under the map, in the debrief (decision 137, question 5)", () => {
+  const sides = new Map([["R-2", "RED" as const], ["B-1", "BLUE" as const]]);
+  const names2 = new Map([["R-2", "כיתה אדומה"], ["B-1", "כיתה 1"]]);
+  const lens = (side: "RED" | "BLUE") => ({ side, isOwn: (id: string) => sides.get(id) === side, mayKnow: (id: string) => sides.get(id) === side });
+  const step: ActionOutcome = {
+    kind: "phase",
+    phase: "initiative",
+    resolved: [],
+    smokeArrived: [],
+    observed: [],
+    below: [{ unitId: "R-2", tunnelId: "t1", kind: "up", portalId: "west", at: { x: 0, y: 10 }, seenBy: "BLUE" }],
+  };
+
+  it("tells its own side who came up where, and the enemy who saw it only that someone did", () => {
+    expect(describeOutcome(step, names2, lens("RED"))).toContain("כיתה אדומה עלה מהמנהרה בפיר");
+    const blue = describeOutcome(step, names2, lens("BLUE"));
+    expect(blue).toContain("אויב עלה מפיר מנהרה");
+    expect(blue).not.toContain("כיתה אדומה");
+  });
+
+  it("tells the enemy nothing of a move it did not see", () => {
+    const unseen: ActionOutcome = { ...step, below: [{ unitId: "R-2", tunnelId: "t1", kind: "down", portalId: "east", at: { x: 130, y: 29 } }] };
+    expect(describeOutcome(unseen, names2, lens("BLUE"))).toBe("");
+    expect(describeOutcome(unseen, names2, lens("RED"))).toContain("ירד למנהרה");
   });
 });

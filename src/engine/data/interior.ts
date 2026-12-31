@@ -196,6 +196,25 @@ export const TUNNEL = {
 } as const;
 
 /**
+ * Movement under the map (decision 137, question 5 (c)): a force goes down a
+ * portal its side knows and comes up another, unseen, along a tunnel it may
+ * pass. Doctrine gives the danger, not a pace ("Soldiers may need to crawl or
+ * walk single file", ATP 3-21.51, para 1-11); every figure here is ours (⚠️).
+ */
+export const TUNNEL_MOVE = {
+  /** Metres a second along a passage of each mobility: a crawl, single file, an easy walk. */
+  mps: {
+    restricted: 0.25,
+    semiRestricted: 0.5,
+    unrestricted: 1,
+  },
+  /** A force that fires within this of its own portal shows the enemy it fired at where the portal is (question 4). */
+  fireFromM: 5,
+  /** The enemy sees men come up a portal from this far, given a line to it: a moving force's sighting range (`MOVEMENT_PROFILES.normal`). */
+  seenEmergingM: 300,
+} as const;
+
+/**
  * The passage drill (decision 137; docs/underground-design.md, step 3): how a
  * team clears a tunnel, where it differs from a house's room by room.
  */

@@ -131,6 +131,8 @@ export function outcomeVisibleTo(
     case "layCharge":
     // Going down a tunnel (decision 137) is not seen from the map: the enemy below meets it in the fight.
     case "clearTunnel":
+    // Nor is moving under it (question 5): the enemy learns of it as the force comes up in his sight.
+    case "moveBelow":
     case "setCovering":
     case "setObservationSector":
     // Mission planning is done behind one's own lines (rules decision 38): an
@@ -245,6 +247,8 @@ export function actionVisibleTo(
     case "layCharge":
     // Going down a tunnel (decision 137) is not seen from the map: the enemy below meets it in the fight.
     case "clearTunnel":
+    // Nor is moving under it (question 5): the enemy learns of it as the force comes up in his sight.
+    case "moveBelow":
     // Declaring חיפוי is a decision taken in a position, and the enemy learns
     // of it the way it learns of any other — by being shot at (decision 18).
     case "setCovering":

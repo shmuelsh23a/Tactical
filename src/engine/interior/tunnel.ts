@@ -2,7 +2,7 @@ import type { Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
 import type { Tunnel, TunnelLeg } from "../terrain.js";
-import { INTERIOR_CELL_M, TUNNEL } from "../data/interior.js";
+import { INTERIOR_CELL_M, TUNNEL, TUNNEL_MOVE } from "../data/interior.js";
 import { CELL_KIND, describeRooms, labelRooms, reach, squareRoot, type FloorPlan } from "./floorPlan.js";
 
 /**
@@ -304,4 +304,74 @@ export function trapSites(plan: FloorPlan): number[] {
     if (cells.length) sites.push(cells[Math.floor(cells.length / 2)]!);
   }
   return sites;
+}
+
+/** A way along a tunnel's passages: its points, and the seconds to reach each from the first. */
+export interface TunnelRoute {
+  points: Point[];
+  seconds: number[];
+}
+
+/**
+ * The quickest way along a tunnel's legs from one point to another (decision
+ * 137, question 5): each snapped to the nearest point a leg is drawn through,
+ * at `TUNNEL_MOVE`'s pace for each leg's mobility. Undefined when the two
+ * are not joined, or are the same point.
+ */
+export function tunnelRoute(tunnel: Tunnel, from: Point, to: Point): TunnelRoute | undefined {
+  const nodes: Point[] = [];
+  const nodeOf = (p: Point): number => {
+    const i = nodes.findIndex((q) => Math.abs(q.x - p.x) < 0.01 && Math.abs(q.y - p.y) < 0.01);
+    if (i >= 0) return i;
+    nodes.push({ x: p.x, y: p.y });
+    return nodes.length - 1;
+  };
+  const edges: { a: number; b: number; s: number }[] = [];
+  for (const leg of tunnel.legs) {
+    for (let i = 1; i < leg.points.length; i++) {
+      const p = leg.points[i - 1]!, q = leg.points[i]!;
+      const metres = squareRoot((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y));
+      edges.push({ a: nodeOf(p), b: nodeOf(q), s: metres / TUNNEL_MOVE.mps[leg.mobility] });
+    }
+  }
+  const nearest = (p: Point): number => {
+    let best = -1, d = Infinity;
+    nodes.forEach((q, i) => { const e = (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y); if (e < d) { d = e; best = i; } });
+    return best;
+  };
+  const start = nearest(from), goal = nearest(to);
+  if (start < 0 || goal < 0 || start === goal) return undefined;
+  // Dijkstra over a handful of points: a plain scan is enough.
+  const time = nodes.map(() => Infinity);
+  const prev = nodes.map(() => -1);
+  const done = nodes.map(() => false);
+  time[start] = 0;
+  for (;;) {
+    let u = -1;
+    time.forEach((t, i) => { if (!done[i] && t < Infinity && (u < 0 || t < time[u]!)) u = i; });
+    if (u < 0 || u === goal) break;
+    done[u] = true;
+    for (const e of edges) {
+      const v = e.a === u ? e.b : e.b === u ? e.a : -1;
+      if (v < 0 || done[v]) continue;
+      if (time[u]! + e.s < time[v]!) { time[v] = time[u]! + e.s; prev[v] = u; }
+    }
+  }
+  if (time[goal] === Infinity) return undefined;
+  const path: number[] = [];
+  for (let v = goal; v >= 0; v = prev[v]!) path.unshift(v);
+  return { points: path.map((i) => ({ ...nodes[i]! })), seconds: path.map((i) => time[i]!) };
+}
+
+/** Where a force is, `seconds` along a route: on the way, or at its end. */
+export function alongRoute(route: TunnelRoute, seconds: number): Point {
+  const { points, seconds: at } = route;
+  for (let i = 1; i < points.length; i++) {
+    if (seconds < at[i]!) {
+      const f = (seconds - at[i - 1]!) / (at[i]! - at[i - 1]!);
+      const p = points[i - 1]!, q = points[i]!;
+      return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f };
+    }
+  }
+  return { ...points[points.length - 1]! };
 }

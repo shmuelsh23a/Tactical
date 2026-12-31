@@ -33,7 +33,10 @@ import {
   orderInterval,
   sealRecording,
   sectorBonus,
+  type BelowMoveReport,
+  type Game,
   type ChargeWorkReport,
+  portalKey,
   type PortalRef,
   type ForceMorale,
   type InteriorReport,
@@ -71,6 +74,8 @@ import {
   chargeHe,
   facingHe,
   compassHe,
+  belowMoveHe,
+  belowSeenHe,
   chargeWorkHe,
   planningRefusalHe,
   coveringFireHe,
@@ -464,6 +469,30 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     return () => clearTimeout(t);
   }, [defenceChoices]);
   useEffect(() => writeDefenceDraft, []);
+  /**
+   * The portals each side knew when last looked (decision 137): any it has
+   * come to know since — seen coming up, fired from, mapped as a tunnel was
+   * cleared — is told to that side alone, whatever found it. Taken afresh
+   * with a new game, so what a side knew at the start is not news.
+   */
+  const portalsSeen = useRef<{ game: Game; known: Record<Side, Set<string>> } | null>(null);
+  useEffect(() => {
+    if (game.tunnels.length === 0) return;
+    const now = (side: Side) => new Set(game.portalsKnownTo(side).map((p) => portalKey(p.tunnelId, p.portalId)));
+    if (portalsSeen.current?.game !== game) {
+      portalsSeen.current = { game, known: { RED: now("RED"), BLUE: now("BLUE") } };
+      return;
+    }
+    for (const side of SIDES) {
+      const known = portalsSeen.current.known[side];
+      for (const p of game.portalsKnownTo(side)) {
+        const key = portalKey(p.tunnelId, p.portalId);
+        if (known.has(key)) continue;
+        known.add(key);
+        pushLog(`נודע על פיר מנהרה של האויב ב${squareHe(p.at)}`, "info", onlyFor(side));
+      }
+    }
+  });
   const defenceChart = defenceChoices.chart;
   const setDefenceChart = (next: ChartMeasure[]) => setDefenceChoices((c) => ({ ...c, chart: next }));
   const [autoplay, setAutoplay] = useState(false);
@@ -1489,6 +1518,45 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           .sort((a, b) => distance(a.at, selectedOwn.position) - distance(b.at, selectedOwn.position))
       : [];
 
+  /** Where the selected force could go under the map (decision 137, question 5): none outside the movement phase. */
+  const belowChoices = selectedOwn && enginePhase === "movement" ? game.belowDestinations(selectedOwn.id) : [];
+  const belowBound = selectedOwn ? game.belowOrderOf(selectedOwn.id) : undefined;
+
+  /** Order the selected force under the map to a portal, or stop it (decision 137, question 5). */
+  function handleMoveBelow(ref: PortalRef) {
+    if (!selectedOwn || enginePhase !== "movement") return;
+    const stopping = belowBound?.tunnelId === ref.tunnelId && belowBound.portalId === ref.portalId;
+    const below = !!selectedOwn.below;
+    try {
+      game.moveBelow(selectedOwn.id, stopping ? null : ref);
+    } catch (e) {
+      pushLog(`${selectedOwn.name} — ${reasonHe((e as Error).message)}`, "info", onlyFor(viewingSide));
+      return;
+    }
+    const p = game.portal(ref);
+    const where = p ? ` ב${squareHe(p.portal.at)}` : "";
+    pushLog(
+      stopping
+        ? below ? `${selectedOwn.name} ייעצר מתחת לקרקע — הפקודה תגיע אליו בתור הבא` : `${selectedOwn.name} — התנועה במנהרה בוטלה`
+        : below ? `${selectedOwn.name} — הפקודה תגיע אליו מתחת לקרקע בתור הבא: אל הפיר${where}` : `${selectedOwn.name} יורד למנהרה עם סגירת התור — ייצא בפיר${where}`,
+      "info",
+      onlyFor(viewingSide),
+    );
+  }
+
+  /** What movement under the map did as the turn closed (decision 137), told to the force's side; a force seen coming up, to the enemy too. */
+  function logBelow(reports: readonly BelowMoveReport[]) {
+    for (const r of reports) {
+      const unit = game.units.find((u) => u.id === r.unitId);
+      if (!unit) continue;
+      pushLog(belowMoveHe(r, unit.name), r.kind === "met" || r.kind === "shutIn" ? "fire" : "info", onlyFor(unit.side));
+      if (r.seenBy) {
+        portalsSeen.current?.known[r.seenBy].add(portalKey(r.tunnelId, r.portalId!));
+        pushLog(belowSeenHe(r), "fire", onlyFor(r.seenBy));
+      }
+    }
+  }
+
   /** Seal a portal in reach, or call the work off (decision 137, question 7). */
   function handleSeal(ref: PortalRef) {
     if (!selectedOwn || enginePhase !== "movement") return;
@@ -1642,6 +1710,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
   function logFoundPortals(name: string, side: Side, found: readonly PortalRef[] | undefined) {
     for (const ref of found ?? []) {
       const p = game.portal(ref);
+      portalsSeen.current?.known[side].add(portalKey(ref.tunnelId, ref.portalId)); // told here, by name
       pushLog(`${name} גילה פיר מנהרה${p ? ` ב${squareHe(p.portal.at)}` : ""}`, "info", onlyFor(side));
     }
   }
@@ -2143,6 +2212,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     logIntentNotes();
     logArrivals(closed.arrived);
     logChargeWork(closed.chargeWork);
+    logBelow(closed.below);
     logAmmunition(closed.ammunition);
     logInterior(closed.interior);
     logMorale(closed.morale);
@@ -3341,6 +3411,27 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                         ))}
                       </div>
                     </>
+                  )}
+                  {/* Moving under the map (decision 137, question 5): down a portal in reach, or on from below. */}
+                  {belowChoices.length > 0 && (
+                    <>
+                      <label>תנועה במנהרה:</label>
+                      <div className="seg">
+                        {belowChoices.map((p) => (
+                          <button
+                            key={`${p.tunnelId}/${p.portalId}`}
+                            className={belowBound?.tunnelId === p.tunnelId && belowBound.portalId === p.portalId ? "on" : ""}
+                            onClick={() => handleMoveBelow(p)}
+                            title="יורד עם סגירת התור ונע מתחת לקרקע, בלי להיראות, עד הפיר; לכוח שכבר מתחת לקרקע הפקודה מגיעה תור אחד באיחור. לחיצה נוספת עוצרת."
+                          >
+                            אל הפיר ב{squareHe(p.at)}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {belowBound && !belowBound.pending && selectedOwn && (
+                    <p className="hint">בדרך מתחת לקרקע אל הפיר ב{squareHe(game.portal(belowBound)?.portal.at ?? selectedOwn.position)}.</p>
                   )}
                   {selectedOwn?.layingCharge?.type === "seal" && (
                     <p className="hint">

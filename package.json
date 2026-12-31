@@ -28,6 +28,7 @@
     "interior-sim": "vite-node tools/interior-sim.ts",
     "tunnel-sim": "vite-node tools/tunnel-sim.ts",
     "tunnel-scenario-sim": "vite-node tools/tunnel-scenario-sim.ts",
+    "way-round-sim": "vite-node tools/way-round-sim.ts",
     "android:apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "devDependencies": {

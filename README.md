@@ -6028,7 +6028,10 @@ on the stated reasoning, still awaiting the author's word.
     the men below a turn late; and on the screen (step 5b): a scenario
     with a tunnel (`yokneamTunnel`), the portals drawn on the map, the
     buttons to clear and to seal, the defender's charges laid as traps
-    at the portals and junctions, and a side shut in below beaten. Two points of ours (⚠️) in step 4 are
+    at the portals and junctions, and a side shut in below beaten; and
+    movement under the map (step 6): down one known portal and up
+    another, unseen, through its own tunnel or one it has cleared, a
+    portal found by the enemy who sees men come up it or fire from it. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6371,7 +6374,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-5 of 9 done**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-6 of 9 done**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

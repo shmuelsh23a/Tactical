@@ -808,6 +808,75 @@ in order under his standing word.
      the console stayed clean.
 6. **Movement under the map** (question 5). Measured: what an
    unseen way round does to a defence.
+
+   **Built 2026-12-31.**
+   - **The order** (`Game.moveBelow`, the movement phase), for a force on
+     foot:
+     - **Where from.** It may go down a portal its side knows, not sealed,
+       within the assault's last bound (25 m). Or it is already below.
+     - **Where to.** It makes for another known, open portal of the same
+       tunnel.
+     - **Which tunnels.** Only its own side's network, or one it has
+       cleared (question 5 (c); `TUNNEL_REFUSAL.notPassable`).
+     - **Timing.** It goes down as the turn closes and walks from the
+       next. An order to men already below reaches them a turn late
+       (question 12), and so does an order to stop.
+     - **Unseen** on the way: nothing on the map sees a man below, as in
+       step 5.
+   - **The pace** (`TUNNEL_MOVE`, ⚠️ ours; doctrine gives the danger, not a
+     figure): 0.25 m a second in a restricted passage, 0.5 in a
+     semi-restricted one, 1 in an unrestricted one. The route is the
+     quickest along the drawn legs (`tunnelRoute`).
+   - **Coming up.**
+     - It comes up its portal, or the open one nearest if that was sealed
+       on the way. With every portal sealed it is shut in, and counts as
+       out of the battle (5b).
+     - An enemy force on the map with a line to the portal, within 300 m
+       (a moving force's sighting range), sees it come up and finds the
+       portal (question 4).
+   - **Firing from a portal** shows it to the side fired at: a force
+     within 5 m of its own side's portal (question 4; ⚠️ ours, the
+     distance).
+   - **Meeting the enemy** (⚠️ ours).
+     - A force that would go down a tunnel where an enemy force is, or a
+       fight is on, stays up.
+     - One already on its way comes back up the nearest open portal.
+     - Who is below is judged as the turn begins to close, so two forces
+       going down at once meet alike, a turn later.
+     - It finds out by going there, never by an order refused, so the
+       order tells the enemy nothing.
+   - **On the screen.**
+     - In the movement phase, a force with a way below gets "תנועה במנהרה",
+       a button for each portal it could come up. Pressed again, it stops.
+     - The log tells the force's own side when it goes down, comes up,
+       meets the enemy or is shut in. A side that saw a force come up is
+       told only that an enemy came up there.
+     - Any portal a side comes to know is told to it once, however found.
+     - The debrief reads the same.
+   - **Measured** with `npm run way-round-sim`: one RED squad dug in on
+     open ground, its position facing the attack (decision 85), against a
+     BLUE squad of eight that starts 275 m off.
+     - BLUE either walks at it and assaults, or goes round under it by
+       its own tunnel (405 m), coming up 25 m behind the position.
+     - RED fires every combat phase it can. BLUE only moves and assaults,
+       so the row measures the way in, not fire and movement.
+     - Research figures, 200 seeds a row (7001-7200):
+
+     | Way in | Tunnel | Won | Turns to win | BLUE men down | RED men down |
+     |---|---|---|---|---|---|
+     | over the top | — | 23% | 8.4 | 3.48 | 1.29 |
+     | round under it | unrestricted (7 turns below) | 94% | 10.0 | 1.20 | 4.66 |
+     | round under it | semi-restricted (14 turns) | 92% | 16.1 | 1.16 | 4.63 |
+
+     RED found the portal every time, as BLUE came up 25 m from it, and
+     it made no difference. **For the author:** this is the threat
+     doctrine warns of (ATP 3-06.11, para 1-35; ATP 3-21.51, para 2-9),
+     here at its starkest: the way round wins four times as often at a
+     third of the cost, and only time is paid for it. Two things temper
+     it:
+     - RED has no way to watch its rear but the all-round eye it already
+       had, and no rule yet makes a defender turn to a threat behind it.
+     - The computer side does not use tunnels yet: only a player does.
 7. **The screen** for a tunnel (question 16).
 8. **Bunkers** (question 13) and **basements** (question 15).
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
