@@ -429,8 +429,14 @@ drill, a grenade through the aperture first; the scenario
 `yokneamBuriedBunker`), and 8c, the basement (a storey below the ground
 floor of a house a tunnel comes up in, cleared by the house drill last;
 its defenders may withdraw down the portal; the scenario
-`yokneamBasement`). Next is step 9, trenches (question 14 (c), Enter a
-Trench).
+`yokneamBasement`), and step 9, trenches (question 14 (c): drawn on both
+maps, full cover, an assault goes in over the side by Enter a Trench and
+the fight is on the trench's own grid; the scenario `telAzekaTrench`).
+All nine steps are built. For the author: in a trench the attack loses
+most of its men in the first minute (2.7 of 8 against 8, a house's door
+0.65), to the defenders at the corners firing down the run; doctrine has
+the base of fire suppress them (step 5e), which a fight inside does not
+carry (the design doc, step 9, *Measured*).
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

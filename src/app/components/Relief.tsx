@@ -2,8 +2,10 @@ import { memo, useMemo } from "react";
 import {
   groundHeight,
   type MapLine,
+  TRENCH,
   type MapObject,
   type Terrain,
+  type Trench,
 } from "../../engine/index.js";
 import { contourSegments, segmentsPath } from "../contours.js";
 
@@ -126,6 +128,32 @@ export const Roads = memo(function Roads({ roads }: { roads: readonly MapLine[] 
           </g>
         );
       })}
+    </g>
+  );
+});
+
+/**
+ * The trenches (decision 137, question 14): each leg a dark cut in the
+ * ground, its width from the data, with the spoil of its parapet either
+ * side. On both sides' maps, as the ground is (⚠️ ours: who is in it is
+ * what the fog hides, not the trench).
+ */
+export const Trenches = memo(function Trenches({ trenches }: { trenches: readonly Trench[] }) {
+  return (
+    <g className="trenches">
+      {trenches.flatMap((t) =>
+        t.legs.map((leg, k) => {
+          const points = leg.points.map((p) => `${p.x},${p.y}`).join(" ");
+          const width = leg.widthM ?? TRENCH.widthM;
+          return (
+            <g key={`${t.id}/${k}`} className="trench">
+              <title>תעלה</title>
+              <polyline className="trench-parapet" points={points} strokeWidth={width + 1.6} />
+              <polyline className="trench-cut" points={points} strokeWidth={width} />
+            </g>
+          );
+        }),
+      )}
     </g>
   );
 });

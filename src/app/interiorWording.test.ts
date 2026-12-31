@@ -127,6 +127,26 @@ describe("a fight below ground, in Hebrew (decision 137)", () => {
   });
 });
 
+describe("a fight in a trench, in Hebrew (decision 137, question 14 (c))", () => {
+  const dug: InteriorReport = { ...report, buildingId: "trench:west" };
+
+  it("is told as a trench's: going in, segments, the trench cleared", () => {
+    const blue = interiorReportHe(dug, names, "BLUE");
+    expect(blue).toContain("קרב בתעלה: כיתה 1 נכנס לתעלה שבידי האויב");
+    expect(blue).toContain("4/9 קטעים טוהרו");
+    expect(blue).not.toContain("מבנה");
+    expect(blue).not.toContain("מחלקה א'/1");
+    expect(interiorReportHe(dug, names, "RED")).toContain("קרב בתעלה: האויב נכנס אל מחלקה א'/1");
+    expect(interiorReportHe({ ...dug, outcome: "cleared" }, names, "RED")).toContain("התעלה טוהרה");
+  });
+
+  it("tells both sides of the foothold, the turn it is secured", () => {
+    expect(interiorReportHe({ ...dug, foothold: true }, names, "BLUE")).toContain("נתפסה דריסת רגל בתעלה");
+    expect(interiorReportHe({ ...dug, foothold: true }, names, "RED")).toContain("האויב תפס דריסת רגל בתעלה");
+    expect(interiorReportHe(dug, names, "BLUE")).not.toContain("דריסת רגל");
+  });
+});
+
 describe("movement under the map, in the debrief (decision 137, question 5)", () => {
   const sides = new Map([["R-2", "RED" as const], ["B-1", "BLUE" as const]]);
   const names2 = new Map([["R-2", "כיתה אדומה"], ["B-1", "כיתה 1"]]);

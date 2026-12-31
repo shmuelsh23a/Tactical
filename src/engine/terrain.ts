@@ -1,6 +1,7 @@
 import {
   distance,
   distanceToPolygon,
+  distanceToSegment,
   lerpPoint,
   nearestParam,
   pointInPolygon,
@@ -11,6 +12,7 @@ import {
 import type { Side, Unit } from "./types.js";
 import { stepTowards } from "./orders.js";
 import type { CoverState } from "./data/directFire.js";
+import { TRENCH } from "./data/interior.js";
 import {
   EYE_HEIGHT,
   LOS_SAMPLE_STEP_M,
@@ -166,6 +168,26 @@ export interface Tunnel {
   portals: TunnelPortal[];
 }
 
+/**
+ * A trench (decision 137, question 14 (c)): dug in the open, its legs lines
+ * on the map that meet at their ends. On the map it is cover for a force in
+ * it, as a position dug in is; assaulted into, it is fought on its own grid
+ * by Enter a Trench to Secure a Foothold (ATP 3-21.71 (2024), app. C).
+ */
+export interface Trench {
+  id: string;
+  /** Whose position it is. Only a scenario's reading: a force of either side in it has its cover. */
+  side: Side;
+  legs: TrenchLeg[];
+}
+
+/** A run of a trench: map points, in metres, at least two. */
+export interface TrenchLeg {
+  points: Point[];
+  /** Metres; `TRENCH.widthM` when absent. */
+  widthM?: number;
+}
+
 /** Everything a map says about the ground. */
 export interface Terrain {
   heightfield?: Heightfield;
@@ -174,6 +196,8 @@ export interface Terrain {
   roads?: MapLine[];
   /** Tunnels under the ground (decision 137); absent means none. */
   tunnels?: Tunnel[];
+  /** Trenches in it (decision 137, question 14); absent means none. */
+  trenches?: Trench[];
 }
 
 /** The ground of a game built without one: flat, and empty. */
@@ -254,17 +278,48 @@ export function betterCover(a: CoverState, b: CoverState): CoverState {
 
 /**
  * The cover the ground offers a force standing at `p`: that of the best object
- * it is in or against, within {@link OBJECT_COVER_REACH_M}. Nothing in the
- * open — what a force does about that is dig (rules decision 12).
+ * it is in or against, within {@link OBJECT_COVER_REACH_M}, or of a trench it
+ * is in (decision 137, question 14 (c): `TRENCH.cover`, a position dug in).
+ * Nothing in the open — what a force does about that is dig (rules decision 12).
  */
 export function coverFromObjects(terrain: Terrain, p: Point): CoverState {
-  let best: CoverState = "none";
+  let best: CoverState = trenchAt(terrain, p) ? TRENCH.cover : "none";
   for (const o of terrain.objects) {
     if (distanceToFootprint(o.footprint, p) <= OBJECT_COVER_REACH_M) {
       best = betterCover(best, OBJECT_COVER[o.kind]);
     }
   }
   return best;
+}
+
+/** How far `p` is from a trench's line, in metres. */
+export function distanceToTrench(tr: Trench, p: Point): number {
+  let best = Infinity;
+  for (const leg of tr.legs) for (let k = 1; k < leg.points.length; k++) best = Math.min(best, distanceToSegment(p, leg.points[k - 1]!, leg.points[k]!));
+  return best;
+}
+
+/** The point of a trench's line nearest `p`. */
+export function nearestOnTrench(tr: Trench, p: Point): Point {
+  let best: Point = tr.legs[0]!.points[0]!, bestD = Infinity;
+  for (const leg of tr.legs) {
+    for (let k = 1; k < leg.points.length; k++) {
+      const a = leg.points[k - 1]!, b = leg.points[k]!;
+      const q = lerpPoint(a, b, Math.max(0, Math.min(1, nearestParam(a, b, p))));
+      const d = distance(q, p);
+      if (d < bestD) { bestD = d; best = q; }
+    }
+  }
+  return { ...best };
+}
+
+/**
+ * The trench a force at `p` is in (decision 137, question 14 (c)): the first,
+ * in the map's order, whose line is within its half-width and
+ * `TRENCH.reachM` of the point.
+ */
+export function trenchAt(terrain: Terrain, p: Point): Trench | undefined {
+  return terrain.trenches?.find((tr) => distanceToTrench(tr, p) <= TRENCH.reachM + Math.max(...tr.legs.map((l) => (l.widthM ?? TRENCH.widthM) / 2)));
 }
 
 /** The area a footprint covers, in square metres. */

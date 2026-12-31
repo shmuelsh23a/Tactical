@@ -20,6 +20,8 @@ export interface AssaultResult {
   reason?: string;
   /** Gone in below, down a buried bunker's portal (decision 137; the author, 2026-12-31): with `reason` "goes inside". */
   below?: true;
+  /** Going in is into a trench, over its side (decision 137, question 14 (c)). */
+  trench?: true;
   attackerId: string;
   defenderId: string;
   range: number;

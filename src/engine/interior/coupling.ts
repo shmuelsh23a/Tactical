@@ -1,16 +1,16 @@
 import { distance, pointInPolygon, type Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
-import type { MapObject, Terrain, Tunnel } from "../terrain.js";
+import { trenchAt, type MapObject, type Terrain, type Trench, type Tunnel } from "../terrain.js";
 import type { Side, Soldier, Unit } from "../types.js";
 import { refreshUnitStatus } from "../units.js";
 import { CASUALTY_RULES } from "../data/casualties.js";
-import { BUNKER, CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
+import { BUNKER, CLOSE_QUARTERS, STOREY_HEIGHT_M, TRENCH } from "../data/interior.js";
 import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, groundOf, type Facing, type FloorPlan } from "./floorPlan.js";
 import { InteriorFight, defaultDefence, plannedDefence, type DefenderPost, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
-import { generateTunnelPlan, trapSites } from "./tunnel.js";
+import { generateTrenchPlan, generateTunnelPlan, openTrench, trapSites } from "./tunnel.js";
 
 /**
  * The fight inside a building, coupled to the turn (README, rules decision
@@ -47,6 +47,12 @@ export interface InteriorEngagement {
   wayCell?: number;
   /** The wall they went in through, when it was a breach: blown as they went in, or a hole already there. */
   breached?: { facing: Facing; blown: boolean };
+  /**
+   * In a trench (decision 137, question 14 (c)): the segment the assault
+   * went into, cleared to its first corner or intersection, the foothold
+   * (Enter a Trench, step 5d: "announces, CLEAR"); and whether it is held.
+   */
+  foothold?: { room: number; held: boolean };
 }
 
 /** A breaching charge against a house's wall, or the hole it blew (decision 124). */
@@ -90,8 +96,16 @@ export interface InteriorReport {
    * can end in the turn it began, and its engagement with it.
    */
   portalAt?: Point;
+  /**
+   * On the turn a fight in a trench began (decision 137, question 14 (c)):
+   * where the assault went in over its side, on the map. Here for the same
+   * reason as `portalAt`.
+   */
+  entryAt?: Point;
   /** Below ground (decision 137, question 11): the defender's traps found and made safe this turn, and gone off. */
   traps?: { found: number; fired: number };
+  /** In a trench (decision 137, question 14 (c)): set on the turn the foothold was secured, the segment gone in by cleared. */
+  foothold?: true;
   roomsCleared: number;
   rooms: number;
   /** Set on the turn the fight ended. */
@@ -177,6 +191,29 @@ export function portalKey(tunnelId: string, portalId: string): string {
 /** The id a tunnel's fight goes by, where a house's is its building's: `tunnel:<id>`. */
 export function tunnelPlace(tunnelId: string): string {
   return `tunnel:${tunnelId}`;
+}
+
+/** The id a trench's fight goes by (decision 137, question 14 (c)): `trench:<id>`. */
+export function trenchPlace(trenchId: string): string {
+  return `trench:${trenchId}`;
+}
+
+/** The end of a trench's legs farthest from `from`: where its defenders fall back to. The first, in the map's order, of equals. */
+function farEnd(trench: Trench, from: Point | undefined): Point | undefined {
+  let best: Point | undefined;
+  let far = -1;
+  for (const leg of trench.legs) {
+    for (const p of [leg.points[0]!, leg.points[leg.points.length - 1]!]) {
+      const d = from ? (p.x - from.x) * (p.x - from.x) + (p.y - from.y) * (p.y - from.y) : 0;
+      if (d > far) { far = d; best = p; }
+    }
+  }
+  return best && { ...best };
+}
+
+/** The trench a fight's place names, if it is one. */
+function trenchOf(world: { terrain: Terrain }, place: string): Trench | undefined {
+  return place.startsWith("trench:") ? world.terrain.trenches?.find((t) => `trench:${t.id}` === place) : undefined;
 }
 
 /** The tunnel a fight's place names, if it is one. */
@@ -318,6 +355,29 @@ export class InteriorBattles {
     this.byPortal.set(attacker.id, portalId);
     if (aperture) this.aperture.add(attacker.id);
   }
+  /** A trench's plan, built once a game (decision 137, question 14 (c)); an assault opens it where it goes in (`openTrench`). */
+  trenchPlan(world: InteriorWorld, trench: Trench): FloorPlan {
+    const key = trenchPlace(trench.id);
+    let p = this.plans.get(key);
+    if (!p) { p = generateTrenchPlan(trench); this.plans.set(key, p); }
+    return p;
+  }
+
+  /**
+   * A force assaults into a trench, as the turn closes (decision 137,
+   * question 14 (c); Enter a Trench to Secure a Foothold, ATP 3-21.71
+   * (2024), app. C): to the entry point `at`, on the trench's line, from
+   * where it stood.
+   */
+  goInTrench(attacker: Unit, trench: Trench, at: Point): void {
+    const from = { ...attacker.position };
+    moveTo(attacker, at);
+    this.entering.set(attacker.id, trenchPlace(trench.id));
+    this.trenchEntry.set(attacker.id, { at: { ...at }, from });
+  }
+  /** Forces going into a trench this turn (decision 137): its entry point, and where they came from. */
+  private readonly trenchEntry = new Map<string, { at: Point; from: Point }>();
+
   /** Forces going in on a buried bunker this turn (decision 137): a grenade in through its aperture first. */
   private readonly aperture = new Set<string>();
 
@@ -597,6 +657,14 @@ export class InteriorBattles {
       if (from && (from.x - point.x) * facing.x + (from.y - point.y) * facing.y <= 0) continue;
       out.push({ soldierId: m.id, point, height: (m.storey - groundOf(plan)) * STOREY_HEIGHT_M + STREET_EYE_M, facing });
     }
+    // In a trench (decision 137, question 14 (c)): open to the sky, every man in it seen from above it, and seeing out.
+    if (plan.trench) {
+      const street = new Set(e.fight.inStreet());
+      for (const m of e.fight.soldiers) {
+        if (!mine.has(m.id) || m.out || m.withdrew || street.has(m.id)) continue;
+        out.push({ soldierId: m.id, point: this.cellPoint(plan, m.cell), height: TRENCH.eyeM });
+      }
+    }
     const building = world.terrain.objects.find((o) => o.id === e.buildingId);
     const door = building ? this.frontDoor(world, building) : undefined;
     // In the street: an attacker not yet in, at the way his side went in; a defender fallen out, at the front door.
@@ -755,12 +823,13 @@ export class InteriorBattles {
   resolveTurn(world: InteriorWorld): InteriorReport[] {
     const reports: InteriorReport[] = [];
     const joinedBy = new Map<InteriorEngagement, { facing: Facing; blown: boolean }[]>();
-    const started = new Set([...this.startFights(world, joinedBy), ...this.startTunnelFights(world)]);
+    const started = new Set([...this.startFights(world, joinedBy), ...this.startTunnelFights(world), ...this.startTrenchFights(world)]);
     const { joined, countered } = this.joinFights(world, joinedBy);
     this.entering.clear();
     this.byHole.clear();
     this.byPortal.clear();
     this.aperture.clear();
+    this.trenchEntry.clear();
     // Fighting room by room, each side goes on knowing who it is fighting, minute by minute
     // (decision 104: a reserve commits on what its side knows fresh).
     if (world.counterattackInside && world.contact) {
@@ -783,14 +852,16 @@ export class InteriorBattles {
     const ticks = Math.round(TURN_SECONDS / CLOSE_QUARTERS.tickSeconds);
     for (const e of [...this.engagements]) {
       const tunnel = tunnelOf(world, e.buildingId);
-      const building = tunnel ? undefined : world.terrain.objects.find((o) => o.id === e.buildingId);
+      const trench = trenchOf(world, e.buildingId);
+      const building = tunnel || trench ? undefined : world.terrain.objects.find((o) => o.id === e.buildingId);
       // A building brought down over the fight ends it: rubble is ground outside (decision 76).
-      if (!tunnel && (!building || building.kind !== "building")) {
+      if (!tunnel && !trench && (!building || building.kind !== "building")) {
         this.engagements.splice(this.engagements.indexOf(e), 1);
         continue;
       }
-      // The way out: a house's front door; a tunnel's, for a defender, the portal farthest from the attack and not sealed.
-      const doorOut = (): Point | undefined => (building ? this.frontDoor(world, building) : tunnel ? this.backPortal(world, tunnel, e.way) : undefined);
+      // The way out: a house's front door; a tunnel's, for a defender, the portal farthest from the attack and not sealed;
+      // a trench's, back along it to the end farthest from where the attack went in (⚠️ ours, the farthest end).
+      const doorOut = (): Point | undefined => (building ? this.frontDoor(world, building) : tunnel ? this.backPortal(world, tunnel, e.way) : trench ? farEnd(trench, e.way) : undefined);
       const byId = this.soldierIndex(world, e);
       // What happened to the men outside since the last minute comes in with
       // them: a wound from a shell through the roof, bleeding, a man put out.
@@ -883,6 +954,9 @@ export class InteriorBattles {
         }
       }
       const result = e.fight.result();
+      // The foothold secured (Enter a Trench, step 7: "the foothold is secure"): reported the turn it is.
+      const foothold = e.foothold && !e.foothold.held && e.fight.isCleared(0, e.foothold.room);
+      if (foothold) e.foothold!.held = true;
       // The traps this turn: the fight counts them from its start.
       const trapsWere = this.trapsSeen.get(e) ?? { found: 0, fired: 0 };
       const trapsNow = result.traps && { found: result.traps.found - trapsWere.found, fired: result.traps.fired - trapsWere.fired };
@@ -895,6 +969,7 @@ export class InteriorBattles {
         began: started.has(e),
         ...(started.has(e) && e.breached ? { breached: { ...e.breached } } : {}),
         ...(started.has(e) && e.buildingId.startsWith("tunnel:") && e.way ? { portalAt: { ...e.way } } : {}),
+        ...(started.has(e) && e.buildingId.startsWith("trench:") && e.way ? { entryAt: { ...e.way } } : {}),
         ...(joined.get(e)?.length ? { joined: joined.get(e) } : {}),
         ...(countered.get(e)?.length ? { counterattacked: countered.get(e) } : {}),
         ...(joinedBy.get(e)?.length ? { joinBreached: joinedBy.get(e) } : {}),
@@ -904,6 +979,7 @@ export class InteriorBattles {
         attackersWithdrew,
         ...(defendersYielded ? { defendersYielded } : {}),
         ...(trapsNow && (trapsNow.found || trapsNow.fired) ? { traps: trapsNow } : {}),
+        ...(foothold ? { foothold: true as const } : {}),
         roomsCleared: result.roomsCleared,
         rooms: result.rooms,
         ...(e.fight.finished ? { outcome: result.outcome } : {}),
@@ -1113,6 +1189,69 @@ export class InteriorBattles {
         startedTurn: world.turn,
         way: { ...t.portals[k]!.at },
         wayCell: plan.outsideDoors[k]!,
+      };
+      this.engagements.push(e);
+      begun.push(e);
+    }
+    return begun;
+  }
+
+  /**
+   * New fights in trenches (decision 137, question 14 (c)): a trench a force
+   * assaulted into this turn, with the other side's forces in it — a force
+   * within its reach (`trenchAt`). Enter a Trench to Secure a Foothold (ATP
+   * 3-21.71 (2024), app. C): over its side at the entry point, the first
+   * force's, "FRAG OUT", grenades in first (step 5b), and teams in "back-to-back",
+   * clearing "to the first corner or intersection" (step 5b), the foothold;
+   * then "NEXT TEAM IN" (step 6). Past the foothold the drill names "the
+   * platoon actions to clear a trench line" and does not give them: ⚠️ ours,
+   * the house drill's, segment by segment. The defence by default, a man a
+   * segment. Trenches in the map's order, so a replay starts the same fights.
+   */
+  private startTrenchFights(world: InteriorWorld): InteriorEngagement[] {
+    const begun: InteriorEngagement[] = [];
+    const free = (u: Unit) => !this.inFight(u.id) && !u.surrendered && fit(u).length > 0;
+    for (const tr of world.terrain.trenches ?? []) {
+      const place = trenchPlace(tr.id);
+      if (this.engagements.some((e) => e.buildingId === place)) continue;
+      const attackers = world.units.filter((u) => this.entering.get(u.id) === place && free(u) && u.kind === "infantry" && !u.neutralized && !u.routing && !u.below);
+      if (attackers.length === 0) continue;
+      const attackerSide = attackers[0]!.side;
+      const defenders = world.units.filter((u) => free(u) && u.side !== attackerSide && !u.below && (u.kind === "infantry" || u.kind === "command") && trenchAt(world.terrain, u.position)?.id === tr.id);
+      if (defenders.length === 0) continue;
+      const entry = this.trenchEntry.get(attackers[0]!.id)!;
+      const plan = this.trenchPlan(world, tr);
+      const door = openTrench(plan, entry.at, entry.from);
+      const rng = new Rng(unitSeed(world.seed, `interior:${place}:${world.turn}`));
+      const prepared = defenders.some((u) => u.front !== undefined);
+      const defence = defaultDefence(plan, defenders.flatMap((u) => fit(u).map((m) => m.id)), rng, prepared);
+      const teams: string[][] = [];
+      const security: string[] = [];
+      const squads: number[] = [];
+      attackers.forEach((u, i) => {
+        const st = this.stackOf(u);
+        teams.push(...st.teams);
+        squads.push(...st.teams.map(() => i));
+        security.push(...st.security);
+      });
+      const grenades = this.orders.get(attackers[0]!.id)?.grenades ?? true;
+      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades, teams, squads, ...(security.length ? { security } : {}), breach: door, blast: false }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(world.ammoSupply ? { ammo: this.ammoFor(world, place) } : {}) }, rng);
+      const index = this.soldierIndex(world, { attackerUnits: attackers.map((u) => u.id), defenderUnits: defenders.map((u) => u.id) });
+      for (const m of fight.soldiers) {
+        const sd = index.get(m.id)?.soldier;
+        if (sd) m.damage = sd.damagePoints;
+      }
+      if (world.contact) for (const a of attackers) for (const d of defenders) world.contact(a, d);
+      const e: InteriorEngagement = {
+        buildingId: place,
+        fight,
+        attackerSide,
+        attackerUnits: attackers.map((u) => u.id),
+        defenderUnits: defenders.map((u) => u.id),
+        startedTurn: world.turn,
+        way: this.cellPoint(plan, [door - 1, door + 1, door - plan.width, door + plan.width].find((j) => plan.storeys[0]!.cells[j] === CELL_KIND.outside)!),
+        wayCell: door,
+        foothold: { room: [door - 1, door + 1, door - plan.width, door + plan.width].map((j) => plan.storeys[0]!.roomOf[j]!).find((r) => r >= 0)!, held: false },
       };
       this.engagements.push(e);
       begun.push(e);

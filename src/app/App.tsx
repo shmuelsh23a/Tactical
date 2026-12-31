@@ -16,6 +16,7 @@ import {
   READINESS,
   CHARGE_LAYING,
   turnsOfWork,
+  trenchPlace,
   tunnelPlace,
   DIG_IN,
   OBSERVATION_SECTOR,
@@ -128,7 +129,7 @@ import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
 import { Handoff } from "./components/Handoff.js";
 import { untargetableFor } from "./insideTargets.js";
-import { closedKey, insideTabs, knownRooms, soldierForces, tunnelTabLabel, type InsideTab } from "./insideView.js";
+import { closedKey, insideTabs, knownRooms, soldierForces, trenchTabLabel, tunnelTabLabel, type InsideTab } from "./insideView.js";
 import { InsideView, type InsideForce } from "./components/InsideView.js";
 import { InsidePlanPanel } from "./components/InsidePlan.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
@@ -1221,7 +1222,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const building = game.terrain.objects.find((o) => o.id === place);
     if (building) return game.interior.plan(game, building);
     const tunnel = game.tunnels.find((t) => tunnelPlace(t.id) === place);
-    return tunnel ? game.interior.tunnelPlan(game, tunnel) : undefined;
+    if (tunnel) return game.interior.tunnelPlan(game, tunnel);
+    const trench = game.trenches.find((t) => trenchPlace(t.id) === place); // decision 137, question 14 (c)
+    return trench ? game.interior.trenchPlan(game, trench) : undefined;
   }
 
   function keepInside(report: InteriorReport) {
@@ -1230,9 +1233,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const kept = report.frames || !before?.frames ? report : { ...report, frames: before.frames };
     insideReports.current.set(report.buildingId, kept);
     const live = game.interior.engagements.find((e) => e.buildingId === report.buildingId);
-    // The portal, kept from the report too: a fight below can end in the turn it began (decision 137).
-    const way = live?.way ?? report.portalAt;
-    if (way && report.buildingId.startsWith("tunnel:")) tunnelWays.current.set(report.buildingId, { ...way });
+    // The portal, or a trench's way in, kept from the report too: a fight below or in a trench can end in the turn it began (decision 137).
+    const way = live?.way ?? report.portalAt ?? report.entryAt;
+    if (way && (report.buildingId.startsWith("tunnel:") || report.buildingId.startsWith("trench:"))) tunnelWays.current.set(report.buildingId, { ...way });
     // A new fight in a house: its tab opens again for a side that closed the last one there.
     if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
     if (!report.frames) return;
@@ -2311,6 +2314,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
       const byBunker = !!way && tunnel.portals.some((p) => p.bunker && Math.abs(p.at.x - way.x) + Math.abs(p.at.y - way.y) < 1);
       return tunnelTabLabel(t, live, kept, byBunker);
     }
+    // A trench's (decision 137, question 14 (c)): named for where the assault went in.
+    if (t.buildingId.startsWith("trench:")) {
+      return trenchTabLabel(t, game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way, tunnelWays.current.get(t.buildingId));
+    }
     const building = game.terrain.objects.find((o) => o.id === t.buildingId);
     const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
     const centre = pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : undefined;
@@ -2355,6 +2362,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         plan={plan}
         tab={t}
         tunnel={t.buildingId.startsWith("tunnel:")}
+        trench={t.buildingId.startsWith("trench:")}
         // Nobody's screen at a handoff: no reader, as every panel that reads by side (invariants.test.ts).
         reader={!showHandoff ? viewingSide : null}
         now={engagement?.fight.frame()}

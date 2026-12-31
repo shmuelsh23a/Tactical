@@ -9,13 +9,13 @@ import { InsidePlanPanel } from "./InsidePlan.js";
 const house: MapObject = { id: "h", kind: "building", height: 6, footprint: { shape: "polygon", points: [{ x: 0, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 12 }, { x: 0, y: 12 }] } };
 const plan = generateFloorPlan(house, 1, { basement: { tunnelId: "t1", portalId: "p", side: "RED", at: { x: 12, y: 3 } } });
 
-function tab(reader: "RED" | "BLUE", knownBefore: ReadonlySet<string> = new Set<string>()) {
+function tab(reader: "RED" | "BLUE", knownBefore: ReadonlySet<string> = new Set<string>(), cleared: number[][] = plan.storeys.map(() => []), shown = plan) {
   return renderToStaticMarkup(
     createElement(InsideView, {
-      plan,
+      plan: shown,
       tab: { buildingId: "h", attackerSide: "BLUE", own: [], ended: false },
       reader,
-      now: { second: 0, men: [], seen: { RED: [], BLUE: [] }, cleared: plan.storeys.map(() => []), shots: [], grenades: [] } as never,
+      now: { second: 0, men: [], seen: { RED: [], BLUE: [] }, cleared, shots: [], grenades: [] } as never,
       knownBefore,
       manName: (id: string) => id,
       forces: [],
@@ -43,6 +43,11 @@ describe("a basement on the screen (decision 137, question 16 (a))", () => {
     const knows = tab("BLUE", new Set(["0:0"]));
     expect(knows).toContain(">מרתף<");
     expect(knows).toContain(`0/${above + plan.storeys[0]!.rooms.length} `);
+    // A basement room no man can reach is cleared from the start, and known to nobody: not in the attacker's count either.
+    const cut = { ...plan, storeys: plan.storeys.map((s, k) => (k === 0 ? { ...s, cutOff: [0] } : s)) };
+    const basementCleared = plan.storeys.map((_, k) => (k === 0 ? [0] : []));
+    expect(tab("BLUE", new Set<string>(), basementCleared, cut)).toContain(`0/${above} `);
+    expect(tab("RED", new Set<string>(), basementCleared, cut)).toContain(`1/${above + plan.storeys[0]!.rooms.length} `);
   });
 
   it("offers the defender the basement among the storeys to hold", () => {

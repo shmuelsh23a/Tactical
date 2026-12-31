@@ -2,7 +2,8 @@
 
 The roadmap's *Underground infrastructure* (README backlog 5: "tunnels,
 bunkers, subterranean movement & detection") and urban-design.md's *Order
-of work* step 6, *Trenches and tunnels*. **Nothing here is built.** The
+of work* step 6, *Trenches and tunnels*. **Built since, step by step:
+each step's section in *Order of work* says what was built and measured.** The
 author asked on 2026-12-31 for **a design first**: doctrine, then the
 questions for his rulings, then code, the way the urban work began. Every
 figure and every choice not quoted from doctrine is marked ⚠️ ours. The
@@ -1226,6 +1227,118 @@ in order under his standing word.
      clean. Not driven: a defender going down the portal in the browser;
      the tests have it.
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
+
+   **Built 2026-12-31** (question 14 (c); terrain.ts `Trench` and
+   `trenchAt`, tunnel.ts `generateTrenchPlan` and `openTrench`,
+   coupling.ts `startTrenchFights`, resolver.ts `bothWays`, game.ts's
+   assault). The map until a force assaults into one, then its own grid,
+   as a house is.
+   - **On the map.** A spec draws trenches (make-scenario.py `trenches`):
+     legs of points, each 1 m wide unless it says (⚠️ ours). Both sides'
+     maps draw them, a dark cut with its spoil either side: a trench is
+     ground, not a force. A force within 3 m of a leg and its half-width
+     (⚠️ ours, `TRENCH.reachM`) is in it, the first in the map's order,
+     and has full cover there: a position dug "armpit deep" (TC 3-90.10
+     (2026), para 4-19), the last level digging reaches (decision 12).
+     Fire and shells reach it on the map as any force in full cover.
+   - **The assault goes in.** An infantry assault on infantry or a command
+     group in a trench goes in over its side at the trench's point nearest
+     the attacker (step 3a, "Selects the entry point"; ⚠️ ours, the
+     nearest), the target and that point both within the assault's 25 m.
+     The log says "נכנס אל התעלה מעל דופנה — הקרב בתוכה". The fight begins
+     as the turn closes with every free enemy infantry or command force in
+     that trench, wherever along it; a force outside it is not in the
+     fight. The attacker stands at the opening.
+   - **The grid** is dug as a tunnel's: the legs are runs, cut into
+     segments at every corner and junction ("clearing to the first corner
+     or intersection", step 5b), the segments its rooms; open to the sky,
+     so no darkness. It has no way in until an assault opens one, on a run
+     and not a corner's or a junction's short piece: the two who go in
+     "move in opposite directions down the trench", so they land between
+     corners. Found by driving it: gone in at the apex of a zigzag, the
+     attack lost 4.45 men of 8 in the first minute (20 seeds), most of them
+     to the defenders of the two runs that meet there. The opening stays
+     open, as a breach does, and a second squad comes in by it.
+   - **The drill.** A grenade first (step 5b throws "two grenades in"; the
+     room drill's one into the run, every man in it hit or stunned, as in
+     a room), unless the force's plan forgoes it. Then the first two "move
+     in opposite directions down the trench", #1 to the run's end one way
+     and #2 to its end the other, and "halt and take up positions to block
+     any enemy movement toward the entry point"; #3 and #4 a metre either
+     side of the way in (⚠️ ours, as the room drill's last two, ATP
+     3-06.11, para C-67). Before that, the house's points of domination,
+     the corners of the run's extent, sent men along a diagonal run to its
+     far corners: 3.9 men out in the first minute, now 2.7. The run gone
+     into, cleared, is the foothold ("CLEAR", step 5d; "the foothold is
+     secure", step 7): reported once, to both sides ("נתפסה דריסת רגל
+     בתעלה", "האויב תפס דריסת רגל בתעלה"). Past it the room drill goes on
+     run by run (⚠️ ours: step 7's "platoon actions to clear a trench line"
+     are named and not given).
+   - **Joining, counterattack, breaking**, as a house's (decisions 99,
+     104): a second squad joins by the same opening, and a defender's
+     reserve counterattacks into the fight. A defending force that breaks
+     goes back along the trench to the end of its legs farthest from the
+     opening (⚠️ ours), still in the trench, where another assault can
+     find it.
+   - **Seen.** A man in the fight is on the map at his cell, his eye 0.5 m
+     above the ground (`TRENCH.eyeM`, the full-cover eye, ⚠️ ours): seen
+     and fired at from outside, and seeing out.
+   - **The tab** is "תעלה בריבוע X · c/n", the square where the assault
+     went in (in the report the turn it began, as a tunnel's portal is:
+     found driving it, a fight thrown back in its first minute lost its
+     square). It is the tunnel's window, zooming and panning, drawn whole
+     for both sides (a trench is on both maps), headed "הסתערות לתוך
+     התעלה" or "הגנה על התעלה", counting "קטעים טוהרו". The log reads
+     "קרב בתעלה: …".
+   - **Measured**, 20 seeds each: a squad of 8 into a zigzag fire trench
+     60 m long, a corner every 15 m, against the same defenders at a
+     16 × 12 m two-storey house:
+
+     | Defenders | Where | Cleared | Turns (mean) | Attackers out | In the first minute | Defenders out |
+     |---|---|---|---|---|---|---|
+     | 4 | trench | 16 | 20.0 | 2.20 | 1.45 | 2.20 |
+     | 4 | house | 15 | 28.8 | 2.20 | 0.40 | 2.05 |
+     | 8 | trench | 12 | 23.6 | 3.45 | 2.70 | 3.90 |
+     | 8 | house | 9 | 32.3 | 3.45 | 0.65 | 3.30 |
+     | 11 | trench | 3 | 13.6 | 5.30 | 4.60 | 4.70 |
+     | 11 | house | 1 | 26.6 | 4.20 | 1.05 | 3.70 |
+
+     The trench costs the attack what the house does, or a little more,
+     and is cleared more often and sooner; but its losses come in the
+     first minute. 159 of the 175 hits on the attack in the first minute
+     of 20 fights came from defenders in the corner pieces, firing down
+     the run the attack went into. Doctrine has the base of fire
+     "continues to suppress adjacent enemy positions" meanwhile (step
+     5e); a fight inside carries no fire from outside. ⚠️ For the author:
+     whether the map's fire should suppress the corners next to the
+     foothold. The long fights, at the house as in the trench, are the
+     room drill's halt of 600 s a man down (`casualtySeconds`, the
+     existing calibration).
+   - **Checks.** `interior-sim --houses 20` the same to the byte (no house
+     changed). No scenario had a trench before this one. The scenario
+     `telAzekaTrench` is `telAzekaAssault` with RED's positions dug as
+     three zigzag trenches, one to each (the west squad and machine gun,
+     the east squad, the reserve and the other gun). `scenario-sim
+     --scenario telAzekaTrench --n 20` (seeds 1000-1019): attacker wins
+     35%, defender 60% (0% out of time), draws 5%, in 14 turns (median),
+     the same as `telAzekaAssault` to the digit: the computer's company
+     attack reached an assault once in 15 battles measured (out of
+     range), so its battles are decided by fire and morale before any
+     trench is entered. A trench fight there is a player's assault.
+   - **Driven** in the browser on `telAzekaTrench`, hotseat, seed 1: the
+     three trenches drawn on the map; BLUE's 3rd squad of 1st platoon
+     walked up the ridge in 11 turns (RED holding its fire) and assaulted
+     the west trench's machine gun from 20 m; the log read "נכנס אל
+     התעלה מעל דופנה — הקרב בתוכה". Against 11 men the attack was thrown
+     back in 20 seconds ("התקיפה בתעלה נהדפה", BLUE's losses heavy, RED's
+     one man). The tab, "תעלה בריבוע 0494 · 0/7 · הסתיים", read from
+     RED's side "הגנה על התעלה" over the zigzag, the opening on a run's
+     south side beside the apex, RED's men a segment each, and RED's plan
+     cards "לסגת מקטע שקטע שכן לו נכבש". An earlier run, before the way in
+     came with the report, showed the same fight's tab with no square. Against the
+     computer's RED (`vs=computer`) the same squad arrived neutralised by
+     the platoon's fire on every turn from 14 to 60 and never assaulted.
+     The console stayed clean.
 
 ## Cost and determinism
 

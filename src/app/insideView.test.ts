@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Game, makeInfantry, GOES_INSIDE, generateTunnelPlan, generateFloorPlan, CELL_KIND, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
-import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, storeyHe, shownGrenades, shownMen, shownShots, tunnelTabLabel, heldPlanView, planViewOn, zoomedPlanView, ownMenCentre, planViewH, TUNNEL_VIEW, knownBox, KNOWN_MARGIN } from "./insideView.js";
+import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, storeyHe, shownGrenades, shownMen, shownShots, trenchTabLabel, tunnelTabLabel, heldPlanView, planViewOn, zoomedPlanView, ownMenCentre, planViewH, TUNNEL_VIEW, knownBox, KNOWN_MARGIN } from "./insideView.js";
 import { squareHe } from "./gridSquare.js";
 
 /**
@@ -237,6 +237,16 @@ describe("a tunnel fight's tab label (decision 137)", () => {
   it("names the fight a buried bunker's where it was gone into by one (the author, 2026-12-31)", () => {
     const way = { x: 300, y: 560 };
     expect(tunnelTabLabel(tab, way, undefined, true)).toBe(`בונקר קבור ב${squareHe(way)} · הסתיים`);
+  });
+});
+
+describe("a trench fight's tab label (decision 137, question 14 (c))", () => {
+  const tab = { buildingId: "trench:west", attackerSide: "BLUE" as const, own: ["B-1"], ended: false };
+  it("names the square the assault went in at, and the segments cleared", () => {
+    const way = { x: 465, y: 520 };
+    expect(trenchTabLabel(tab, way, undefined)).toBe(`תעלה ב${squareHe(way)}`);
+    expect(trenchTabLabel({ ...tab, ended: true, report: { roomsCleared: 3, rooms: 7 } as never }, undefined, way)).toBe(`תעלה ב${squareHe(way)} · 3/7 · הסתיים`);
+    expect(trenchTabLabel(tab, undefined, undefined)).toBe("תעלה");
   });
 });
 

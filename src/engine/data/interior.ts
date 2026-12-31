@@ -1,4 +1,4 @@
-import { OBJECT_HEIGHT_M } from "./terrain.js";
+import { EYE_HEIGHT, OBJECT_HEIGHT_M } from "./terrain.js";
 
 /**
  * The inside of a building (README, rules decision 96): closed terrain is
@@ -193,6 +193,33 @@ export const TUNNEL = {
   /** A wandering leg's turns: how many, and how far each swings aside, as a share of the leg. */
   wanderTurns: [1, 2],
   wanderShare: 0.12,
+} as const;
+
+/**
+ * Trenches (decision 137, question 14 (c)): the map's cover until a force
+ * assaults into one, then a grid of their own, as a house is.
+ */
+export const TRENCH = {
+  /** A leg's width, in metres, when the map gives none. ⚠️ Ours: the corpus gives a fighting position's depth, not a trench's width. */
+  widthM: 1,
+  /**
+   * How far from a trench's line a force is in it, in metres: a force is a
+   * point on the map, its men along the trench either side of it. ⚠️ Ours:
+   * the reach of an object's cover (`OBJECT_COVER_REACH_M`).
+   */
+  reachM: 3,
+  /**
+   * The cover a force in it has on the map: a position dug in, the last
+   * level digging reaches (decision 12; "armpit deep", TC 3-90.10 (2026),
+   * para 4-19).
+   */
+  cover: "full",
+  /**
+   * A man's eye above the ground in it, fighting: over the parapet of a
+   * position dug "armpit deep" (TC 3-90.10 (2026), para 4-19), seen and
+   * firing as a force behind full cover is (`EYE_HEIGHT.fullCover`). ⚠️ Ours.
+   */
+  eyeM: EYE_HEIGHT.fullCover,
 } as const;
 
 /**

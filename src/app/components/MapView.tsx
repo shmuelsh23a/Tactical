@@ -18,7 +18,7 @@ import type { ActivationPhase } from "../hotseat.js";
 import { renderUnitSymbol, symbolCaption } from "../symbols.js";
 import { labelledForces, registeredByPoint } from "../mapDeclutter.js";
 import { weaponName } from "../debriefText.js";
-import { Relief, Roads, TerrainObjects } from "./Relief.js";
+import { Relief, Roads, Trenches, TerrainObjects } from "./Relief.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { ChartMeasure } from "../chart.js";
 import { GRID_M, eastingLabel, northingLabel } from "../gridSquare.js";
@@ -339,6 +339,7 @@ export function MapView(props: MapViewProps) {
         <Relief terrain={props.terrain} width={width} height={height} />
         <g>{gridLines}</g>
         {props.terrain.roads && <Roads roads={props.terrain.roads} />}
+        {props.terrain.trenches && <Trenches trenches={props.terrain.trenches} />}
         <TerrainObjects objects={props.terrain.objects} />
         <g className="grid-names">{gridNames}</g>
 

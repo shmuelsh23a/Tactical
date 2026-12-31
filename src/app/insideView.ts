@@ -223,6 +223,18 @@ export function tunnelTabLabel(tab: InsideTab, live: Point | undefined, kept: Po
 }
 
 /**
+ * A trench fight's tab (decision 137, question 14 (c)): the square where the
+ * assault went in over its side, live or kept, the segments cleared, and
+ * whether it is over. A trench is on both sides' maps, so the square tells
+ * nobody anything the map does not.
+ */
+export function trenchTabLabel(tab: InsideTab, live: Point | undefined, kept: Point | undefined): string {
+  const way = live ?? kept;
+  const segments = tab.report ? ` · ${tab.report.roomsCleared}/${tab.report.rooms}` : "";
+  return `תעלה${way ? ` ב${squareHe(way)}` : ""}${segments}${tab.ended ? " · הסתיים" : ""}`;
+}
+
+/**
  * The part of a tunnel's plan on its tab (decision 137, question 16 (b)): a
  * tunnel is long and thin, so its tab shows a window on the plan, zoomed and
  * panned as the battle map is (`mapZoom.ts`), in plan cells. The window is

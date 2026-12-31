@@ -1,8 +1,8 @@
 import type { Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
-import type { Tunnel, TunnelLeg } from "../terrain.js";
-import { INTERIOR_CELL_M, TUNNEL, TUNNEL_MOVE } from "../data/interior.js";
+import type { Trench, Tunnel, TunnelChamber, TunnelLeg, TunnelPortal } from "../terrain.js";
+import { INTERIOR_CELL_M, TRENCH, TUNNEL, TUNNEL_MOVE } from "../data/interior.js";
 import { CELL_KIND, describeRooms, labelRooms, reach, squareRoot, type FloorPlan } from "./floorPlan.js";
 
 /**
@@ -106,6 +106,28 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
   const lines = drawLines(t, rng);
   const chambers = t.chambers ?? [];
   if (t.portals.length === 0) throw new Error(`tunnel ${t.id}: no portal`);
+  const d = dig(`tunnel ${t.id}`, t.id, lines, chambers, t.portals);
+  return {
+    ...d.plan,
+    underground: { side: t.side, portals: d.portals, junctions: d.junctions, turns: d.turns, chambers: d.chambers },
+  };
+}
+
+/** A network dug out of the ground: a tunnel's or a trench's plan, and its points (`generateTunnelPlan`). */
+interface Dug {
+  plan: FloorPlan;
+  portals: { id: string; cell: number; knownToEnemy: boolean }[];
+  junctions: number[];
+  turns: number[];
+  chambers: number[];
+}
+
+/**
+ * Dig a network's plan from its lines: the passages and chambers, cut into
+ * segments at its junctions, turns and chambers, a door at each portal.
+ * `name` is what a refusal calls it.
+ */
+function dig(name: string, id: string, lines: Line[], chambers: readonly TunnelChamber[], specs: readonly TunnelPortal[]): Dug {
 
   // The grid: axis-aligned on the map, round everything with rock to spare.
   const cell = INTERIOR_CELL_M;
@@ -201,9 +223,9 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
 
   // Portals: a door at the leg's end, the surface one cell beyond it, against the passage.
   const portals: { id: string; cell: number; knownToEnemy: boolean }[] = [];
-  for (const portal of t.portals) {
+  for (const portal of specs) {
     const line = lines.find((l) => key(l.points[0]!) === key(portal.at) || key(l.points[l.points.length - 1]!) === key(portal.at));
-    if (!line || ends.get(key(portal.at)) !== 1) throw new Error(`tunnel ${t.id}: portal ${portal.id} is not at the end of a leg`);
+    if (!line || ends.get(key(portal.at)) !== 1) throw new Error(`${name}: portal ${portal.id} is not at the end of a leg`);
     const first = key(line.points[0]!) === key(portal.at);
     const inward = first ? line.points[1]! : line.points[line.points.length - 2]!;
     const dx = portal.at.x - inward.x, dy = portal.at.y - inward.y;
@@ -213,10 +235,10 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     const onGrid = (from: number, to: number) => to >= 0 && to < n && (step === 1 || step === -1 ? (to - (to % width)) === (from - (from % width)) : true);
     while (onGrid(door, door + step) && (cells[door + step] === FLOOR || cells[door + step] === DOOR)) door += step;
     const out = door + step;
-    if (!onGrid(door, out)) throw new Error(`tunnel ${t.id}: portal ${portal.id} runs off the plan`);
+    if (!onGrid(door, out)) throw new Error(`${name}: portal ${portal.id} runs off the plan`);
     const sideways = step === 1 || step === -1 ? width : 1;
     // The surface is one cell, rock either side of it: a passage there would join it unseen.
-    if ([out - sideways, out + sideways].some((j) => cells[j] !== WALL)) throw new Error(`tunnel ${t.id}: portal ${portal.id} opens beside another passage`);
+    if ([out - sideways, out + sideways].some((j) => cells[j] !== WALL)) throw new Error(`${name}: portal ${portal.id} opens beside another passage`);
     cells[door] = DOOR;
     cells[out] = OUTSIDE;
     portals.push({ id: portal.id, cell: door, knownToEnemy: portal.knownToEnemy === true });
@@ -255,32 +277,104 @@ export function generateTunnelPlan(t: Tunnel, gameSeed: number): FloorPlan {
     }
     if (undone === 0) break;
     ({ roomOf, count } = labelRooms(cells, width, height));
-    if (pass === 7) throw new Error(`tunnel ${t.id}: cuts not repaired (generator)`);
+    if (pass === 7) throw new Error(`${name}: cuts not repaired (generator)`);
   }
-  const entry = portals.flatMap((p) => [p.cell - 1, p.cell + 1, p.cell - width, p.cell + width].map((j) => roomOf[j]!)).filter((r) => r >= 0);
+  // Reached from the portals; a trench, which has none, from its first space: every space joined to the rest.
+  const entry = specs.length
+    ? portals.flatMap((p) => [p.cell - 1, p.cell + 1, p.cell - width, p.cell + width].map((j) => roomOf[j]!)).filter((r) => r >= 0)
+    : count > 0 ? [0] : [];
   const reached = reach(cells, roomOf, count, width, height, entry);
-  for (let r = 0; r < count; r++) if (!reached[r]) throw new Error(`tunnel ${t.id}: a space no portal reaches (room ${r})`);
+  for (let r = 0; r < count; r++) if (!reached[r]) throw new Error(`${name}: ${specs.length ? "a space no portal reaches" : "a space not joined to the rest"} (room ${r})`);
 
   const roomsAt = (pts: Point[]) => [...new Set(pts.map((p) => roomOf[cellAt(p)]!).filter((r) => r >= 0))].sort((a, b) => a - b);
   const chamberRooms = roomsAt(chambers.map((c) => c.at));
   return {
-    buildingId: t.id,
-    cellM: cell,
-    origin,
-    axis: { x: 1, y: 0 },
-    width,
-    height,
-    storeys: [{ level: 0, cells, roomOf, rooms: describeRooms(roomOf, count, null, width, cell), cutOff: [] }],
-    stairwell: null,
-    outsideDoors: portals.map((p) => p.cell),
-    underground: {
-      side: t.side,
-      portals,
-      junctions: roomsAt(junctionPoints).filter((r) => !chamberRooms.includes(r)),
-      turns: roomsAt(turnPoints).filter((r) => !chamberRooms.includes(r)),
-      chambers: chamberRooms,
+    plan: {
+      buildingId: id,
+      cellM: cell,
+      origin,
+      axis: { x: 1, y: 0 },
+      width,
+      height,
+      storeys: [{ level: 0, cells, roomOf, rooms: describeRooms(roomOf, count, null, width, cell), cutOff: [] }],
+      stairwell: null,
+      outsideDoors: portals.map((p) => p.cell),
     },
+    portals,
+    junctions: roomsAt(junctionPoints).filter((r) => !chamberRooms.includes(r)),
+    turns: roomsAt(turnPoints).filter((r) => !chamberRooms.includes(r)),
+    chambers: chamberRooms,
   };
+}
+
+/**
+ * A trench's plan (decision 137, question 14 (c)): dug as a tunnel's is, its
+ * legs passages cut into segments at every corner and junction, the rooms the
+ * drill clears ("clearing to the first corner or intersection", ATP 3-21.71
+ * (2024), app. C, Enter a Trench, step 5b). Open to the sky: no darkness,
+ * so no `underground`. It has no way in until an assault opens one over its
+ * side (`openTrench`). Nothing is drawn from the seed: a trench is as the map
+ * draws it. Throws for a trench whose parts do not join.
+ */
+export function generateTrenchPlan(tr: Trench): FloorPlan {
+  const lines: Line[] = tr.legs.map((leg) => {
+    if (leg.points.length < 2) throw new Error(`trench ${tr.id}: a leg needs two points or more`);
+    return { points: leg.points.slice(), half: Math.max((leg.widthM ?? TRENCH.widthM) / 2, INTERIOR_CELL_M * 0.75) };
+  });
+  if (lines.length === 0) throw new Error(`trench ${tr.id}: no leg`);
+  const d = dig(`trench ${tr.id}`, tr.id, lines, [], []);
+  return { ...d.plan, trench: { side: tr.side, corners: [...d.turns, ...d.junctions] } };
+}
+
+/**
+ * Where an assault goes in over a trench's side (Enter a Trench, step 3a:
+ * the platoon leader "Selects the entry point of the trench line"): the
+ * trench's floor nearest `at`, gone into from the side `from` lies; the wall
+ * there opened, the ground outside it the cell the men come from. On a run,
+ * not a corner's or a junction's short piece: the two who go in "move in
+ * opposite directions down the trench ... clearing to the first corner or
+ * intersection" (step 5b), so they land between corners (found driving it:
+ * gone in at a corner, the defenders of both runs met there saw into it, and
+ * the attack lost 4.5 men of 8 in its first minute against 0.65 at a house's
+ * door). A corner only where the trench has no run. The plan is opened in
+ * place and keeps the opening, as a house keeps a breach; one already there
+ * is gone in by again. Returns the opening's door cell.
+ * ⚠️ Ours: the opening's cell, the run's floor nearest the point.
+ */
+export function openTrench(plan: FloorPlan, at: Point, from: Point): number {
+  const s = plan.storeys[0]!;
+  const w = plan.width, n = s.cells.length, cell = plan.cellM;
+  const dx = from.x - at.x, dy = from.y - at.y;
+  // Along the grid's axis nearest the way the assault comes from; the other way where that side is shut.
+  const steps = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy)
+    ? [dx < 0 ? -1 : 1, dy < 0 ? -w : w, dy < 0 ? w : -w, dx < 0 ? 1 : -1]
+    : [dy < 0 ? -w : w, dx < 0 ? -1 : 1, dx < 0 ? 1 : -1, dy < 0 ? w : -w];
+  const onGrid = (from: number, to: number, step: number) => to >= 0 && to < n && (step === 1 || step === -1 ? to - (to % w) === from - (from % w) : true);
+  const order: number[] = [];
+  for (let i = 0; i < n; i++) if (s.cells[i] === FLOOR) order.push(i);
+  const d2 = (i: number) => { const cx = plan.origin.x + ((i % w) + 0.5) * cell - at.x, cy = plan.origin.y + ((i - (i % w)) / w + 0.5) * cell - at.y; return cx * cx + cy * cy; };
+  order.sort((a, b) => d2(a) - d2(b) || a - b);
+  const corners = new Set(plan.trench?.corners ?? []);
+  const onRun = (i: number) => !corners.has(s.roomOf[i]!);
+  for (const runsOnly of [true, false]) for (const step of steps) {
+    const side = step === 1 || step === -1 ? w : 1;
+    for (const c of order) {
+      let j = c;
+      while (onGrid(j, j + step, step) && s.cells[j + step] === FLOOR) j += step;
+      const wall = j + step, out = wall + step;
+      if (!onGrid(j, wall, step) || !onGrid(wall, out, step)) continue;
+      if (s.cells[wall] === DOOR && s.cells[out] === OUTSIDE) return wall; // opened before
+      if (runsOnly && !onRun(j)) continue;
+      // A straight wall, solid ground beyond it: nothing else joins the opening.
+      if (s.cells[wall] !== WALL || s.cells[out] !== WALL) continue;
+      if ([wall - side, wall + side, out - side, out + side].some((k) => k < 0 || k >= n || s.cells[k] !== WALL)) continue;
+      s.cells[wall] = DOOR;
+      s.cells[out] = OUTSIDE;
+      plan.outsideDoors.push(wall);
+      return wall;
+    }
+  }
+  throw new Error(`trench ${plan.buildingId}: nowhere to go in over its side`);
 }
 
 /**

@@ -121,7 +121,7 @@ import {
 import { resolveIndirectFire, postureFactor, shellFactor, type IndirectFireResult } from "./combat/indirectFire.js";
 import { ASSAULT_RANGE_M, resolveAssault, type AssaultResult } from "./combat/assault.js";
 import { applyBleeding, decaySmoke, endTurnUnitUpkeep } from "./upkeep.js";
-import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, TUNNEL_REFUSAL, portalKey, tunnelPlace, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
+import { GOES_INSIDE, INTERIOR_REFUSAL, InteriorBattles, TUNNEL_REFUSAL, portalKey, trenchPlace, tunnelPlace, type InteriorPlan, type InteriorReport } from "./interior/coupling.js";
 import { fitSoldiers, killOutright, refreshUnitStatus } from "./units.js";
 import {
   FLAT_GROUND,
@@ -137,9 +137,12 @@ import {
   steepestGradeAlong,
   terrainBlocksSight,
   distanceToFootprint,
+  nearestOnTrench,
   stateOfStructure,
+  trenchAt,
   type MapObject,
   type Terrain,
+  type Trench,
 } from "./terrain.js";
 import { EYE_HEIGHT, OBJECT_COVER_REACH_M, SLOPE } from "./data/terrain.js";
 import {
@@ -1394,6 +1397,11 @@ export class Game {
   /** The forces on the map, not below ground (decision 137): what fire, shells and charges on the map can reach. */
   private onSurface(): Unit[] {
     return this.units.some((u) => u.below) ? this.units.filter((u) => !u.below) : this.units;
+  }
+
+  /** The map's trenches (decision 137, question 14). */
+  get trenches(): readonly Trench[] {
+    return this.terrain.trenches ?? [];
   }
 
   /** The map's tunnels (decision 137). */
@@ -4517,6 +4525,47 @@ export class Game {
       return {
         fired: false,
         reason: GOES_INSIDE,
+        attackerId,
+        defenderId,
+        range: distance(attacker.position, defender.position),
+        fireHits: 0,
+        fireDamage: 0,
+        grenadeHits: 0,
+        grenadeDamage: 0,
+        selfCasualties: 0,
+        defenderCasualties: 0,
+        defenderNeutralized: defender.neutralized,
+        coveringFire,
+      };
+    }
+    // A force in a trench is assaulted by going into it (decision 137, question 14 (c)): Enter a Trench to Secure a
+    // Foothold (ATP 3-21.71 (2024), app. C), at the entry point nearest the attacker, fought on the trench's grid as the
+    // turn closes. A fight already on there is joined, or counterattacked into, as a house's is (decisions 99, 104).
+    const foughtInTrench = this.interior.engagementOf(defenderId)?.buildingId;
+    const trench =
+      this.closedTerrain && !inside && attacker.kind === "infantry" && (target.kind === "infantry" || target.kind === "command") && !target.surrendered
+        ? (foughtInTrench?.startsWith("trench:") ? this.trenches.find((t) => trenchPlace(t.id) === foughtInTrench) : foughtInTrench ? undefined : trenchAt(this.terrain, target.position))
+        : undefined;
+    if (trench) {
+      const place = trenchPlace(trench.id);
+      const fighting = this.interior.attackerSideIn(place);
+      const inThatFight = this.interior.fightersIn(place).includes(defenderId);
+      const joins = this.joinFights && fighting === attacker.side && inThatFight;
+      const counters = this.counterattackInside && fighting !== undefined && fighting !== attacker.side && target.side === fighting && inThatFight && !this.interior.inFight(attackerId);
+      if (fighting !== undefined && !joins && !counters) return { ...this.noAssault(attackerId, defenderId), reason: INTERIOR_REFUSAL.fightingInside };
+      // Over the side nearest the attacker (step 3a, the entry point; ⚠️ ours, the nearest), within the assault's reach; into a fight on, by its own.
+      const at = (fighting !== undefined ? this.interior.engagementOf(defenderId)?.way : undefined) ?? nearestOnTrench(trench, attacker.position);
+      if (distance(attacker.position, target.position) > ASSAULT_RANGE_M || distance(attacker.position, at) > ASSAULT_RANGE_M) return { ...this.noAssault(attackerId, defenderId), reason: "out of range" };
+      this.raiseReadiness(attacker, 3);
+      const coveringFire = this.answerWithCoveringFire(attacker, "assault");
+      attacker.firedThisTurn = true;
+      this.interior.goInTrench(attacker, trench, at);
+      this.journal({ kind: "assault", attackerId, defenderId, grenades });
+      const defender = this.getUnit(defenderId);
+      return {
+        fired: false,
+        reason: GOES_INSIDE,
+        trench: true,
         attackerId,
         defenderId,
         range: distance(attacker.position, defender.position),

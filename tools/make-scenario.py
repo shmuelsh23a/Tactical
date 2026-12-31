@@ -183,6 +183,18 @@ a building of one room, `widthM` east-west by `depthM` north-south about `at`,
 its exit door in the face named and loopholes round the others; fought by
 Knock Out a Bunker. A map carries no bunkers, so the spec draws them.
 
+`trenches` (optional) digs trenches in the open (decision 137, question 14),
+each
+
+    { "id": "tr1", "side": "RED",                   whose position it is
+      "legs": [ { "points": [[100, 50], [140, 60]], runs, by their corners;
+                  "widthM": 1 } ] }                   legs meet at their ends
+
+drawn on both sides' maps. A force within 3 m of a leg (and its half-width) is
+in it, with full cover; an assault on a force in it goes in over its side, by
+Enter a Trench to Secure a Foothold, fought on the trench's own grid. The
+engine refuses a trench whose legs do not join.
+
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as
 `{"lat": ..., "lon": ...}` and is converted with the window's own projection, so
@@ -253,8 +265,10 @@ CHARGE_KEYS = {"side", "type", "at", "armed", "detected"}
 SPEC_KEYS = {
     "slug", "title", "brief", "seed", "trackIntel", "enforceC2", "morale", "locationError", "stillDetection", "binoculars", "keepEyesOn", "commandSuccession", "breachingCharges", "chargesCarried", "timeLimit", "delayUntil", "about", "window", "forces", "charges",
     "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing", "tunnels",
-    "bunkers",
+    "bunkers", "trenches",
 }
+TRENCH_KEYS = {"id", "side", "legs"}
+TRENCH_LEG_KEYS = {"points", "widthM"}
 BUNKER_KEYS = {"id", "at", "widthM", "depthM", "exit"}
 FACINGS = {"north", "east", "south", "west"}
 TUNNEL_KEYS = {"id", "side", "legs", "chambers", "portals"}
@@ -738,7 +752,30 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
             "bunker": {"exit": b["exit"]},
         })
 
-    return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels, "bunkers": bunkers}
+    trenches: list[dict[str, Any]] = []
+    for i, t in enumerate(spec.get("trenches", [])):
+        where = f"trench {i + 1}"
+        check_keys(where, t, TRENCH_KEYS)
+        for key in ("id", "side", "legs"):
+            require(key in t, f"{where}: missing {key}")
+        require(isinstance(t["id"], str) and t["id"] not in {o["id"] for o in trenches}, f"{where}: id must be a name no other trench has")
+        require(t["side"] in SIDES, f"{where}: side must be RED or BLUE (whose position it is)")
+        require(isinstance(t["legs"], list) and t["legs"], f"{where}: a trench needs a leg")
+        legs = []
+        for k, leg in enumerate(t["legs"]):
+            w = f"{where}.legs[{k}]"
+            check_keys(w, leg, TRENCH_LEG_KEYS)
+            require(isinstance(leg.get("points"), list) and len(leg["points"]) >= 2, f"{w}: points needs two or more")
+            require("widthM" not in leg or (isinstance(leg["widthM"], (int, float)) and 0.5 <= leg["widthM"] <= 3), f"{w}: widthM is 0.5 to 3 metres")
+            pts = []
+            for p in leg["points"]:
+                x, y = to_metres(p, window, w)
+                require(0 <= x <= width and 0 <= y <= height, f"{w}: ({x:.0f}, {y:.0f}) is outside the window")
+                pts.append({"x": round(x, 1), "y": round(y, 1)})
+            legs.append({**leg, "points": pts})
+        trenches.append({"id": t["id"], "side": t["side"], "legs": legs})
+
+    return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels, "bunkers": bunkers, "trenches": trenches}
 
 
 def check_window_against_ground(window: dict[str, Any]) -> str | None:
@@ -838,7 +875,8 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
         "export function build" + name + "Terrain(): Terrain {",
         "  return { heightfield: " + constant + ", objects: "
         + ("[..." + objects_constant + ", " + json.dumps(spec["bunkers"], ensure_ascii=False)[1:-1] + "]" if spec["bunkers"] else objects_constant)
-        + ", roads: " + roads_constant + (", tunnels: " + json.dumps(spec["tunnels"], ensure_ascii=False) if spec["tunnels"] else "") + " };",
+        + ", roads: " + roads_constant + (", tunnels: " + json.dumps(spec["tunnels"], ensure_ascii=False) if spec["tunnels"] else "")
+        + (", trenches: " + json.dumps(spec["trenches"], ensure_ascii=False) if spec["trenches"] else "") + " };",
         "}",
         "",
     ]

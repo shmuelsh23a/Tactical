@@ -6044,7 +6044,11 @@ on the stated reasoning, still awaiting the author's word.
     storey under the ground floor of a house a tunnel comes up in, cleared
     by the house drill last, which a defender may hold, and withdraw down
     the portal from, and whose portal the side that clears the house
-    finds. Two points of ours (⚠️) in step 4 are
+    finds; and trenches (step 9): drawn on both maps, full cover to the
+    men in them, and the map until a force assaults into one, then its own
+    grid, fought by Enter a Trench to the foothold and on by the room drill
+    run by run (⚠️ ours past the foothold: the drill names "the platoon
+    actions to clear a trench line" and does not give them). Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6397,7 +6401,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-8 of 9 done (the bunkers, above ground and buried, and the basement)**:
+   **Designed and ruled 2026-12-31 (decision 137); built, steps 2-9 of 9 (the last, trenches, on 2026-12-31)**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

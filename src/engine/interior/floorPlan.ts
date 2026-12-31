@@ -112,6 +112,13 @@ export interface FloorPlan {
    * down into the tunnel. Absent for a house with none.
    */
   basement?: { tunnelId: string; portalId: string; side: Side; portal: number };
+  /**
+   * Set when the plan is a trench's (decision 137, question 14 (c)): open to
+   * the sky, entered over its side where an assault goes in (`openTrench`).
+   * `corners`: the rooms that are a corner's or a junction's short piece, not
+   * a run between them.
+   */
+  trench?: { side: Side; corners: number[] };
 }
 
 /** The index in `storeys` of the ground floor: 1 under a basement, else 0. */

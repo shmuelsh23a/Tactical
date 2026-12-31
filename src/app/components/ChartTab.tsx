@@ -42,7 +42,7 @@ import { HOLD_RELEASES, MAX_NAME_LENGTH, carriesOut, TRIGGER_WEAPONS, type FscmT
 import { renderUnitSymbol } from "../symbols.js";
 import { MeasureGraphic } from "./ChartGraphics.js";
 import type { OrderMark } from "./MapView.js";
-import { Relief, Roads, TerrainObjects } from "./Relief.js";
+import { Relief, Roads, Trenches, TerrainObjects } from "./Relief.js";
 import { platoonHe } from "../platoonName.js";
 import { usePinch } from "../usePinch.js";
 
@@ -545,6 +545,7 @@ export function ChartTab(props: ChartTabProps) {
           <Relief terrain={terrain} width={width} height={height} />
           <g>{gridLines}</g>
           {terrain.roads && <Roads roads={terrain.roads} />}
+          {terrain.trenches && <Trenches trenches={terrain.trenches} />}
           <TerrainObjects objects={terrain.objects} />
 
           {/* The order's own places, by name: a click chooses one, as on the order's map. */}

@@ -1211,6 +1211,8 @@ export class InteriorFight {
   private pointsOfDomination(storey: number, room: number, approach: number): number[] {
     const u = this.plan.underground;
     if (u && !u.chambers.includes(room) && !u.junctions.includes(room)) return this.inFile(storey, room, approach);
+    const tr = this.plan.trench;
+    if (tr && !tr.corners.includes(room)) return this.bothWays(storey, room, approach);
     const plan = this.plan.storeys[storey]!;
     const w = this.plan.width;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -1285,6 +1287,45 @@ export class InteriorFight {
     const cells = (m: number) => Math.round(m / this.plan.cellM);
     const at = (back: number) => path[Math.min(back, path.length - 1)]!;
     return [at(0), at(cells(TUNNEL_DRILL.numberTwoM)), at(cells(TUNNEL_DRILL.pointLeadM)), at(cells(TUNNEL_DRILL.pointLeadM + TUNNEL_DRILL.intervalM))];
+  }
+
+  /**
+   * A trench's run, gone into over its side (decision 137, question 14 (c)):
+   * the first two "move in opposite directions down the trench ... clearing
+   * to the first corner or intersection" (ATP 3-21.71 (2024), app. C, Enter
+   * a Trench, step 5b), #1 to the run's end one way and #2 to its end the
+   * other; #3 and #4 a metre either side of the way in, as the room drill's
+   * last two are (ATP 3-06.11, para C-67). Where the way in is at the run's
+   * end, both go the one way. ⚠️ Ours: #3 and #4's cells.
+   */
+  private bothWays(storey: number, room: number, approach: number): number[] {
+    const p = this.plan.storeys[storey]!;
+    const walk = (from: number[]): Int32Array => {
+      const d = new Int32Array(p.cells.length).fill(-1);
+      const queue: number[] = [];
+      for (const j of from) if (p.roomOf[j] === room && d[j] === -1) { d[j] = 0; queue.push(j); }
+      for (let h = 0; h < queue.length; h++) {
+        const i = queue[h]!;
+        for (const j of this.around(i)) if (d[j] === -1 && p.roomOf[j] === room) { d[j] = d[i]! + 1; queue.push(j); }
+      }
+      return d;
+    };
+    const d = walk([approach, ...this.around(approach)]);
+    const cells: number[] = [];
+    for (let i = 0; i < d.length; i++) if (d[i]! >= 0) cells.push(i);
+    if (cells.length === 0) return [approach, approach, approach, approach];
+    const farthest = (score: (i: number) => number) => cells.reduce((best, i) => (score(i) > score(best) ? i : best), cells[0]!);
+    const one = farthest((i) => d[i]!);
+    // The other way: cells as far from the first end as from the way in and their own way to it together.
+    const e = walk([one]);
+    const at = cells.reduce((best, i) => (d[i]! < d[best]! ? i : best), cells[0]!);
+    const other = farthest((i) => (e[i]! >= e[at]! + d[i]! - 1 ? d[i]! : -1));
+    const metre = Math.max(1, Math.round(1 / this.plan.cellM));
+    const toward = (end: number) => {
+      const f = walk([end]);
+      return farthest((i) => (d[i]! <= metre && f[i]! < f[at]! ? d[i]! : -1));
+    };
+    return [one, d[other]! > 0 ? other : one, toward(one), toward(d[other]! > 0 ? other : one)];
   }
 
   // ---- ground ------------------------------------------------------------
@@ -1982,6 +2023,11 @@ export class InteriorFight {
     return this.soldiers
       .filter((m) => !m.out && (m.withdrew ? m.side !== this.attackerSide : this.active(m) && m.storey === this.ground && this.plan.storeys[this.ground]!.cells[m.cell] === OUTSIDE))
       .map((m) => m.id);
+  }
+
+  /** Whether a room is the attacker's now: taken, and not taken back. */
+  isCleared(storey: number, room: number): boolean {
+    return this.cleared[storey]?.[room] === 1;
   }
 
   /** Every man in the fight in a room now, of both sides. */

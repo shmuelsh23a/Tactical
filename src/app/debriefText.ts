@@ -176,10 +176,13 @@ export function refusedShotsHe(refused: readonly { name: string; reason?: string
 /**
  * An assault that fired nothing, in words: going in after an enemy in a
  * building (decision 96), or down a buried bunker's portal after him
- * (decision 137; the author, 2026-12-31), or why it was not made.
+ * (decision 137; the author, 2026-12-31), or over a trench's side
+ * (question 14 (c)), or why it was not made.
  */
-export function assaultNotMadeHe(r: { reason?: string; below?: true }): string {
-  return r.reason === "goes inside" && r.below ? "יורד אל הבונקר הקבור — הקרב מתחת לקרקע" : reasonHe(r.reason);
+export function assaultNotMadeHe(r: { reason?: string; below?: true; trench?: true }): string {
+  if (r.reason === "goes inside" && r.below) return "יורד אל הבונקר הקבור — הקרב מתחת לקרקע";
+  if (r.reason === "goes inside" && r.trench) return "נכנס אל התעלה מעל דופנה — הקרב בתוכה";
+  return reasonHe(r.reason);
 }
 
 /**
@@ -647,6 +650,52 @@ function tunnelReportHe(
 }
 
 /**
+ * A trench's fight (decision 137, question 14 (c)), told as Enter a Trench
+ * tells it: segments, not rooms, and the foothold.
+ */
+function trenchReportHe(
+  report: InteriorReport,
+  names: (ids: string[]) => string,
+  reader: Side | null,
+  attacking: boolean,
+  losses: string,
+  own: (ids: string[]) => string,
+): string {
+  const parts = [
+    report.began
+      ? reader == null
+        ? `קרב בתעלה: ${own(report.attackerUnits)} נכנס אל ${own(report.defenderUnits) || "התעלה"}`
+        : attacking
+          ? `קרב בתעלה: ${names(report.attackerUnits)} נכנס לתעלה שבידי האויב`
+          : `קרב בתעלה: האויב נכנס אל ${names(report.defenderUnits) || "התעלה"}`
+      : "קרב בתעלה",
+    `${report.roomsCleared}/${report.rooms} קטעים טוהרו`,
+    losses,
+  ];
+  if (report.joined?.length) parts.splice(1, 0, reader == null || attacking ? `${names(report.joined)} הצטרף לקרב בתעלה` : "כוח אויב נוסף נכנס לתעלה");
+  if (report.counterattacked?.length) parts.splice(1, 0, reader == null || !attacking ? `${names(report.counterattacked)} פתח בהתקפת נגד בתעלה` : "האויב פתח בהתקפת נגד בתעלה");
+  // Step 7 of the drill: "the foothold is secure" — both sides know where the enemy is in the trench.
+  if (report.foothold) parts.splice(1, 0, reader == null || attacking ? "נתפסה דריסת רגל בתעלה" : "האויב תפס דריסת רגל בתעלה");
+  if (report.defendersWithdrew > 0) parts.push(`${report.defendersWithdrew} ממגיני התעלה נסוגו ממנה`);
+  if (report.attackersWithdrew > 0) parts.push(`${report.attackersWithdrew} מהתוקפים יצאו מן התעלה`);
+  if (report.defendersYielded) {
+    parts.push(reader == null || !attacking
+      ? `${report.defendersYielded} ממגיני התעלה נכנעו`
+      : report.defendersYielded <= 2 ? "מגינים בודדים נכנעו" : report.defendersYielded <= 5 ? "מספר מגינים נכנעו" : "מגינים רבים נכנעו"); // casualtyReport's bands
+  }
+  if (report.brokeOff !== undefined) {
+    const ownBroke = reader === report.brokeOff;
+    const defenderBroke = report.brokeOff !== report.attackerSide;
+    parts.push(defenderBroke
+      ? (ownBroke ? "כוחותינו בתעלה נכנעו" : "מגיני התעלה נכנעו")
+      : (ownBroke ? "כוחותינו יצאו מן התעלה" : "התוקפים יצאו מן התעלה"));
+  } else if (report.outcome === "cleared") parts.push("התעלה טוהרה");
+  if (report.outcome === "repulsed" && report.brokeOff === undefined) parts.push("התקיפה בתעלה נהדפה");
+  if (report.outcome === "standoff") parts.push("הקרב בתעלה נעצר");
+  return parts.join(" · ");
+}
+
+/**
  * What a fight inside a building did this turn (rules decision 96), as one
  * side reads it: its own losses counted, the enemy's reported (decision 13).
  * `reader` null is the umpire, who counts both. Both sides were in the
@@ -666,6 +715,7 @@ export function interiorReportHe(report: InteriorReport, nameOf: (id: string) =>
   const own = (ids: string[]) => (reader == null ? names(ids) : "");
   // A fight below ground (decision 137) is told as a tunnel's: passages, not rooms.
   if (report.buildingId.startsWith("tunnel:")) return tunnelReportHe(report, names, reader, attacking, losses, own);
+  if (report.buildingId.startsWith("trench:")) return trenchReportHe(report, names, reader, attacking, losses, own);
   const parts = [
     report.began
       ? reader == null

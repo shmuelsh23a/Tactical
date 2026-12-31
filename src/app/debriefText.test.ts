@@ -313,3 +313,11 @@ describe("an assault down a buried bunker's portal (decision 137; the author, 20
     expect(goes(false)).toBe("נכנס אל המבנה — הקרב בפנים");
   });
 });
+
+describe("an assault into a trench (decision 137, question 14 (c))", () => {
+  it("says it goes in over the trench's side, where an assault on a house says it goes in", () => {
+    const result = { fired: false, reason: "goes inside", attackerId: "B1", defenderId: "R1", range: 20, fireHits: 0, fireDamage: 0, grenadeHits: 0, grenadeDamage: 0, selfCasualties: 0, defenderCasualties: 0, defenderNeutralized: false, coveringFire: [] };
+    expect(describeOutcome({ kind: "assault", result: { ...result, trench: true } } as never, new Map())).toBe("נכנס אל התעלה מעל דופנה — הקרב בתוכה");
+    expect(describeOutcome({ kind: "assault", result } as never, new Map())).toBe("נכנס אל המבנה — הקרב בפנים");
+  });
+});
