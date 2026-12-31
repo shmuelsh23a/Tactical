@@ -103,6 +103,7 @@ describe("a fight inside a building, in Hebrew", () => {
 
   it("words the refusals a fight inside gives", () => {
     expect(reasonHe("fighting inside a building")).toBe("נלחם בתוך מבנה");
+    expect(reasonHe("fighting in a trench")).toBe("נלחם בתוך תעלה");
     expect(reasonHe("goes inside")).toContain("נכנס אל המבנה");
   });
 });

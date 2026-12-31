@@ -224,6 +224,8 @@ export function reasonHe(reason?: string): string {
       return "מנוטרל";
     case "fighting inside a building":
       return "נלחם בתוך מבנה";
+    case "fighting in a trench":
+      return "נלחם בתוך תעלה";
     case "no way in from the roof":
       return "אין דרך פנימה מהגג: אין במבנה מדרגות";
     case "the fight inside went in from the roof":

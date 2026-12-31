@@ -18,6 +18,9 @@ describe("the trenches on Tel Azeka's shoulder (decision 137, question 14)", () 
     expect(at("RED-A-HQ")).toBeUndefined();
     for (const u of game.units.filter((x) => x.side === "BLUE")) expect(trenchAt(game.terrain, u.position)).toBeUndefined();
     expect(game.getUnit("RED-A-3").cover).toBe("full");
+    // Dug and camouflaged: on RED's map, not on BLUE's before it has seen a force in one (decision 13).
+    expect(game.trenchesKnownTo("RED")).toHaveLength(3);
+    expect(game.trenchesKnownTo("BLUE")).toEqual([]);
   });
 
   it("fights an assault on the west trench in it, the men in the other trenches out of it, and replays", () => {

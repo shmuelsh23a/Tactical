@@ -75,6 +75,16 @@ describe("directional cover (rules decision 85)", () => {
     expect(shot({ bearing: 180, terrain: wall, trackIntel: false }) / open).toBeCloseTo(1, 6);
   });
 
+  it("lets a trench cover on every side, a prepared position with a front in it included (decision 137, question 14)", () => {
+    const trench: Terrain = { objects: [], trenches: [{ id: "t", side: "RED", legs: [{ points: [{ x: -20, y: 0 }, { x: 20, y: 0 }] }] }] };
+    const open = shot({ bearing: 0, trackIntel: false });
+    for (const bearing of [0, 90, 180, 270]) {
+      expect(shot({ bearing, terrain: trench, trackIntel: false }) / open).toBeCloseTo(0.5, 6);
+      // Its own full position faces +x: from the flank and rear the trench still covers it, as it covers a force with none.
+      expect(shot({ bearing, front: 0, baseCover: "full", terrain: trench, trackIntel: false }) / open).toBeCloseTo(0.5, 6);
+    }
+  });
+
   it("faces a dug position toward the arc it watches, and gives the front up when it moves", () => {
     const g = new Game({ seed: 3, enforceC2: false, terrain: FLAT_GROUND });
     const red = makeInfantry("R", "RED", "squad", { x: 0, y: 0 }, 8);

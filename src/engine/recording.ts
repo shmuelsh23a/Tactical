@@ -43,7 +43,7 @@ import { stateDigest } from "./digest.js";
 import type { MoraleReport } from "./morale.js";
 import type { RuleVariants } from "./data/variants.js";
 import type { StandingOrder, StandingOrderExecution } from "./orders.js";
-import type { MapLineKind, Terrain } from "./terrain.js";
+import type { MapLineKind, Terrain, TunnelMobility } from "./terrain.js";
 import { OBJECT_HEIGHT_M, SLOPE } from "./data/terrain.js";
 import { ATTACKER_BREAK_BEFORE_66, NERVE_IN_OPEN_BEFORE_66 } from "./data/morale.js";
 import { LETHALITIES, type Lethality } from "./data/lethality.js";
@@ -367,8 +367,62 @@ function terrainFault(terrain: unknown): string | null {
       }
     }
   }
+
+  // Tunnels and trenches (decision 137): their shape. Whether a network's
+  // spaces join is the plan's to find, and scenarioCatalogue.test.ts digs every one.
+  const line = (leg: unknown, at: string): string | null => {
+    const l = leg as Partial<Record<string, unknown>> | null;
+    if (typeof l !== "object" || l === null) return at;
+    if (!Array.isArray(l.points) || l.points.length < 2 || !l.points.every(isPoint)) return `${at}.points`;
+    if (l.widthM !== undefined && (!isFiniteNumber(l.widthM) || l.widthM <= 0)) return `${at}.widthM`;
+    return null;
+  };
+  const sideAndLegs = (x: Partial<Record<string, unknown>> | null, at: string): string | null => {
+    if (typeof x !== "object" || x === null) return at;
+    if (typeof x.id !== "string") return `${at}.id`;
+    if (x.side !== "RED" && x.side !== "BLUE") return `${at}.side`;
+    if (!Array.isArray(x.legs) || x.legs.length === 0) return `${at}.legs`;
+    return null;
+  };
+  for (const key of ["trenches", "tunnels"] as const) {
+    const list = t[key];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) return `terrain.${key}`;
+    for (const [i, item] of (list as unknown[]).entries()) {
+      const at = `terrain.${key}[${i}]`;
+      const x = item as Partial<Record<string, unknown>> | null;
+      const fault = sideAndLegs(x, at);
+      if (fault) return fault;
+      for (const [j, leg] of (x!.legs as unknown[]).entries()) {
+        const legAt = `${at}.legs[${j}]`;
+        const bad = line(leg, legAt);
+        if (bad) return bad;
+        if (key === "tunnels" && !TUNNEL_MOBILITIES.includes((leg as { mobility?: unknown }).mobility as never)) return `${legAt}.mobility`;
+      }
+      if (key === "tunnels") {
+        if (!Array.isArray(x!.portals) || x!.portals.length === 0) return `${at}.portals`;
+        for (const [j, p] of (x!.portals as unknown[]).entries()) {
+          const portal = p as Partial<Record<string, unknown>> | null;
+          if (typeof portal !== "object" || portal === null || typeof portal.id !== "string" || !isPoint(portal.at)) return `${at}.portals[${j}]`;
+          const exit = (portal.bunker as { exit?: unknown } | undefined)?.exit;
+          if (portal.bunker !== undefined && !["north", "east", "south", "west"].includes(exit as string)) return `${at}.portals[${j}].bunker`;
+        }
+        if (x!.chambers !== undefined) {
+          if (!Array.isArray(x!.chambers)) return `${at}.chambers`;
+          for (const [j, c] of (x!.chambers as unknown[]).entries()) {
+            const ch = c as Partial<Record<string, unknown>> | null;
+            const ok = typeof ch === "object" && ch !== null && isPoint(ch.at) && isFiniteNumber(ch.widthM) && ch.widthM > 0 && isFiniteNumber(ch.depthM) && ch.depthM > 0;
+            if (!ok) return `${at}.chambers[${j}]`;
+          }
+        }
+      }
+    }
+  }
   return null;
 }
+
+/** The mobility classes a tunnel's leg may be drawn as (ATP 3-21.51). */
+const TUNNEL_MOBILITIES: readonly TunnelMobility[] = ["restricted", "semiRestricted", "unrestricted"];
 
 export interface GameRecording {
   /** Format version, so an old recording can be recognised and migrated. */

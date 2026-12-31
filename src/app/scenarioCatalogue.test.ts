@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { findScenario, SCENARIOS } from "./scenario.js";
+import { generateTrenchPlan, generateTunnelPlan } from "../engine/index.js";
 
 /**
  * The picker's list against the two things it could drift from: the specs it
@@ -28,6 +29,17 @@ describe("the scenario catalogue", () => {
       expect(built.title, listing.id).toBe(listing.title);
       expect([built.mapWidth, built.mapHeight], listing.id).toEqual([listing.mapWidth, listing.mapHeight]);
       expect(listing.brief.trim(), listing.id).not.toBe("");
+    }
+  });
+
+  it("lays out every tunnel and trench it draws (decision 137)", () => {
+    // A plan is dug at the first assault into it, mid-battle: a network whose
+    // spaces no portal reaches, or a trench whose legs do not join, would
+    // throw there. make-scenario.py does not dig them; this is where it fails.
+    for (const listing of SCENARIOS) {
+      const { game } = listing.build();
+      for (const t of game.tunnels) expect(() => generateTunnelPlan(t, game.seed), `${listing.id} ${t.id}`).not.toThrow();
+      for (const t of game.trenches) expect(() => generateTrenchPlan(t), `${listing.id} ${t.id}`).not.toThrow();
     }
   });
 

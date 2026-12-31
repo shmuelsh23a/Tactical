@@ -1314,11 +1314,12 @@ export class InteriorFight {
     const cells: number[] = [];
     for (let i = 0; i < d.length; i++) if (d[i]! >= 0) cells.push(i);
     if (cells.length === 0) return [approach, approach, approach, approach];
-    const farthest = (score: (i: number) => number) => cells.reduce((best, i) => (score(i) > score(best) ? i : best), cells[0]!);
+    const at = cells.reduce((best, i) => (d[i]! < d[best]! ? i : best), cells[0]!);
+    // The best-scoring cell; the way in where none scores (every score −1).
+    const farthest = (score: (i: number) => number) => cells.reduce((best, i) => (score(i) > score(best) ? i : best), at);
     const one = farthest((i) => d[i]!);
     // The other way: cells as far from the first end as from the way in and their own way to it together.
     const e = walk([one]);
-    const at = cells.reduce((best, i) => (d[i]! < d[best]! ? i : best), cells[0]!);
     const other = farthest((i) => (e[i]! >= e[at]! + d[i]! - 1 ? d[i]! : -1));
     const metre = Math.max(1, Math.round(1 / this.plan.cellM));
     const toward = (end: number) => {

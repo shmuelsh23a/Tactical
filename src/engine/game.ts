@@ -1317,7 +1317,12 @@ export class Game {
   /** Two forces fighting each other inside a building fight there, room by room, and not through the rules outside (decision 98). */
   private sameFightRefusal(a: Unit, b: Unit): string | undefined {
     const fight = this.interior.engagementOf(a.id);
-    return fight && fight === this.interior.engagementOf(b.id) ? INTERIOR_REFUSAL.fightingInside : undefined;
+    return fight && fight === this.interior.engagementOf(b.id) ? this.fightingRefusal(a.id) : undefined;
+  }
+
+  /** Why a force in a fight inside may not act outside: in a building's words, or a trench's (decision 137, question 14 (c)). */
+  private fightingRefusal(unitId: string): string {
+    return this.interior.engagementOf(unitId)?.buildingId.startsWith("trench:") ? INTERIOR_REFUSAL.fightingInTrench : INTERIOR_REFUSAL.fightingInside;
   }
 
   /**
@@ -1402,6 +1407,21 @@ export class Game {
   /** The map's trenches (decision 137, question 14). */
   get trenches(): readonly Trench[] {
     return this.terrain.trenches ?? [];
+  }
+
+  /**
+   * The trenches `side` knows, in the map's order (decision 137, question
+   * 14): its own, and the enemy's it has seen a force in or gone into. A
+   * position dug and camouflaged is not on the enemy's map before that
+   * (decision 13: a side knows what it has seen). What its screen may draw.
+   */
+  trenchesKnownTo(side: Side): Trench[] {
+    return this.trenches.filter((t) => t.side === side || this.trenchesKnown[side].has(t.id));
+  }
+
+  /** Each side's known enemy trenches, sorted: for the state's digest. */
+  knownTrenches(): Record<Side, string[]> {
+    return { RED: [...this.trenchesKnown.RED].sort(), BLUE: [...this.trenchesKnown.BLUE].sort() };
   }
 
   /** The map's tunnels (decision 137). */
@@ -1546,6 +1566,8 @@ export class Game {
    * the start, then those it finds (question 4) or clears its way to.
    */
   private readonly portalsKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
+  /** The enemy trenches each side has found (`trenchesKnownTo`). */
+  private readonly trenchesKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
   /** Portals sealed (question 7), by `portalKey`: no way in or out for anyone. */
   private readonly portalsSealed = new Set<string>();
   /** Tunnels a side has cleared (decision 137): the other side's network it may now pass (question 5 (c)). */
@@ -3116,7 +3138,7 @@ export class Game {
     }
     // Below ground first (decision 137): a man fighting in a tunnel is told he is below, not in a house.
     if (unit.below) throw new Error(TUNNEL_REFUSAL.below); // movement under the map is step 6 of decision 137
-    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (this.interior.inFight(unitId)) throw new Error(this.fightingRefusal(unitId));
     if (unit.movementBlocked) {
       throw new Error(`${unitId} was hit last turn and cannot move this turn`);
     }
@@ -3303,6 +3325,9 @@ export class Game {
     observer: Unit | undefined,
     from: Point | undefined = observer?.position,
   ): void {
+    // A force seen in an enemy trench shows the trench (decision 137, question 14): where it truly is, not where it is judged.
+    const dug = trenchAt(this.terrain, at);
+    if (dug && dug.side !== side) this.trenchesKnown[side].add(dug.id);
     if (!this.locationError) {
       this.intel.record(side, unit.id, at, this.turn, source, unit.neutralized);
       return;
@@ -3504,7 +3529,7 @@ export class Game {
     if (unit.routing) throw new Error(LAY_CHARGE_REFUSAL.routing);
     // Its men are in a fight room by room: no one is outside to work at a wall or a road.
     // (Work already under way is lost the same way, in progressChargeLaying.)
-    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (this.interior.inFight(unitId)) throw new Error(this.fightingRefusal(unitId));
     if (fitSoldiers(unit) === 0) throw new Error(LAY_CHARGE_REFUSAL.noOneLeft);
     // A breaching charge (decision 124): against a face of a house, from
     // within the assault's last bound of it.
@@ -4552,7 +4577,7 @@ export class Game {
       const inThatFight = this.interior.fightersIn(place).includes(defenderId);
       const joins = this.joinFights && fighting === attacker.side && inThatFight;
       const counters = this.counterattackInside && fighting !== undefined && fighting !== attacker.side && target.side === fighting && inThatFight && !this.interior.inFight(attackerId);
-      if (fighting !== undefined && !joins && !counters) return { ...this.noAssault(attackerId, defenderId), reason: INTERIOR_REFUSAL.fightingInside };
+      if (fighting !== undefined && !joins && !counters) return { ...this.noAssault(attackerId, defenderId), reason: INTERIOR_REFUSAL.fightingInTrench };
       // Over the side nearest the attacker (step 3a, the entry point; ⚠️ ours, the nearest), within the assault's reach; into a fight on, by its own.
       const at = (fighting !== undefined ? this.interior.engagementOf(defenderId)?.way : undefined) ?? nearestOnTrench(trench, attacker.position);
       if (distance(attacker.position, target.position) > ASSAULT_RANGE_M || distance(attacker.position, at) > ASSAULT_RANGE_M) return { ...this.noAssault(attackerId, defenderId), reason: "out of range" };
@@ -4560,6 +4585,7 @@ export class Game {
       const coveringFire = this.answerWithCoveringFire(attacker, "assault");
       attacker.firedThisTurn = true;
       this.interior.goInTrench(attacker, trench, at);
+      if (trench.side !== attacker.side) this.trenchesKnown[attacker.side].add(trench.id);
       this.journal({ kind: "assault", attackerId, defenderId, grenades });
       const defender = this.getUnit(defenderId);
       return {
@@ -4827,7 +4853,7 @@ export class Game {
     if (!order.destination) return null; // holding
     if (unit.neutralized && !unit.canOnlyRetreat) return { ...base, reason: "neutralised" };
     if (unit.below) return { ...base, reason: TUNNEL_REFUSAL.below };
-    if (this.interior.inFight(unit.id)) return { ...base, reason: INTERIOR_REFUSAL.fightingInside };
+    if (this.interior.inFight(unit.id)) return { ...base, reason: this.fightingRefusal(unit.id) };
     if (unit.movementBlocked) return { ...base, reason: "hit last turn" };
     if (unit.surrendered) return { ...base, reason: MORALE_REFUSAL.surrendered };
     if (suppressionLevel(unit) === "pinned" && !order.withdraw && !unit.routing) {
@@ -5479,7 +5505,7 @@ export class Game {
     const morale = this.moraleRefusal(unit);
     if (morale) throw new Error(morale);
     if (unit.below) throw new Error(TUNNEL_REFUSAL.below);
-    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (this.interior.inFight(unitId)) throw new Error(this.fightingRefusal(unitId));
     if (unit.covering) throw new Error(HOLDING_COVERING_FIRE);
     if (fitSoldiers(unit) === 0) throw new Error(LAY_CHARGE_REFUSAL.noOneLeft);
     const found = this.portal(ref);
@@ -5561,7 +5587,7 @@ export class Game {
     if (unit.neutralized) throw new Error(LAY_CHARGE_REFUSAL.neutralised);
     if (unit.surrendered) throw new Error(MORALE_REFUSAL.surrendered);
     if (unit.routing) throw new Error(MORALE_REFUSAL.routing);
-    if (this.interior.inFight(unitId)) throw new Error(INTERIOR_REFUSAL.fightingInside);
+    if (this.interior.inFight(unitId)) throw new Error(this.fightingRefusal(unitId));
     if (to === null) {
       const moving = this.belowMoves.get(unitId);
       if (moving) this.belowOrders.set(unitId, { tunnelId: moving.tunnelId, to: null, turn: this.turn });
@@ -5709,7 +5735,7 @@ export class Game {
     if (!this.closedTerrain) return refuse(TUNNEL_REFUSAL.notPlayed);
     if (attacker.kind !== "infantry") return refuse(TUNNEL_REFUSAL.notInfantry);
     if (!this.knowsPortal(attacker.side, ref)) return refuse(TUNNEL_REFUSAL.unknownPortal);
-    if (this.interior.inFight(attacker.id)) return refuse(INTERIOR_REFUSAL.fightingInside);
+    if (this.interior.inFight(attacker.id)) return refuse(this.fightingRefusal(attacker.id));
     const fighting = this.interior.attackerSideIn(tunnelPlace(buried.tunnel.id));
     if (fighting !== undefined && fighting !== attacker.side) return refuse(TUNNEL_REFUSAL.fightingBelow);
     if (distance(attacker.position, buried.portal.at) > ASSAULT_RANGE_M) return refuse("out of range");
@@ -5763,7 +5789,7 @@ export class Game {
    */
   moraleRefusal(unit: Unit, firingOut = false): string | undefined {
     if (unit.surrendered) return MORALE_REFUSAL.surrendered;
-    if (this.interior.inFight(unit.id) && !(firingOut && this.windowFire)) return INTERIOR_REFUSAL.fightingInside;
+    if (this.interior.inFight(unit.id) && !(firingOut && this.windowFire)) return this.fightingRefusal(unit.id);
     if (unit.routing) return MORALE_REFUSAL.routing;
     if (this.standingOrders.get(unit.id)?.withdraw) return MORALE_REFUSAL.withdrawing;
     return undefined;

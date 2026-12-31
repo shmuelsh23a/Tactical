@@ -1234,13 +1234,22 @@ in order under his standing word.
    assault). The map until a force assaults into one, then its own grid,
    as a house is.
    - **On the map.** A spec draws trenches (make-scenario.py `trenches`):
-     legs of points, each 1 m wide unless it says (⚠️ ours). Both sides'
-     maps draw them, a dark cut with its spoil either side: a trench is
-     ground, not a force. A force within 3 m of a leg and its half-width
-     (⚠️ ours, `TRENCH.reachM`) is in it, the first in the map's order,
-     and has full cover there: a position dug "armpit deep" (TC 3-90.10
-     (2026), para 4-19), the last level digging reaches (decision 12).
-     Fire and shells reach it on the map as any force in full cover.
+     legs of points, each 1 m wide unless it says (⚠️ ours). Its own
+     side's map draws it from the start, a dark cut with its spoil either
+     side; the enemy's, once it has seen a force in it or gone into it
+     (⚠️ ours, `Game.trenchesKnownTo`): a position is camouflaged until
+     "undetectable at 35 meters" (TC 3-90.10 (2026), para 4-21), and a
+     side knows what it has seen (decision 13). Found in review: drawn on
+     both maps, each of `telAzekaTrench`'s trenches showed BLUE where a RED
+     squad or gun was dug in before any contact. A force within 3 m of a
+     leg and its half-width (⚠️ ours, `TRENCH.reachM`) is in it, the first
+     in the map's order, and has full cover there: a position dug "armpit
+     deep" (TC 3-90.10 (2026), para 4-19), the last level digging reaches
+     (decision 12). Fire and shells reach it on the map as any force in
+     full cover, from every side, as a house covers (decision 85,
+     `directionalCoverModifier`). Found in review: a force with a prepared
+     position facing its front kept only that position's share from the
+     flank and rear, the trench adding nothing.
    - **The assault goes in.** An infantry assault on infantry or a command
      group in a trench goes in over its side at the trench's point nearest
      the attacker (step 3a, "Selects the entry point"; ⚠️ ours, the
@@ -1277,9 +1286,10 @@ in order under his standing word.
    - **Joining, counterattack, breaking**, as a house's (decisions 99,
      104): a second squad joins by the same opening, and a defender's
      reserve counterattacks into the fight. A defending force that breaks
-     goes back along the trench to the end of its legs farthest from the
-     opening (⚠️ ours), still in the trench, where another assault can
-     find it.
+     goes back along the trench toward the end of its legs farthest from
+     the opening, a run's bound at most (100 m), on the trench's line
+     (⚠️ ours), where another assault can find it. A force in the fight is
+     refused anything outside it in a trench's words, "נלחם בתוך תעלה".
    - **Seen.** A man in the fight is on the map at his cell, his eye 0.5 m
      above the ground (`TRENCH.eyeM`, the full-cover eye, ⚠️ ours): seen
      and fired at from outside, and seeing out.
@@ -1287,44 +1297,50 @@ in order under his standing word.
      went in (in the report the turn it began, as a tunnel's portal is:
      found driving it, a fight thrown back in its first minute lost its
      square). It is the tunnel's window, zooming and panning, drawn whole
-     for both sides (a trench is on both maps), headed "הסתערות לתוך
+     for both sides (both know the trench once it is fought in), headed "הסתערות לתוך
      התעלה" or "הגנה על התעלה", counting "קטעים טוהרו". The log reads
      "קרב בתעלה: …".
-   - **Measured**, 20 seeds each: a squad of 8 into a zigzag fire trench
-     60 m long, a corner every 15 m, against the same defenders at a
-     16 × 12 m two-storey house:
+   - **Measured**, 100 seeds each (1-100, and 101-200 after the slash):
+     a squad of 8 into a zigzag fire trench 60 m long, a corner every
+     15 m, against the same defenders at a 16 × 12 m two-storey house:
 
      | Defenders | Where | Cleared | Turns (mean) | Attackers out | In the first minute | Defenders out |
      |---|---|---|---|---|---|---|
-     | 4 | trench | 16 | 20.0 | 2.20 | 1.45 | 2.20 |
-     | 4 | house | 15 | 28.8 | 2.20 | 0.40 | 2.05 |
-     | 8 | trench | 12 | 23.6 | 3.45 | 2.70 | 3.90 |
-     | 8 | house | 9 | 32.3 | 3.45 | 0.65 | 3.30 |
-     | 11 | trench | 3 | 13.6 | 5.30 | 4.60 | 4.70 |
-     | 11 | house | 1 | 26.6 | 4.20 | 1.05 | 3.70 |
+     | 4 | trench | 91 / 91 | 22.3 / 22.4 | 1.55 / 1.59 | 0.73 / 0.69 | 2.22 / 2.09 |
+     | 4 | house | 76 / 65 | 29.1 / 28.6 | 2.08 / 2.54 | 0.16 / 0.18 | 2.03 / 2.05 |
+     | 8 | trench | 54 / 58 | 21.4 / 24.9 | 3.00 / 2.96 | 1.66 / 1.51 | 3.79 / 3.79 |
+     | 8 | house | 40 / 45 | 29.4 / 30.4 | 3.61 / 3.62 | 0.50 / 0.45 | 3.47 / 3.59 |
+     | 11 | trench | 22 / 23 | 19.7 / 19.1 | 4.06 / 4.30 | 2.38 / 2.67 | 5.00 / 5.03 |
+     | 11 | house | 17 / 20 | 30.3 / 28.4 | 4.33 / 4.23 | 0.74 / 0.60 | 4.02 / 4.43 |
 
-     The trench costs the attack what the house does, or a little more,
-     and is cleared more often and sooner; but its losses come in the
-     first minute. 159 of the 175 hits on the attack in the first minute
-     of 20 fights came from defenders in the corner pieces, firing down
-     the run the attack went into. Doctrine has the base of fire
-     "continues to suppress adjacent enemy positions" meanwhile (step
-     5e); a fight inside carries no fire from outside. ⚠️ For the author:
-     whether the map's fire should suppress the corners next to the
-     foothold. The long fights, at the house as in the trench, are the
-     room drill's halt of 600 s a man down (`casualtySeconds`, the
-     existing calibration).
+     The trench costs the attack less than the house, or the same against
+     11, and is cleared more often and sooner; but more of its losses come
+     in the first minute. Of the 298 hits on the attack in the first
+     minute of 100 fights against 8, 202 came from defenders in the corner
+     pieces, firing down the run the attack went into. Doctrine has the
+     base of fire "continues to suppress adjacent enemy positions"
+     meanwhile (step 5e); a fight inside carries no fire from outside.
+     ⚠️ For the author: whether the map's fire should suppress the corners
+     next to the foothold. The long fights, at the house as in the trench,
+     are the room drill's halt of 600 s a man down (`casualtySeconds`, the
+     existing calibration). Found in review: the table this replaces, at
+     20 seeds, was taken before the last change to the opening and
+     overstated the first minute (2.70 against 8; 1.55 at the commit, on
+     the same seeds).
    - **Checks.** `interior-sim --houses 20` the same to the byte (no house
      changed). No scenario had a trench before this one. The scenario
      `telAzekaTrench` is `telAzekaAssault` with RED's positions dug as
      three zigzag trenches, one to each (the west squad and machine gun,
      the east squad, the reserve and the other gun). `scenario-sim
-     --scenario telAzekaTrench --n 20` (seeds 1000-1019): attacker wins
-     35%, defender 60% (0% out of time), draws 5%, in 14 turns (median),
-     the same as `telAzekaAssault` to the digit: the computer's company
-     attack reached an assault once in 15 battles measured (out of
-     range), so its battles are decided by fire and morale before any
-     trench is entered. A trench fight there is a player's assault.
+     --scenario telAzekaTrench --n 100` (seeds 1000-1099): attacker wins
+     49%, defender 47% (0% out of time), draws 4%, in 15 turns (median),
+     the same as `telAzekaAssault` but for its counterattacks (3% against
+     2%): the computer's company attack reached an assault once in 15
+     battles measured (out of range), so its battles are decided by fire
+     and morale before any trench is entered; and RED's positions there
+     are prepared and face the attack already, so the trench's cover from
+     the flank is the only cover it adds. A trench fight there is a
+     player's assault.
    - **Driven** in the browser on `telAzekaTrench`, hotseat, seed 1: the
      three trenches drawn on the map; BLUE's 3rd squad of 1st platoon
      walked up the ridge in 11 turns (RED holding its fire) and assaulted

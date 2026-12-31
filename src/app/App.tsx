@@ -2565,6 +2565,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               width={scn.mapWidth}
               height={scn.mapHeight}
               terrain={game.terrain}
+              trenches={game.trenchesKnownTo(orderSide)}
               units={game.units.filter((u) => u.side === orderSide && !isGone(u))}
               chart={chart}
               onChart={setChart}
@@ -2638,6 +2639,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               width={scn.mapWidth}
               height={scn.mapHeight}
               terrain={game.terrain}
+              trenches={game.trenchesKnownTo(defenceSide)}
               units={game.units.filter((u) => u.side === defenceSide && !isGone(u))}
               chart={defenceChart}
               onChart={setDefenceChart}
@@ -2696,6 +2698,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
           width={scn.mapWidth}
           height={scn.mapHeight}
           terrain={game.terrain}
+          trenches={game.trenchesKnownTo(orderSide)}
           units={game.units.filter((u) => u.side === orderSide && !isGone(u))}
           chart={redrawing.chart}
           onChart={(c) => setRedrawing((r) => r && { ...r, chart: c })}
@@ -2765,6 +2768,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
               width={scn.mapWidth}
               height={scn.mapHeight}
               terrain={game.terrain}
+              trenches={game.trenchesKnownTo(viewingSide)}
               climbCostPerMetre={game.climbCostPerMetre}
               units={visibleUnits}
               viewingSide={viewingSide}

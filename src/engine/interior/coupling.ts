@@ -1,7 +1,8 @@
 import { distance, pointInPolygon, type Point } from "../geometry.js";
 import { unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
-import { trenchAt, type MapObject, type Terrain, type Trench, type Tunnel } from "../terrain.js";
+import { nearestOnTrench, trenchAt, type MapObject, type Terrain, type Trench, type Tunnel } from "../terrain.js";
+import { MOVEMENT_PROFILES } from "../data/movement.js";
 import type { Side, Soldier, Unit } from "../types.js";
 import { refreshUnitStatus } from "../units.js";
 import { CASUALTY_RULES } from "../data/casualties.js";
@@ -123,6 +124,8 @@ export interface InteriorReport {
 /** Why a force may not act outside: it is fighting inside a building; or may not go in from the roof as planned. */
 export const INTERIOR_REFUSAL = {
   fightingInside: "fighting inside a building",
+  /** The same, in a trench (decision 137, question 14 (c)). */
+  fightingInTrench: "fighting in a trench",
   noWayFromRoof: "no way in from the roof",
   /** A fight entered from the roof is joined only by its hatch, which is not modelled (decision 101). */
   enteredFromRoof: "the fight inside went in from the roof",
@@ -209,6 +212,20 @@ function farEnd(trench: Trench, from: Point | undefined): Point | undefined {
     }
   }
   return best && { ...best };
+}
+
+/**
+ * Where a defender breaking out of a trench's fight goes: toward the end of
+ * its legs farthest from the attack, as far as a run takes him in a turn
+ * (`MOVEMENT_PROFILES.run`), and on the trench's line. ⚠️ Ours: the end, the
+ * bound, and the bound measured straight.
+ */
+function fallBackIn(trench: Trench, from: Point | undefined, at: Point | undefined): Point | undefined {
+  const end = farEnd(trench, from);
+  if (!end || !at) return end;
+  const d = distance(at, end), reach = MOVEMENT_PROFILES.run.maxDistance;
+  if (d <= reach) return end;
+  return nearestOnTrench(trench, { x: at.x + ((end.x - at.x) * reach) / d, y: at.y + ((end.y - at.y) * reach) / d });
 }
 
 /** The trench a fight's place names, if it is one. */
@@ -860,8 +877,8 @@ export class InteriorBattles {
         continue;
       }
       // The way out: a house's front door; a tunnel's, for a defender, the portal farthest from the attack and not sealed;
-      // a trench's, back along it to the end farthest from where the attack went in (⚠️ ours, the farthest end).
-      const doorOut = (): Point | undefined => (building ? this.frontDoor(world, building) : tunnel ? this.backPortal(world, tunnel, e.way) : trench ? farEnd(trench, e.way) : undefined);
+      // a trench's, back along it toward the end farthest from where the attack went in, a run's bound at most (⚠️ ours).
+      const doorOut = (u?: Unit): Point | undefined => (building ? this.frontDoor(world, building) : tunnel ? this.backPortal(world, tunnel, e.way) : trench ? fallBackIn(trench, e.way, u?.position) : undefined);
       const byId = this.soldierIndex(world, e);
       // What happened to the men outside since the last minute comes in with
       // them: a wound from a shell through the roof, bleeding, a man put out.
@@ -885,7 +902,7 @@ export class InteriorBattles {
           // Out the way his side came in (decision 124): the breach for an attacker who went in by one.
           // Below ground (decision 137): an attacker up his portal; a defender stays in his own tunnel.
           if (tunnel) { if (attacking) this.surfaceAttacker(world, tunnel, u, e.way); }
-          else { const door = (attacking ? e.way : undefined) ?? doorOut(); if (door) moveTo(u, door); }
+          else { const door = (attacking ? e.way : undefined) ?? doorOut(u); if (door) moveTo(u, door); }
         }
       }
       // Who is broken, as the last morale step left them (decision 103).
@@ -933,7 +950,7 @@ export class InteriorBattles {
         const u = this.unit(world, id);
         const men = fit(u);
         if (men.length > 0 && men.every((s) => e.fight.soldiers.find((m) => m.id === s.id)?.withdrew)) {
-          const door = doorOut();
+          const door = doorOut(u);
           // Down the basement's portal, where most of its men went (decision 137, question 15; ⚠️ ours, the most).
           const down = men.filter((s) => e.fight.soldiers.find((m) => m.id === s.id)?.down).length;
           const cellar = building ? e.fight.plan.basement : undefined;

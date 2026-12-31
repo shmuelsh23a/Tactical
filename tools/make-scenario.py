@@ -193,7 +193,8 @@ each
 drawn on both sides' maps. A force within 3 m of a leg (and its half-width) is
 in it, with full cover; an assault on a force in it goes in over its side, by
 Enter a Trench to Secure a Foothold, fought on the trench's own grid. The
-engine refuses a trench whose legs do not join.
+engine refuses a trench whose legs do not join, at the first assault into it;
+`scenarioCatalogue.test.ts` digs every scenario's trenches and fails first.
 
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as

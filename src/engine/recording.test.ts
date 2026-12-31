@@ -430,6 +430,20 @@ describe("battle recording", () => {
     );
     expect(faultIn({ ...ground, roads: [{ ...road, kind: "canal" }] })).toBe("terrain.roads[0].kind");
     expect(faultIn({ ...ground, roads: [{ ...road, points: [{ x: 0, y: 0 }] }] })).toBe("terrain.roads[0].points");
+    // Tunnels and trenches (decision 137): read at every upkeep and every assault, so a bad one is refused here.
+    const trench = { id: "tr", side: "RED", legs: [{ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }] };
+    const tunnel = { id: "tn", side: "RED", legs: [{ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], mobility: "restricted" }], portals: [{ id: "p", at: { x: 0, y: 0 } }] };
+    expect(faultIn({ ...ground, trenches: [trench], tunnels: [tunnel] })).toBeNull();
+    expect(faultIn({ ...ground, trenches: {} })).toBe("terrain.trenches");
+    expect(faultIn({ ...ground, trenches: [{ ...trench, side: "GREEN" }] })).toBe("terrain.trenches[0].side");
+    expect(faultIn({ ...ground, trenches: [{ ...trench, legs: [] }] })).toBe("terrain.trenches[0].legs");
+    expect(faultIn({ ...ground, trenches: [{ ...trench, legs: [{ points: [{ x: 0, y: 0 }] }] }] })).toBe("terrain.trenches[0].legs[0].points");
+    expect(faultIn({ ...ground, trenches: [{ ...trench, legs: [{ ...trench.legs[0], widthM: 0 }] }] })).toBe("terrain.trenches[0].legs[0].widthM");
+    expect(faultIn({ ...ground, tunnels: [{ ...tunnel, legs: [{ ...tunnel.legs[0], mobility: "open" }] }] })).toBe("terrain.tunnels[0].legs[0].mobility");
+    expect(faultIn({ ...ground, tunnels: [{ ...tunnel, portals: [] }] })).toBe("terrain.tunnels[0].portals");
+    expect(faultIn({ ...ground, tunnels: [{ ...tunnel, portals: [{ id: "p", at: { x: 0 } }] }] })).toBe("terrain.tunnels[0].portals[0]");
+    expect(faultIn({ ...ground, tunnels: [{ ...tunnel, portals: [{ id: "p", at: { x: 0, y: 0 }, bunker: { exit: "up" } }] }] })).toBe("terrain.tunnels[0].portals[0].bunker");
+    expect(faultIn({ ...ground, tunnels: [{ ...tunnel, chambers: [{ at: { x: 5, y: 0 }, widthM: 3 }] }] })).toBe("terrain.tunnels[0].chambers[0]");
     // A field this engine does not know is not damage: a later map may add one.
     expect(faultIn({ ...ground, objects: [{ ...house, levels: 2 }], lighting: "dusk" })).toBeNull();
   });

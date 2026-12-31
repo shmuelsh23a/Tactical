@@ -429,14 +429,17 @@ drill, a grenade through the aperture first; the scenario
 `yokneamBuriedBunker`), and 8c, the basement (a storey below the ground
 floor of a house a tunnel comes up in, cleared by the house drill last;
 its defenders may withdraw down the portal; the scenario
-`yokneamBasement`), and step 9, trenches (question 14 (c): drawn on both
-maps, full cover, an assault goes in over the side by Enter a Trench and
-the fight is on the trench's own grid; the scenario `telAzekaTrench`).
-All nine steps are built. For the author: in a trench the attack loses
-most of its men in the first minute (2.7 of 8 against 8, a house's door
-0.65), to the defenders at the corners firing down the run; doctrine has
-the base of fire suppress them (step 5e), which a fight inside does not
-carry (the design doc, step 9, *Measured*).
+`yokneamBasement`), and step 9, trenches (question 14 (c): on its own
+side's map, and the enemy's once seen in or gone into; full cover from
+every side; an assault goes in over the side by Enter a Trench and the
+fight is on the trench's own grid; the scenario `telAzekaTrench`). All
+nine steps are built. For the author: in a trench the attack loses less
+than at a house's door, but more of it in the first minute (1.66 of 8
+against 8, a house's door 0.50, 100 seeds), two hits in three from the
+defenders at the corners firing down the run; doctrine has the base of
+fire suppress them (step 5e), which a fight inside does not carry (the
+design doc, step 9, *Measured*). And ⚠️ ours, for the author to rule:
+an enemy trench is hidden until seen (TC 3-90.10's camouflaged position).
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

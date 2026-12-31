@@ -202,6 +202,8 @@ export function Debrief({
             // clone, so the drawn map is memoised across steps — with the
             // step's own buildings once HE has damaged one (decision 76).
             terrain={shownTerrain}
+            // A side's review draws the trenches it knew then (decision 137, question 14); the umpire's, all.
+            {...(side ? { trenches: game.trenchesKnownTo(side) } : {})}
             units={units}
             viewingSide={side ?? "BLUE"}
             // The umpire is the one reader entitled to see both sides' arcs.

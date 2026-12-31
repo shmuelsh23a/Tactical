@@ -7,19 +7,22 @@ import {
 } from "../data/directFire.js";
 import { OBJECT_COVER, OBJECT_COVER_REACH_M } from "../data/terrain.js";
 import type { Lethality } from "../data/lethality.js";
-import { betterCover, distanceToFootprint, type Footprint, type Terrain } from "../terrain.js";
+import { betterCover, distanceToFootprint, trenchAt, type Footprint, type Terrain } from "../terrain.js";
+import { TRENCH } from "../data/interior.js";
 import { digInCover } from "../upkeep.js";
 import type { Unit } from "../types.js";
 
 /**
  * Directional cover (rules decision 85): what a force's cover is worth
- * against fire from one point. Cover comes from three places, and each has
+ * against fire from one point. Cover comes from four places, and each has
  * its own sense of direction:
  *
  * - **its position** — dug, or prepared before the battle — counts in full
  *   toward its `front` and at a share from the flank and rear
  *   ({@link DIRECTIONAL_COVER}); a position with no front is all-round;
  * - **a house** (or the rubble of one) it is in or against: every side;
+ * - **a trench** it is in (decision 137, question 14): every side, as a
+ *   house — it is dug all round, and it is there for a force on the move;
  * - **a wall or a tree** it stands against: only from the object's side,
  *   by the bearing to the nearest point of it.
  *
@@ -60,6 +63,7 @@ export function directionalCoverModifier(
       allRound || angleBetween(bearingDegrees(unit.position, nearestPoint(o.footprint, unit.position)), bearing) <= DIRECTIONAL_COVER.frontHalfArc;
     candidates.push({ state: cap(OBJECT_COVER[o.kind]), share: between ? 1 : 0 });
   }
+  if (trenchAt(terrain, unit.position)) candidates.push({ state: cap(TRENCH.cover), share: 1 });
   // Cover it has from somewhere this cannot place: all round, as it was.
   const placed = candidates.reduce<CoverState>((best, c) => betterCover(best, c.state), "none");
   if (COVER_RANK[placed] < COVER_RANK[has]) candidates.push({ state: has, share: 1 });

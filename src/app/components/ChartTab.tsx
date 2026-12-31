@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Point, Terrain, Unit } from "../../engine/index.js";
+import type { Point, Terrain, Trench, Unit } from "../../engine/index.js";
 import {
   CHART_HISTORY,
   FSCM_TYPES,
@@ -61,6 +61,8 @@ interface ChartTabProps {
   width: number;
   height: number;
   terrain: Terrain;
+  /** The trenches the planning side knows (decision 137, question 14): `Game.trenchesKnownTo`. */
+  trenches?: readonly Trench[];
   /** The side's own forces, where they start. */
   units: readonly Unit[];
   chart: readonly ChartMeasure[];
@@ -545,7 +547,7 @@ export function ChartTab(props: ChartTabProps) {
           <Relief terrain={terrain} width={width} height={height} />
           <g>{gridLines}</g>
           {terrain.roads && <Roads roads={terrain.roads} />}
-          {terrain.trenches && <Trenches trenches={terrain.trenches} />}
+          {(props.trenches ?? terrain.trenches)?.length ? <Trenches trenches={props.trenches ?? terrain.trenches!} /> : null}
           <TerrainObjects objects={terrain.objects} />
 
           {/* The order's own places, by name: a click chooses one, as on the order's map. */}

@@ -122,6 +122,33 @@ describe("a trench on the map (decision 137, question 14)", () => {
   });
 });
 
+describe("who knows a trench (decision 137, question 14; decision 13)", () => {
+  it("is its own side's from the start, and the enemy's once it sees a force in it", () => {
+    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
+    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 15, y: 3 }, 4));
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 200 }, 8));
+    g.beginTurn();
+    expect(g.trenchesKnownTo("RED").map((t) => t.id)).toEqual(["tr"]);
+    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
+    expect(g.knownTrenches()).toEqual({ RED: [], BLUE: [] });
+    // Walking up to it, BLUE comes to see the squad in it.
+    for (let t = 0; t < 12 && g.trenchesKnownTo("BLUE").length === 0; t++) {
+      g.advanceToPhase("movement");
+      const y = g.getUnit("B-1").position.y;
+      if (y > 20) g.moveUnit("B-1", { x: 15, y: Math.max(20, y - 45) });
+      g.advanceToPhase("initiative");
+    }
+    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
+    expect(g.knownTrenches().BLUE).toEqual(["tr"]);
+  });
+
+  it("is known to a side that assaults into it", () => {
+    const g = battle();
+    g.assault("B-1", "R-1", 0);
+    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
+  });
+});
+
 describe("an assault into a trench (decision 137, question 14 (c))", () => {
   it("goes in over the side nearest the attacker, and is refused from beyond the assault's reach", () => {
     const g = battle();
@@ -212,7 +239,9 @@ describe("an assault into a trench (decision 137, question 14 (c))", () => {
     g.advanceToPhase("initiative");
     g.advanceToPhase("combat");
     if (g.interior.engagements.find((x) => x.buildingId === trenchPlace("tr"))!.fight.finished) return;
-    expect(g.assault("B-2", "R-1", 0).reason).toBe(INTERIOR_REFUSAL.fightingInside);
+    expect(g.assault("B-2", "R-1", 0).reason).toBe(INTERIOR_REFUSAL.fightingInTrench);
+    // A force in the fight may not act outside it, in a trench's words.
+    expect(g.assault("B-1", "R-1", 0).reason).toBe(INTERIOR_REFUSAL.fightingInTrench);
   });
 
   it("takes in every force in the trench, wherever along it", () => {
@@ -236,6 +265,27 @@ describe("an assault into a trench (decision 137, question 14 (c))", () => {
     expect(e.defenderUnits).not.toContain("R-1");
     // The way in is south of (15, 3): of the trench's ends, (40, 0) is farthest from it.
     expect(g.getUnit("R-1").position).toEqual({ x: 40, y: 0 });
+  });
+
+  it("sends him no farther than a run takes him in a turn, on a long trench", () => {
+    const long: Trench = { id: "tr", side: "RED", legs: [{ points: [{ x: 0, y: 0 }, { x: 10, y: 6 }, { x: 20, y: 0 }, { x: 300, y: 0 }] }] };
+    const g = new Game({ seed: 1, enforceC2: false, terrain: { objects: [], trenches: [long] } });
+    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 10, y: 4 }, 4));
+    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 10, y: 16 }, 8));
+    g.beginTurn();
+    g.advanceToPhase("combat");
+    expect(g.assault("B-1", "R-1", 0).reason).toBe(GOES_INSIDE);
+    g.advanceToPhase("initiative");
+    g.advanceToPhase("combat");
+    const e = g.interior.engagements.find((x) => x.buildingId === trenchPlace("tr"))!;
+    if (e.fight.finished) return;
+    const before = { ...g.getUnit("R-1").position };
+    g.getUnit("R-1").routing = true;
+    g.advanceToPhase("initiative");
+    const after = g.getUnit("R-1").position;
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(101);
+    expect(after.x).toBeGreaterThan(before.x + 50); // toward the far end, at (300, 0)
+    expect(trenchAt(g.terrain, after)?.id).toBe("tr");
   });
 
   it("shows the men in it from above, at the trench's eye height", () => {

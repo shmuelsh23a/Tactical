@@ -11,6 +11,7 @@ import type {
   SmokeScreen,
   StandingOrder,
   Terrain,
+  Trench,
   Unit,
 } from "../../engine/index.js";
 import { ADJUSTMENT_RADIUS_M, CE_PER_SIGMA, MOVEMENT_PROFILES, reachFan, watchingAsPost } from "../../engine/index.js";
@@ -71,6 +72,8 @@ interface MapViewProps {
   height: number;
   /** The ground: real relief and the objects on it — physical, so both sides see it. */
   terrain: Terrain;
+  /** The trenches the viewing side knows (decision 137, question 14): `Game.trenchesKnownTo`. Every one of the map's where not given (the umpire). */
+  trenches?: readonly Trench[];
   /** What each metre climbed costs a bound in this game (rules decision 61), for the reach fan. */
   climbCostPerMetre?: number;
   units: Unit[];
@@ -339,7 +342,7 @@ export function MapView(props: MapViewProps) {
         <Relief terrain={props.terrain} width={width} height={height} />
         <g>{gridLines}</g>
         {props.terrain.roads && <Roads roads={props.terrain.roads} />}
-        {props.terrain.trenches && <Trenches trenches={props.terrain.trenches} />}
+        {(props.trenches ?? props.terrain.trenches)?.length ? <Trenches trenches={props.trenches ?? props.terrain.trenches!} /> : null}
         <TerrainObjects objects={props.terrain.objects} />
         <g className="grid-names">{gridNames}</g>
 
