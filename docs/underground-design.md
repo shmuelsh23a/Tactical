@@ -656,9 +656,10 @@ in order under his standing word.
      intelligence is to find out the "Threat use of power and lighting
      systems" (para 6-53). With nothing, he saw no one and never put an
      attacker out, so the darkness alone decided it.
-   - **A muzzle flash** shows the man who fired, for the second after,
-     to an enemy with a line to him at any range ("the muzzle flashes will
-     pinpoint your location", TC 3-21.98, B-720). The rule came from the 5b
+   - **A muzzle flash** shows the man who fired ("the muzzle flashes will
+     pinpoint your location", TC 3-21.98, B-720), for the second after, to
+     an enemy with a line to him at any range (⚠️ ours, the second and the
+     range). The rule came from the 5b
      review; before it, a man firing from the dark was never seen, so night
      vision made an attacker untouchable by a defender with nothing. It is
      marked once every man has chosen his target, so the order of the men
@@ -819,7 +820,16 @@ in order under his standing word.
      must take aim. That much is sound: the side that shows a light gives
      the other the first shot. The drill does not wait on purpose. A
      defender fired on from the dark keeps his light on, which a man would
-     not: whether he puts it out is a rule to rule on.
+     not: whether he puts it out is a rule to rule on. The review split
+     the traps again with the flash (500 seeds, 101-600): the entry trap
+     alone still cuts BLUE's losses (438 cleared and 1.43 out, against 425
+     and 1.63 with none; 447 and 1.41 against 433 and 1.67 on 601-1100),
+     by the same first shot from a halt at the portal, and the back trap
+     alone costs them (387 and 1.95). The two together cost the attacker.
+   - **What each side's screen shows** of the enemy took the line of sight
+     and not the dark (`seenBy`; the review counted 13% of the enemy men
+     drawn at 8 v 4 as men no one of that side could see). It now takes
+     what a man sees by, the flash included.
    - **The defender's strength.** RED loses 2.9 men of 6 a fight. The
      map's own rule then puts its squad out of action at half strength,
      and it leaves the fight, as a house's defenders do (decision 96), so
@@ -918,8 +928,8 @@ in order under his standing word.
      the plan card is a tunnel's too. Below, grenades are left off
      unless the plan asks (question 9), with a warning that the blast
      runs back along the passage.
-   - **Fog.** Three leaks showed on the screen, not in the tests, and a
-     fourth was found by reading the engine:
+   - **Fog.** Three leaks showed on the screen, not in the tests (a fourth,
+     `seenBy` and the dark, came with the 5b review):
      - The plan's edge counted as a house's shell, seen from the street:
        a bright frame showed how far the tunnel ran. A tunnel has no
        shell (`cellKnown`).
@@ -928,10 +938,6 @@ in order under his standing word.
      - The view stopped at the plan's edge. The attacker's view is now held
        to what he knows, plus 40 cells (`knownBox`), wherever the plan ends.
        The defender knows his tunnel whole.
-     - In the engine, `seenBy` (what each side's screen shows of the
-       enemy) took the line of sight but not the dark. It now takes what
-       a man sees by (`lit`), so the screen shows no one a side could not
-       fire at.
    - **A force below** gets no map orders. In the movement phase its
      panel holds only the tunnel's movement, and in the combat phase a
      line that it has no fire on the map. A click on the map for it says
