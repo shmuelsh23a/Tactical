@@ -6024,8 +6024,9 @@ on the stated reasoning, still awaiting the author's word.
     (step 2); the passage drill (step 3); darkness, the blast along the
     passage and booby traps (step 4). Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
-    white light, the light of his tunnel ("Threat use of power and lighting
-    systems", ATP 3-21.51, para 6-52); and a grenade is thrown below only
+    white light, the light of his tunnel (an inference: technical
+    intelligence is to find out the "Threat use of power and lighting
+    systems", ATP 3-21.51, para 6-53); and a grenade is thrown below only
     where it goes off beyond its wounding reach of the thrower's own team.
     In short:
     - **The first tunnels** are a dug tactical tunnel with chambers (ATP

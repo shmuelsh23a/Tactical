@@ -652,8 +652,10 @@ in order under his standing word.
      night vision with its infrared source (25 m). Night vision with no
      source sees nothing. Every range is ⚠️ ours. By default the
      attacker has night vision and infrared (paras 6-100, 6-102). The
-     defender has a white light (para 6-52, ⚠️ ours): with nothing, he saw
-     no one and lost every fight, so the darkness alone decided it.
+     defender has a white light, ⚠️ ours by inference: technical
+     intelligence is to find out the "Threat use of power and lighting
+     systems" (para 6-53). With nothing, he saw no one and never put an
+     attacker out, so the darkness alone decided it.
    - **The blast along the passage** (question 9). A grenade bursts 10 m
      into the segment ahead, or at its far end. It finds every man of
      either side by the way a man would walk: within 3 m, the enclosed
@@ -685,7 +687,7 @@ in order under his standing word.
      defender's optics alone take the cost of a defender from nothing to
      more than four men.
    - **Para 5-12, now met for a prepared defender.** By default he costs
-     1.86 attackers, against 1.18 in a house, half again as much. It is
+     1.86 attackers, against 1.18 in a house, about 60% more. It is
      not met for one who falls back: 0.79 at 8 v 4.
    - **Traps cost the attacker** about a man a fight at 8 v 4 (3.75
      attackers out with them, against 2.85), and the clearing: 38% of

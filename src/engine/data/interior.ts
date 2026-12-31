@@ -231,10 +231,12 @@ export const TUNNEL_DARK = {
   /**
    * What each side brings when its plan says nothing: the clearing force's
    * night vision with its infrared (paras 6-100, 6-102); the defender, his
-   * own white light, the light of his tunnel ("Threat use of power and
-   * lighting systems", para 6-52), which shows him as it shows them. ⚠️ Ours,
-   * the defender's: in his own dark, with nothing, he saw no one beyond
-   * touch and lost every fight, so the darkness alone decided it.
+   * own white light, the light of his tunnel, which shows him as it shows
+   * them. ⚠️ Ours, the defender's, by inference: technical intelligence is
+   * to find out the "Threat use of power and lighting systems" (para 6-53),
+   * so a threat lights its tunnels. In his own dark, with nothing, he saw no
+   * one beyond touch and never put an attacker out, so the darkness alone
+   * decided it.
    */
   kit: {
     attacker: { optics: "nightVision", lamp: "infrared" },

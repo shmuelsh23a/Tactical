@@ -116,9 +116,7 @@ describe("a tunnel's plan (decision 137, step 2)", () => {
     const defence = defaultDefence(plan, ["d1", "d2", "d3", "d4"], rng);
     const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: [["a1", "a2", "a3", "a4"], ["a5", "a6", "a7", "a8"]] }, defence }, rng);
     while (!fight.finished) fight.tick();
-    // Since step 3 an attack too small for the network ends over-extended, a standoff: any end will do here.
-    expect(fight.finished).toBe(true);
-    expect(fight.result().roomsCleared).toBeGreaterThan(0);
+    expect(["cleared", "repulsed"]).toContain(fight.result().outcome);
   });
 });
 
@@ -155,8 +153,7 @@ describe("the passage drill (decision 137, step 3)", () => {
     expect(fight.result().outcome).toBe("cleared");
     const roomOf = plan.storeys[0]!.roomOf;
     for (const j of u.junctions) {
-      // Posted there, whether or not the fight since put one of them out.
-      const held = fight.soldiers.filter((m) => m.side === "BLUE" && m.post && roomOf[m.post.cell] === j);
+      const held = fight.soldiers.filter((m) => m.side === "BLUE" && !m.out && m.post && roomOf[m.post.cell] === j);
       expect(held.length, `junction ${j}`).toBeGreaterThanOrEqual(2);
     }
   });
