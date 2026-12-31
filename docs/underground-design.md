@@ -544,6 +544,37 @@ in order under his standing word.
    4 to 8 a side. Measure the cost of a turn, and list what the house drill
    does wrong there. We expect it to take the network for one room, stack
    in a 1 m passage and look for corners. Nothing of it is kept.
+   **Run 2026-12-31** (the script was thrown away, as planned). The
+   tunnel: 1 m passages, 0.5 m cells, a 262×142 grid of about 1,170
+   floor cells. 40 fights a case, the house's `defaultDefence`, teams of
+   four in by portal A. "One room" is the network uncut; "cut" puts a
+   narrow point a few metres down each leg from a junction, 7 rooms.
+
+   | Case | 8 v 4 cleared | 4 v 4 | 8 v 8 | Minutes (8 v 4) | A turn's cost |
+   |---|---|---|---|---|---|
+   | One room | 98% | 70% | 78% | 37 | 3 to 9 ms |
+   | Cut | 100% | 90% | 93% | 28 | 7 to 15 ms |
+
+   What the house drill does wrong there:
+   - **The network as one room.** Uncut, the drill takes it all for one
+     room: the first team clears it alone, and the second team waits at
+     the portal for the whole fight.
+   - **The defence stacked.** `defaultDefence` gives each man a room. In
+     one room, all four defenders stood on the same cell at its back.
+   - **A space it cannot reach.** In a first draw, one chamber missed its
+     passage by a metre. The drill did not report it; it waited for the
+     time limit, 100% standoffs. A house's generator never makes such a
+     space, but a hand-drawn tunnel can: step 2 must refuse it when the
+     tunnel is built.
+   - **Both portals.** Cut, the second team went in by the far portal on
+     its own. That is the house's second door, and it is right only if
+     the attacker knows that portal (question 3).
+   - **The cost is no obstacle**: at most 15 ms a turn, a fight of half an
+     hour costs under half a second.
+
+   Not examined: how men stack in a 1 m passage, halts at corners, and the
+   control points at junctions. Those belong to step 3's measurement.
+
 2. **The tunnel as data.** A `tunnels` entry in the scenario spec
    (`tools/make-scenario.py`), built into a `FloorPlan` on its own seeded
    stream, cut into segments at junctions and turns. Pinned by a golden
