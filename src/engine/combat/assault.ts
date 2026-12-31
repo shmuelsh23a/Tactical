@@ -18,6 +18,8 @@ export const ASSAULT_RANGE_M = 25;
 export interface AssaultResult {
   fired: boolean;
   reason?: string;
+  /** Gone in below, down a buried bunker's portal (decision 137; the author, 2026-12-31): with `reason` "goes inside". */
+  below?: true;
   attackerId: string;
   defenderId: string;
   range: number;

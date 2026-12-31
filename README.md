@@ -6037,7 +6037,10 @@ on the stated reasoning, still awaiting the author's word.
     tunnel's own tab (step 7), which zooms and pans and shows the
     attacker nothing of the tunnel's extent he has not found; and the
     bunker above ground (step 8a): one room, gone into by its exit, its
-    men firing at nothing out of the exit's face. Two points of ours (⚠️) in step 4 are
+    men firing at nothing out of the exit's face; and the buried bunker
+    (step 8b): its men below at the portal fire out and are fired at, in
+    full cover and out of HE's reach, and the assault goes down the portal,
+    a grenade through the aperture first. Two points of ours (⚠️) in step 4 are
     for the author to overrule: a defender with no kit of his own carries a
     white light, the light of his tunnel (an inference: technical
     intelligence is to find out the "Threat use of power and lighting
@@ -6066,8 +6069,9 @@ on the stated reasoning, still awaiting the author's word.
       a Trench). **Basements** only where a tunnel joins a house.
     - **The screen:** a tunnel has a tab of its own with the map's zoom and
       pan; a basement is a storey on its house's tab.
-    - **Two follow-up rulings** (the author, 2026-12-31, on our questions
-      in building step 8): a **basement** is a real storey of the house,
+    - **Two follow-up rulings** (the author, 2026-12-31, choosing between
+      options we put to him in building step 8; the words are the options
+      he chose): a **basement** is a real storey of the house,
       under its ground floor, cleared by the house drill with its stairs,
       not the tunnel's first room; and a **buried bunker** fires out: its
       men below fire onto the map through loopholes round the portal, from
@@ -6389,7 +6393,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done, and of step 8 the bunker above ground**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done, and of step 8 the bunkers, above ground and buried**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

@@ -142,6 +142,13 @@ export interface TunnelPortal {
    * knows every portal of it.
    */
   knownToEnemy?: boolean;
+  /**
+   * A buried bunker at this portal (decision 137, question 13 (b), and the
+   * author's follow-up of 2026-12-31): the tunnel's chamber here fires out
+   * through loopholes round the portal, all round but the face of `exit`,
+   * the way its passage leads in.
+   */
+  bunker?: { exit: "north" | "east" | "south" | "west" };
 }
 
 /**

@@ -203,10 +203,11 @@ export const storeyHe = (level: number): string => (level === 0 ? "קומת קר
  * Never another portal of the tunnel: the reader may not know it (the 5b
  * review), so with neither it names no square.
  */
-export function tunnelTabLabel(tab: InsideTab, live: Point | undefined, kept: Point | undefined): string {
+export function tunnelTabLabel(tab: InsideTab, live: Point | undefined, kept: Point | undefined, bunker = false): string {
   const way = live ?? kept;
   const passages = tab.report ? ` · ${tab.report.roomsCleared}/${tab.report.rooms}` : "";
-  return `מנהרה${way ? ` ב${squareHe(way)}` : ""}${passages}${tab.ended ? " · הסתיים" : ""}`;
+  // Gone in by a buried bunker's portal (decision 137, the author's ruling of 2026-12-31): the bunker's fight.
+  return `${bunker ? "בונקר קבור" : "מנהרה"}${way ? ` ב${squareHe(way)}` : ""}${passages}${tab.ended ? " · הסתיים" : ""}`;
 }
 
 /**

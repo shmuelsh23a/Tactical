@@ -1,0 +1,199 @@
+{
+  "slug": "yokneamBuriedBunker",
+  "title": "יקנעם — הבונקר הקבור",
+  "brief": "כחול: מחלקה בבתים שבקצה המערבי של יקנעם עילית משמידה בונקר קבור בשטח הפתוח שממערב, בלי סיוע אש. אדום: חוליה בבונקר שמתחת לקרקע, חרכי הירי שלו פונים אל השכונה והמעבר אליו בא ממערב. לפני הקרב כל צד מתכנן את משימתו.",
+  "briefing": {
+    "terrain": "בונקר קבור בשטח הפתוח, כ־85 מ' ממערב לבית שבקצה המערבי של יקנעם עילית: חדר מתחת לקרקע, חרכי ירי סביב הפיר, ומעבר צר שבא אליו ממערב. אש תלולה ופגזים אינם מגיעים אליו.",
+    "BLUE": {
+      "enemy": "כוח בסדר גודל חוליה, צבא סדיר, בבונקר קבור בשטח הפתוח, חרכיו פונים אל השכונה. האויב צפוי להגן מתוך הבונקר ולא לצאת ממנו. ייתכן שלמעבר שאליו יש פתח נוסף.",
+      "higher": "הפלוגה תטהר את השוליים המערביים של השכונה; המחלקה תשמיד את הבונקר שממערב לה. אין סיוע אש.",
+      "intent": "לשלול מהאויב את האש מהבונקר על השוליים המערביים של השכונה. מצב סיום: הבונקר מטוהר ובידינו.",
+      "mission": "המחלקה תשמיד את הבונקר הקבור שבשטח הפתוח ממערב ליקנעם עילית, כדי לשלול מהאויב את האש על השוליים המערביים של השכונה."
+    },
+    "RED": {
+      "enemy": "כוח בסדר גודל מחלקה, חי\"ר בלבד, בלי סיוע אש, ככל הנראה כבר בבתים שבקצה השכונה.",
+      "higher": "המחלקה תחזיק בשטח הפתוח שממערב לשכונה; החוליה תחזיק בבונקר הקבור.",
+      "intent": "לשמור על האש מהבונקר על השוליים המערביים של השכונה. מצב סיום: הבונקר בידינו עם תום הזמן.",
+      "mission": "הכוח יגן על הבונקר הקבור שבשטח הפתוח, כדי לשמור על האש על השוליים המערביים של השכונה."
+    }
+  },
+  "attackers": [
+    "BLUE"
+  ],
+  "seed": 2043,
+  "timeLimit": 60,
+  "trackIntel": true,
+  "enforceC2": true,
+  "morale": true,
+  "commandEchelon": {
+    "BLUE": "platoon",
+    "RED": "platoon"
+  },
+  "window": {
+    "lat": 32.645,
+    "lon": 35.085,
+    "width": 900,
+    "height": 800,
+    "spacing": 10,
+    "place": "The southern edge of Yokneam Illit on Ramat Menashe (יקנעם עילית, רמת מנשה): the town's houses on the hill in the south-east, Route 6 (כביש 6) in the west, low ground to the north.",
+    "heightfield": "ramatMenashe",
+    "objects": "ramatMenasheObjects",
+    "constant": "RAMAT_MENASHE"
+  },
+  "about": [
+    "A buried bunker (README decision 137, question 13 (b), and the author's",
+    "follow-up of 2026-12-31, \"fires out, drill goes in\"; docs/underground-design.md,",
+    "step 8): a tunnel's chamber under the open ground where yokneamBunker's bunker",
+    "stands, 85 m west of the town's westernmost house, its loopholes round the portal",
+    "facing the town, its passage leading in from the west: the blind spot. The",
+    "passage comes up 60 m to the west at a second portal, not known to BLUE.",
+    "",
+    "A RED fire team of four holds it below. The BLUE platoon starts as in",
+    "yokneamBunker: three squads and its command group, no indirect fire.",
+    "",
+    "⚠️ Ours, all of it: the bunker, its tunnel, where they lie and face, the",
+    "strengths, the 60-turn limit."
+  ],
+  "forces": [
+    {
+      "id": "BLUE-1-HQ",
+      "name": "חפ\"ק מחלקה",
+      "side": "BLUE",
+      "kind": "command",
+      "echelon": "platoon",
+      "personnel": 3,
+      "at": [
+        419,
+        551
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-1",
+      "name": "כיתה 1",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        557
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-2",
+      "name": "כיתה 2",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        413,
+        569
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "BLUE-1-3",
+      "name": "כיתה 3",
+      "side": "BLUE",
+      "kind": "infantry",
+      "echelon": "squad",
+      "soldiers": 8,
+      "at": [
+        407,
+        584
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      }
+    },
+    {
+      "id": "RED-B-1",
+      "name": "חוליית הבונקר",
+      "side": "RED",
+      "kind": "infantry",
+      "echelon": "team",
+      "soldiers": 4,
+      "at": [
+        300,
+        560
+      ],
+      "quality": {
+        "type": "regular",
+        "experience": "experienced"
+      },
+      "below": "t1"
+    }
+  ],
+  "tunnels": [
+    {
+      "id": "t1",
+      "side": "RED",
+      "legs": [
+        {
+          "points": [
+            [
+              300,
+              560
+            ],
+            [
+              270,
+              560
+            ],
+            [
+              270,
+              566
+            ],
+            [
+              240,
+              566
+            ]
+          ],
+          "mobility": "semiRestricted",
+          "widthM": 1
+        }
+      ],
+      "chambers": [
+        {
+          "at": [
+            300,
+            560
+          ],
+          "widthM": 4,
+          "depthM": 4
+        }
+      ],
+      "portals": [
+        {
+          "id": "bunker",
+          "at": [
+            300,
+            560
+          ],
+          "bunker": {
+            "exit": "west"
+          }
+        },
+        {
+          "id": "rear",
+          "at": [
+            240,
+            566
+          ]
+        }
+      ]
+    }
+  ]
+}

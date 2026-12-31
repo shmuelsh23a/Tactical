@@ -299,6 +299,11 @@ export const BUNKER = {
    * cosine, so no device's trigonometry decides it. Ours (⚠️): the arc.
    */
   blindCos: Math.SQRT1_2,
+  /**
+   * A buried bunker (the author, 2026-12-31): how near its portal a force
+   * below is in it, at the loopholes. Ours (⚠️): about a chamber's half-width.
+   */
+  buriedReachM: 3,
 } as const;
 
 /**

@@ -76,7 +76,8 @@ export function digInCover(stationaryTurns: number, lethality: Lethality = "docu
  */
 export function endTurnUnitUpkeep(
   units: Unit[],
-  groundCover: (at: Point) => CoverState = () => "none",
+  /** The ground's cover where a force stands; given the force, for what holds only for it (a buried bunker, decision 137). */
+  groundCover: (at: Point, u: Unit) => CoverState = () => "none",
   preparedCover: (u: Unit) => CoverState = () => "none",
   lethality: Lethality = "document",
   /**
@@ -115,7 +116,7 @@ export function endTurnUnitUpkeep(
     // Whatever the ground already gave it — a prepared position, or the
     // object it stands against — or better if it has dug.
     u.cover = betterCover(
-      betterCover(u.baseCover, groundCover(u.position)),
+      betterCover(u.baseCover, groundCover(u.position, u)),
       digInCover(u.stationaryTurns, lethality),
     );
     if (frontFor && u.front === undefined && betterCover(u.baseCover, digInCover(u.stationaryTurns, lethality)) !== "none") {

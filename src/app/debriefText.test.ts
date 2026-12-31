@@ -304,3 +304,12 @@ describe("a move below that came to nothing (decision 137, step 6)", () => {
     expect(belowMoveHe({ unitId: "R-2", tunnelId: "t1", kind: "notDown", portalId: "west", at: { x: 0, y: 10 } }, "כיתה 2")).toMatch(/^כיתה 2 לא ירד למנהרה — אין דרך במנהרה מהפיר ב.+ אל יעדו$/);
   });
 });
+
+describe("an assault down a buried bunker's portal (decision 137; the author, 2026-12-31)", () => {
+  const goes = (below: boolean) =>
+    describeOutcome({ kind: "assault", result: { fired: false, reason: "goes inside", ...(below ? { below: true } : {}), attackerId: "B1", defenderId: "R1", range: 20, fireHits: 0, fireDamage: 0, grenadeHits: 0, grenadeDamage: 0, selfCasualties: 0, defenderCasualties: 0, defenderNeutralized: false, coveringFire: [] } } as never, new Map());
+  it("says it goes below, where an assault on a house says it goes in", () => {
+    expect(goes(true)).toBe("יורד אל הבונקר הקבור — הקרב מתחת לקרקע");
+    expect(goes(false)).toBe("נכנס אל המבנה — הקרב בפנים");
+  });
+});

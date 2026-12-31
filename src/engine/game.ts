@@ -1324,7 +1324,7 @@ export class Game {
    * What a computer player should aim by, since it is what the engine fires by.
    */
   canEngage(firer: Unit, target: Unit): boolean {
-    if (firer.below || target.below) return false; // decision 137: no fire into or out of the ground
+    if (!this.reachableOnMap(firer) || !this.reachableOnMap(target)) return false; // decision 137: no fire into or out of the ground, but at a buried bunker's loopholes
     if (this.inBunkerBlindSpot(firer, target.position)) return false; // decision 137: no loophole that way
     if (!this.windowFire) return this.hasLineOfSight(firer, target); // as recorded before it
     if (this.sameFightRefusal(firer, target)) return false;
@@ -1338,11 +1338,20 @@ export class Game {
    * way its exit faces, from the bunker's middle, where no loophole looks.
    */
   inBunkerBlindSpot(firer: Unit, at: Point): boolean {
-    const b = this.terrain.objects.find((o) => o.bunker && o.footprint.shape === "polygon" && pointInPolygon(firer.position, o.footprint.points));
-    if (!b || b.footprint.shape !== "polygon") return false;
-    const pts = b.footprint.points;
-    const mid = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length };
-    const way = { north: { x: 0, y: -1 }, east: { x: 1, y: 0 }, south: { x: 0, y: 1 }, west: { x: -1, y: 0 } }[b.bunker!.exit];
+    let mid: Point, exit: "north" | "east" | "south" | "west";
+    // A buried bunker's: from its portal, the way its passage leads in (the author, 2026-12-31).
+    const buried = firer.below ? this.buriedBunker(firer) : undefined;
+    if (buried) {
+      mid = buried.portal.at;
+      exit = buried.portal.bunker!.exit;
+    } else {
+      const b = this.terrain.objects.find((o) => o.bunker && o.footprint.shape === "polygon" && pointInPolygon(firer.position, o.footprint.points));
+      if (!b || b.footprint.shape !== "polygon") return false;
+      const pts = b.footprint.points;
+      mid = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length };
+      exit = b.bunker!.exit;
+    }
+    const way = { north: { x: 0, y: -1 }, east: { x: 1, y: 0 }, south: { x: 0, y: 1 }, west: { x: -1, y: 0 } }[exit];
     const d = distance(mid, at);
     if (d === 0) return false;
     const cos = ((at.x - mid.x) * way.x + (at.y - mid.y) * way.y) / d;
@@ -1357,11 +1366,29 @@ export class Game {
    */
   spots(observer: Unit, target: Unit): boolean {
     // Below ground, nothing on the map sees a man, nor he anything on it (decision 137); a fight below has its own sight.
-    if (observer.below || target.below) return false;
+    if (!this.reachableOnMap(observer) || !this.reachableOnMap(target)) return false;
     if (!this.windowFire) return this.hasLineOfSight(observer, target); // as recorded before it
     if (this.sameFightRefusal(observer, target)) return true;
     const windows = this.throughWindows(observer, target);
     return windows ? windows.seen : this.hasLineOfSight(observer, target);
+  }
+
+  /**
+   * The buried bunker a force below is in, at its loopholes (decision 137,
+   * question 13 (b); the author, 2026-12-31): within `BUNKER.buriedReachM`
+   * of a portal of its tunnel drawn as one, not sealed, and not fighting
+   * below. Undefined for a force on the map.
+   */
+  buriedBunker(u: Unit): { tunnel: Tunnel; portal: TunnelPortal } | undefined {
+    if (!u.below || this.interior.inFight(u.id)) return undefined;
+    const tunnel = this.tunnels.find((t) => t.id === u.below);
+    const portal = tunnel?.portals.find((p) => p.bunker && distance(u.position, p.at) <= BUNKER.buriedReachM && !this.isSealed({ tunnelId: tunnel.id, portalId: p.id }));
+    return tunnel && portal ? { tunnel, portal } : undefined;
+  }
+
+  /** On the map for direct fire and sight: not below, or below at a buried bunker's loopholes (decision 137). */
+  private reachableOnMap(u: Unit): boolean {
+    return !u.below || this.buriedBunker(u) !== undefined;
   }
 
   /** The forces on the map, not below ground (decision 137): what fire, shells and charges on the map can reach. */
@@ -1387,8 +1414,8 @@ export class Game {
   }
 
   /** The portals `side` knows, in the map's order: what its screen may draw. */
-  portalsKnownTo(side: Side): (PortalRef & { at: Point; sealed: boolean; own: boolean })[] {
-    return this.tunnels.flatMap((t) => t.portals.filter((p) => this.portalsKnown[side].has(portalKey(t.id, p.id))).map((p) => ({ tunnelId: t.id, portalId: p.id, at: { ...p.at }, sealed: this.isSealed({ tunnelId: t.id, portalId: p.id }), own: t.side === side })));
+  portalsKnownTo(side: Side): (PortalRef & { at: Point; sealed: boolean; own: boolean; bunker: boolean })[] {
+    return this.tunnels.flatMap((t) => t.portals.filter((p) => this.portalsKnown[side].has(portalKey(t.id, p.id))).map((p) => ({ tunnelId: t.id, portalId: p.id, at: { ...p.at }, sealed: this.isSealed({ tunnelId: t.id, portalId: p.id }), own: t.side === side, bunker: p.bunker !== undefined })));
   }
 
   /**
@@ -1956,7 +1983,7 @@ export class Game {
     // game sees it.
     unit.cover = betterCover(
       betterCover(unit.cover, unit.baseCover),
-      coverFromObjects(this.terrain, unit.position),
+      unit.below && this.buriedBunker(unit) ? "full" : coverFromObjects(this.terrain, unit.position),
     );
     // A position prepared before the battle faces the arc it was set to watch,
     // unless its spec gave it a front (decision 85).
@@ -3154,7 +3181,8 @@ export class Game {
     if (gait === "run") unit.ranThisTurn = true;
     if (climb > 0) this.climbedThisTurn.set(unit.id, (this.climbedThisTurn.get(unit.id) ?? 0) + climb);
 
-    const enemies = this.onSurface().filter((u) => u.side !== unit.side);
+    // Those below are not seen, but at a buried bunker's loopholes (decision 137).
+    const enemies = this.units.filter((u) => u.side !== unit.side && this.reachableOnMap(u));
     // Smoke stops the eye as well as the bullet, so observation runs through
     // the same line of sight fire does — where the knowledge model is in play,
     // or where there is ground to see over. A flat game without the model
@@ -3598,7 +3626,7 @@ export class Game {
     from?: Point,
   ): CoveringFireResult[] {
     // Nobody on the map sees a man below act, nor answers him (decision 137).
-    if (this.reacting || actor.below) return [];
+    if (this.reacting || !this.reachableOnMap(actor)) return [];
     const taken: CoveringFireResult[] = [];
     const destination = { ...actor.position };
     this.reacting = true;
@@ -3607,7 +3635,7 @@ export class Game {
         const posture = coverer.covering;
         if (!posture) continue;
         if (coverer.side === actor.side) continue;
-        if (coverer.neutralized || coverer.below) continue;
+        if (coverer.neutralized || !this.reachableOnMap(coverer)) continue;
         if (this.moraleRefusal(coverer) || this.headsDownRefusal(coverer, actor)) continue;
         // A force the ground or another coverer has already put down is not
         // the target that set out: nobody spends a posture finishing it.
@@ -4137,7 +4165,7 @@ export class Game {
       // that fired from full cover keeps −30% (decision 23).
       ...this.movementTerms(target, target.movedThisTurn > 0),
       ...(opts.cover == null
-        ? this.directionalCover
+        ? this.directionalCover && !target.below
           ? { coverModifier: directionalCoverModifier(target, attacker.position, this.terrain, this.lethality) }
           : this.coverModifierFor(target)
         : {}),
@@ -4261,7 +4289,8 @@ export class Game {
     const collateral = (opts.collateralIds ?? []).map((id) => this.getUnit(id));
     const attacker = this.getUnit(attackerId);
     const target = this.getUnit(targetId);
-    const moraleRefusal = this.belowRefusal(attacker, target) ?? this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
+    // A buried bunker's men are out of HE's reach (the author, 2026-12-31), though they fire out with it.
+    const moraleRefusal = this.belowRefusal(attacker, target) ?? (target.below ? TUNNEL_REFUSAL.enemyBelow : undefined) ?? this.moraleRefusal(attacker, true) ?? this.sameFightRefusal(attacker, target) ?? this.headsDownRefusal(attacker, target);
     const blind = this.throughWindows(attacker, target)?.seen === false ? NO_LINE_OF_SIGHT : undefined;
     // Its 40 mm or its rockets, where they are counted (decision 127).
     const stockKey = this.ammunition && attacker.ammo ? squadStockKey(weaponKey) : undefined;
@@ -4439,8 +4468,11 @@ export class Game {
     // decision 96): the attacker stands at its door, and the fight is fought
     // room by room as the turn closes, not resolved here from outside.
     const target = this.getUnit(defenderId);
-    // One below ground, by clearing his tunnel (decision 137): an assault on the map does not reach him.
-    if (target.below || attacker.below) return { ...this.noAssault(attackerId, defenderId), reason: target.below ? TUNNEL_REFUSAL.enemyBelow : TUNNEL_REFUSAL.below };
+    // One below ground, by clearing his tunnel (decision 137): an assault on the map does not reach him,
+    // but at a buried bunker's loopholes, where it goes in by the portal (below).
+    const buried = target.below && !attacker.below ? this.buriedBunker(target) : undefined;
+    if ((target.below && !buried) || attacker.below) return { ...this.noAssault(attackerId, defenderId), reason: attacker.below ? TUNNEL_REFUSAL.below : TUNNEL_REFUSAL.enemyBelow };
+    if (buried) return this.assaultBuriedBunker(attacker, target, buried, grenades);
     // An enemy fighting in a building is in that building, wherever his force's mark stands (its door).
     const foughtIn = this.closedTerrain && this.counterattackInside ? this.interior.engagementOf(defenderId) : undefined;
     const inside =
@@ -5048,7 +5080,7 @@ export class Game {
 
     endTurnUnitUpkeep(
       this.units,
-      (at) => coverFromObjects(this.terrain, at),
+      (at, u) => (u.below && this.buriedBunker(u) ? "full" : coverFromObjects(this.terrain, at)),
       (u) => this.preparedCoverAt(u),
       // Digging takes minutes on the research figures (rules decision 50).
       this.lethality,
@@ -5604,7 +5636,48 @@ export class Game {
    * is below.
    */
   private belowRefusal(attacker: Unit, target: Unit): string | undefined {
-    return attacker.below ? TUNNEL_REFUSAL.below : target.below ? TUNNEL_REFUSAL.enemyBelow : undefined;
+    return !this.reachableOnMap(attacker) ? TUNNEL_REFUSAL.below : !this.reachableOnMap(target) ? TUNNEL_REFUSAL.enemyBelow : undefined;
+  }
+
+  /**
+   * An assault on a force in a buried bunker (decision 137; the author,
+   * 2026-12-31, "drill goes in"): Knock Out a Bunker's, by its portal. The
+   * attacker, within the assault's last bound of a portal its side knows,
+   * goes down it as the turn closes, a grenade in through the aperture
+   * first, though none is thrown below unless planned (question 9), and the
+   * fight is the tunnel's, room by room.
+   */
+  private assaultBuriedBunker(attacker: Unit, target: Unit, buried: { tunnel: Tunnel; portal: TunnelPortal }, grenades: number): WithCoveringFire<AssaultResult> {
+    const ref = { tunnelId: buried.tunnel.id, portalId: buried.portal.id };
+    const refuse = (reason: string) => ({ ...this.noAssault(attacker.id, target.id), reason });
+    if (!this.closedTerrain) return refuse(TUNNEL_REFUSAL.notPlayed);
+    if (attacker.kind !== "infantry") return refuse(TUNNEL_REFUSAL.notInfantry);
+    if (!this.knowsPortal(attacker.side, ref)) return refuse(TUNNEL_REFUSAL.unknownPortal);
+    if (this.interior.inFight(attacker.id)) return refuse(INTERIOR_REFUSAL.fightingInside);
+    const fighting = this.interior.attackerSideIn(tunnelPlace(buried.tunnel.id));
+    if (fighting !== undefined && fighting !== attacker.side) return refuse(TUNNEL_REFUSAL.fightingBelow);
+    if (distance(attacker.position, buried.portal.at) > ASSAULT_RANGE_M) return refuse("out of range");
+    this.raiseReadiness(attacker, 3);
+    const coveringFire = this.answerWithCoveringFire(attacker, "assault");
+    attacker.firedThisTurn = true;
+    this.interior.goBelow(attacker, buried.tunnel, buried.portal.id, true);
+    this.journal({ kind: "assault", attackerId: attacker.id, defenderId: target.id, grenades });
+    return {
+      fired: false,
+      reason: GOES_INSIDE,
+      below: true,
+      attackerId: attacker.id,
+      defenderId: target.id,
+      range: distance(attacker.position, target.position),
+      fireHits: 0,
+      fireDamage: 0,
+      grenadeHits: 0,
+      grenadeDamage: 0,
+      selfCasualties: 0,
+      defenderCasualties: 0,
+      defenderNeutralized: target.neutralized,
+      coveringFire,
+    };
   }
 
   /** An assault not made: nothing fired, nothing changed. */

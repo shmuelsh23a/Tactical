@@ -174,6 +174,15 @@ export function refusedShotsHe(refused: readonly { name: string; reason?: string
 }
 
 /**
+ * An assault that fired nothing, in words: going in after an enemy in a
+ * building (decision 96), or down a buried bunker's portal after him
+ * (decision 137; the author, 2026-12-31), or why it was not made.
+ */
+export function assaultNotMadeHe(r: { reason?: string; below?: true }): string {
+  return r.reason === "goes inside" && r.below ? "יורד אל הבונקר הקבור — הקרב מתחת לקרקע" : reasonHe(r.reason);
+}
+
+/**
  * Why an action or an order came to nothing, in Hebrew. Shared by the live log
  * and the debrief so a refusal reads the same in both — the engine's reasons
  * are English identifiers and are never shown raw.
@@ -1223,7 +1232,7 @@ export function describeOutcome(
 
     case "assault": {
       const r = outcome.result;
-      if (!r.fired && r.reason === "goes inside") return reasonHe(r.reason);
+      if (!r.fired && r.reason === "goes inside") return assaultNotMadeHe(r);
       if (!r.fired) return `לא הסתער (${reasonHe(r.reason)})`;
       // What a force did to itself with its own grenades is its own to know —
       // the live log has always had this right, and the debrief was telling the

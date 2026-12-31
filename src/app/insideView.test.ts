@@ -224,6 +224,10 @@ describe("a tunnel fight's tab label (decision 137)", () => {
   it("names no square at all without that portal, rather than another the reader may not know", () => {
     expect(tunnelTabLabel(tab, undefined, undefined)).toBe("מנהרה · הסתיים");
   });
+  it("names the fight a buried bunker's where it was gone into by one (the author, 2026-12-31)", () => {
+    const way = { x: 300, y: 560 };
+    expect(tunnelTabLabel(tab, way, undefined, true)).toBe(`בונקר קבור ב${squareHe(way)} · הסתיים`);
+  });
 });
 
 describe("a tunnel's window on its plan (decision 137, question 16 (b))", () => {

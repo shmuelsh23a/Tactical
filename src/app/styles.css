@@ -211,6 +211,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .portal rect { fill: #2a2a2a; stroke: var(--warn); stroke-width: 2; }
 .portal-own rect { fill: none; stroke: var(--accent); }
 .portal-sealed path { stroke: var(--warn); stroke-width: 2; }
+.portal-bunker circle { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 3 2; }
+.portal-own.portal-bunker circle { stroke: var(--accent); }
 .mine-ap circle { fill: var(--warn); stroke: #1a1a1a; stroke-width: 1.5; }
 .mine-at polygon { fill: #f97316; stroke: #1a1a1a; stroke-width: 1.5; }
 

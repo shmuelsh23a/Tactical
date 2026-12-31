@@ -5,11 +5,11 @@ import type { MapObject, Terrain, Tunnel } from "../terrain.js";
 import type { Side, Soldier, Unit } from "../types.js";
 import { refreshUnitStatus } from "../units.js";
 import { CASUALTY_RULES } from "../data/casualties.js";
-import { CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
+import { BUNKER, CLOSE_QUARTERS, STOREY_HEIGHT_M } from "../data/interior.js";
 import { EYE_HEIGHT } from "../data/terrain.js";
 import { TURN_SECONDS } from "../data/lethality.js";
 import { CELL_KIND, FACINGS, breachCell, generateFloorPlan, type Facing, type FloorPlan } from "./floorPlan.js";
-import { InteriorFight, defaultDefence, plannedDefence, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
+import { InteriorFight, defaultDefence, plannedDefence, type DefenderPost, type InteriorFrame, type InteriorOutcome } from "./resolver.js";
 import { generateTunnelPlan, trapSites } from "./tunnel.js";
 
 /**
@@ -84,6 +84,12 @@ export interface InteriorReport {
   attackersWithdrew: number;
   /** Defenders who broke and, cornered, gave themselves up inside this turn (decision 103). */
   defendersYielded?: number;
+  /**
+   * On the turn a fight below began (decision 137): the portal it went down
+   * by, on the map. Both sides in it know that portal. Here because a fight
+   * can end in the turn it began, and its engagement with it.
+   */
+  portalAt?: Point;
   /** Below ground (decision 137, question 11): the defender's traps found and made safe this turn, and gone off. */
   traps?: { found: number; fired: number };
   roomsCleared: number;
@@ -304,13 +310,16 @@ export class InteriorBattles {
   }
 
   /** A force goes down a tunnel's portal to clear it, as the turn closes (decision 137, question 6). */
-  goBelow(attacker: Unit, tunnel: Tunnel, portalId: string): void {
+  goBelow(attacker: Unit, tunnel: Tunnel, portalId: string, aperture = false): void {
     const portal = tunnel.portals.find((p) => p.id === portalId);
     if (!portal) throw new Error(TUNNEL_REFUSAL.noPortal);
     moveTo(attacker, portal.at);
     this.entering.set(attacker.id, tunnelPlace(tunnel.id));
     this.byPortal.set(attacker.id, portalId);
+    if (aperture) this.aperture.add(attacker.id);
   }
+  /** Forces going in on a buried bunker this turn (decision 137): a grenade in through its aperture first. */
+  private readonly aperture = new Set<string>();
 
   /** A force comes up out of the ground at a portal (decision 137). */
   private surface(u: Unit, at: Point | undefined): void {
@@ -730,6 +739,7 @@ export class InteriorBattles {
     this.entering.clear();
     this.byHole.clear();
     this.byPortal.clear();
+    this.aperture.clear();
     // Fighting room by room, each side goes on knowing who it is fighting, minute by minute
     // (decision 104: a reserve commits on what its side knows fresh).
     if (world.counterattackInside && world.contact) {
@@ -858,6 +868,7 @@ export class InteriorBattles {
         defenderUnits: [...e.defenderUnits],
         began: started.has(e),
         ...(started.has(e) && e.breached ? { breached: { ...e.breached } } : {}),
+        ...(started.has(e) && e.buildingId.startsWith("tunnel:") && e.way ? { portalAt: { ...e.way } } : {}),
         ...(joined.get(e)?.length ? { joined: joined.get(e) } : {}),
         ...(countered.get(e)?.length ? { counterattacked: countered.get(e) } : {}),
         ...(joinedBy.get(e)?.length ? { joinBreached: joinedBy.get(e) } : {}),
@@ -1029,7 +1040,14 @@ export class InteriorBattles {
       if (k < 0) continue;
       const rng = new Rng(unitSeed(world.seed, `interior:${place}:${world.turn}`));
       const prepared = defenders.some((u) => u.front !== undefined);
-      const defence = defaultDefence(plan, defenders.flatMap((u) => fit(u).map((m) => m.id)), rng, prepared);
+      const atBunker = (u: Unit) => t.portals.findIndex((p) => p.bunker && distance(u.position, p.at) <= BUNKER.buriedReachM);
+      const inBunker = defenders.filter((u) => atBunker(u) >= 0);
+      const rest = defenders.filter((u) => atBunker(u) < 0);
+      // The men at a buried bunker's loopholes fight from its chamber, by the portal (decision 137); the rest as the default posts them.
+      const defence = [
+        ...inBunker.flatMap((u) => bunkerPosts(plan, plan.underground!.portals[atBunker(u)]!.cell, fit(u).map((m) => m.id))),
+        ...defaultDefence(plan, rest.flatMap((u) => fit(u).map((m) => m.id)), rng, prepared),
+      ];
       const teams: string[][] = [];
       const security: string[] = [];
       const squads: number[] = [];
@@ -1041,7 +1059,9 @@ export class InteriorBattles {
       });
       // Grenades as the plan says, set each minute (resolveTurn); none unless it asks (question 9).
       const traps = this.trapsOf(plan, defenders);
-      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams, squads, ...(security.length ? { security } : {}), breach: plan.outsideDoors[k]!, blast: false }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(traps.length ? { traps } : {}) }, rng);
+      // A buried bunker gone into by its drill (the author, 2026-12-31): a grenade in through the aperture first.
+      const aperture = attackers.some((u) => this.aperture.has(u.id));
+      const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: false, teams, squads, ...(security.length ? { security } : {}), breach: plan.outsideDoors[k]!, blast: false, ...(aperture ? { aperture: true } : {}) }, defence, attackerSide, ...(world.counterattackInside ? { defenderRetakes: true } : {}), ...(traps.length ? { traps } : {}) }, rng);
       const index = this.soldierIndex(world, { attackerUnits: attackers.map((u) => u.id), defenderUnits: defenders.map((u) => u.id) });
       for (const m of fight.soldiers) {
         const sd = index.get(m.id)?.soldier;
@@ -1277,4 +1297,21 @@ export class InteriorBattles {
       if (!m.yielded) u.hitThisTurn = true;
     }
   }
+}
+
+/**
+ * Men at a buried bunker's loopholes (decision 137): in the room its portal
+ * opens into, nearest the portal first, a man a cell, prepared.
+ */
+function bunkerPosts(plan: FloorPlan, door: number, ids: readonly string[]): DefenderPost[] {
+  const w = plan.width, s = plan.storeys[0]!;
+  const into = [door - 1, door + 1, door - w, door + w].find((c) => c >= 0 && c < s.cells.length && s.cells[c] === CELL_KIND.floor);
+  if (into === undefined) return [];
+  const room = s.roomOf[into]!;
+  const dx = door % w, dy = Math.floor(door / w);
+  const cells: number[] = [];
+  for (let c = 0; c < s.cells.length; c++) if (s.roomOf[c] === room && s.cells[c] === CELL_KIND.floor) cells.push(c);
+  const d2 = (c: number) => (c % w - dx) * (c % w - dx) + (Math.floor(c / w) - dy) * (Math.floor(c / w) - dy);
+  cells.sort((a, b) => d2(a) - d2(b) || a - b);
+  return ids.map((id, i) => ({ id, storey: 0, cell: cells[Math.min(i, cells.length - 1)]!, prepared: true }));
 }

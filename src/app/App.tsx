@@ -90,6 +90,7 @@ import {
   moraleStateHe,
   suppressionHe,
   reasonHe,
+  assaultNotMadeHe,
   refusedShotsHe,
   recordingDriftNote,
   recordingLoadFailed,
@@ -489,7 +490,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
         const key = portalKey(p.tunnelId, p.portalId);
         if (known.has(key)) continue;
         known.add(key);
-        pushLog(`נודע על פיר מנהרה של האויב ב${squareHe(p.at)}`, "info", onlyFor(side));
+        pushLog(`נודע על ${p.bunker ? "בונקר קבור" : "פיר מנהרה"} של האויב ב${squareHe(p.at)}`, "info", onlyFor(side));
       }
     }
   });
@@ -1229,7 +1230,9 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const kept = report.frames || !before?.frames ? report : { ...report, frames: before.frames };
     insideReports.current.set(report.buildingId, kept);
     const live = game.interior.engagements.find((e) => e.buildingId === report.buildingId);
-    if (live?.way && report.buildingId.startsWith("tunnel:")) tunnelWays.current.set(report.buildingId, { ...live.way });
+    // The portal, kept from the report too: a fight below can end in the turn it began (decision 137).
+    const way = live?.way ?? report.portalAt;
+    if (way && report.buildingId.startsWith("tunnel:")) tunnelWays.current.set(report.buildingId, { ...way });
     // A new fight in a house: its tab opens again for a side that closed the last one there.
     if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
     if (!report.frames) return;
@@ -2024,7 +2027,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const by = attacker.side;
     logCoveringFire(r.coveringFire);
     if (!r.fired) {
-      pushLog(`${attacker.name}: ${reasonHe(r.reason)}`, "fire", onlyFor(by));
+      pushLog(`${attacker.name}: ${assaultNotMadeHe(r)}`, "fire", onlyFor(by));
     } else {
       // Same split as direct fire: what the attacker threw is its own
       // ammunition state, what landed is the defender's to count.
@@ -2303,7 +2306,10 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // A tunnel's fight (decision 137): named for its portal the attack went down.
     const tunnel = game.tunnels.find((x) => tunnelPlace(x.id) === t.buildingId);
     if (tunnel) {
-      return tunnelTabLabel(t, game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way, tunnelWays.current.get(t.buildingId));
+      const live = game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way, kept = tunnelWays.current.get(t.buildingId);
+      const way = live ?? kept;
+      const byBunker = !!way && tunnel.portals.some((p) => p.bunker && Math.abs(p.at.x - way.x) + Math.abs(p.at.y - way.y) < 1);
+      return tunnelTabLabel(t, live, kept, byBunker);
     }
     const building = game.terrain.objects.find((o) => o.id === t.buildingId);
     const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
@@ -3471,12 +3477,15 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
                 </div>
               )}
 
-              {currentActivation.phase === "combat" && selectedOwn?.below && (
+              {currentActivation.phase === "combat" && selectedOwn?.below && !game.buriedBunker(selectedOwn) && (
                 <div className="controls">
                   <p className="hint">{selectedOwn.name} מתחת לקרקע: אין לו אש על המפה, ואיש עליה אינו יורה בו. קרב בתוך המנהרה נלחם בלשונית שלו.</p>
                 </div>
               )}
-              {currentActivation.phase === "combat" && !selectedOwn?.below && (
+              {currentActivation.phase === "combat" && selectedOwn?.below && game.buriedBunker(selectedOwn) && (
+                <p className="hint">{selectedOwn.name} בבונקר הקבור: יורה מחרכי הירי שסביב הפיר, מכל עבר מלבד כיוון המעבר שמגיע אליו. אש תלולה ופגזים אינם מגיעים אליו.</p>
+              )}
+              {currentActivation.phase === "combat" && (!selectedOwn?.below || game.buriedBunker(selectedOwn)) && (
                 <div className="controls">
                   <label>פעולה:</label>
                   <div className="seg">

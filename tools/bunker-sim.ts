@@ -9,7 +9,11 @@
  *   loophole looks into (Knock Out a Bunker, drill 07-SQD-D9406, step 6c);
  * - **at the loopholes**: BLUE comes from the north, the bunker's front;
  * - **a house**: the same outline and the same men, a house, BLUE from the
- *   south.
+ *   south;
+ * - **buried**: a buried bunker (the author, 2026-12-31): the team below at
+ *   a portal, its passage leading south; BLUE from the south (its blind
+ *   spot) and from the north (its loopholes). BLUE goes in once it knows the
+ *   portal, by RED's fire from it or by finding it.
  *
  * BLUE walks at it, 50 m a turn, until in the assault's last bound, and
  * assaults; the assault goes in by the way in the plan has (the bunker's
@@ -20,7 +24,7 @@
  *   npm run bunker-sim
  *   npm run bunker-sim -- --n 200
  */
-import { ASSAULT_RANGE_M, Game, distance, fitSoldiers, makeInfantry, type MapObject, type Point } from "../src/engine/index.js";
+import { ASSAULT_RANGE_M, Game, distance, fitSoldiers, makeInfantry, type MapObject, type Point, type Tunnel } from "../src/engine/index.js";
 
 const args = process.argv.slice(2);
 const value = (f: string) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
@@ -32,11 +36,19 @@ const outline = [{ x: -3, y: -2 }, { x: 3, y: -2 }, { x: 3, y: 2 }, { x: -3, y: 
 const BUNKER: MapObject = { id: "b1", kind: "building", height: 2.5, footprint: { shape: "polygon", points: outline }, bunker: { exit: "south" } };
 const HOUSE: MapObject = { id: "b1", kind: "building", height: 2.5, footprint: { shape: "polygon", points: outline } };
 
+const BURIED: Tunnel = {
+  id: "t1",
+  side: "RED",
+  legs: [{ points: [AT, { x: 0, y: 20 }, { x: 25, y: 20 }], mobility: "semiRestricted", widthM: 1 }],
+  portals: [{ id: "bunker", at: AT, bunker: { exit: "south" } }, { id: "rear", at: { x: 25, y: 20 } }],
+};
+
 interface Run { won: boolean; turns: number; blueDown: number; redDown: number }
 
-function run(seed: number, object: MapObject, from: Point): Run {
-  const g = new Game({ seed, morale: true, lethality: "research", enforceC2: false, terrain: { objects: [object] } });
-  g.addUnit(makeInfantry("RED-1", "RED", "team", AT, 4, "RED-1"));
+function run(seed: number, object: MapObject | "buried", from: Point): Run {
+  const buried = object === "buried";
+  const g = new Game({ seed, morale: true, lethality: "research", enforceC2: false, terrain: buried ? { objects: [], tunnels: [BURIED] } : { objects: [object] } });
+  g.addUnit({ ...makeInfantry("RED-1", "RED", "team", AT, 4, "RED-1"), ...(buried ? { below: "t1" } : {}) });
   g.addUnit(makeInfantry("BLUE-1", "BLUE", "squad", from, 8, "BLUE-1"));
   g.beginTurn();
   let assaulted = false, turn = 0;
@@ -71,10 +83,12 @@ const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.le
 console.log(`${N} runs a row: a RED fire team of four in a 6 × 4 m work, a BLUE squad of eight from 200 m; research figures.\n`);
 console.log("| Case | Won | Turns to win | BLUE men down | RED men down |");
 console.log("|---|---|---|---|---|");
-const rows: [string, MapObject, Point][] = [
+const rows: [string, MapObject | "buried", Point][] = [
   ["bunker, at the exit", BUNKER, { x: 0, y: 200 }],
   ["bunker, at the loopholes", BUNKER, { x: 0, y: -200 }],
   ["house of that outline", HOUSE, { x: 0, y: 200 }],
+  ["buried, at its passage's way", "buried", { x: 0, y: 200 }],
+  ["buried, at the loopholes", "buried", { x: 0, y: -200 }],
 ];
 for (const [name, object, from] of rows) {
   const runs: Run[] = [];

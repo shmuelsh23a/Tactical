@@ -31,13 +31,17 @@ bunker drills; ATP 3-21.8 (2024) and ATP 3-21.10 (2026) for a line each.
   ranges, the finding chances, the turn's delay, the sealing time, the
   blast's factor) stay ⚠️
   ours until measured: he ruled the choices, not the numbers.
-- ✅ **Two follow-ups for step 8** (the author, 2026-12-31). A basement is
-  "a real storey of the house": under its ground floor, cleared by the
-  house drill with its stairs, not the tunnel's first room. A buried bunker
-  "fires out, drill goes in": its men below fire onto the map through
-  loopholes round the portal, from full cover and out of HE's reach, with
-  a blind spot as on the surface bunker; firing shows the portal; the
-  assault throws a grenade in through the aperture before going in.
+- ✅ **Two follow-ups for step 8** (the author, 2026-12-31, choosing
+  between options we put to him; what follows each quote is the option's
+  own text, which he chose). A basement: "A real storey of the house" —
+  rework the room fight so a storey can lie below the ground floor, and
+  the house drill clears it like any other storey, stairs and all (over
+  "the tunnel's first room"). A buried bunker: "Fires out, drill goes in"
+  — its men below fire onto the map through loopholes round the portal,
+  from full cover and out of HE's reach, with a blind spot as on the
+  surface bunker; firing shows the portal; the assault throws a grenade
+  in through the aperture before going in, as Knock Out a Bunker does,
+  though grenades are otherwise not used below unless planned.
 
 His follow-up answers of 2026-10-15 (plans randomised, the commander only
 plans, the defender the same, inside and outside coupled) were given about
@@ -1035,14 +1039,93 @@ in order under his standing word.
      can.
    - **The computer attacker** names no breach job on a bunker, nor waits
      on one (`breachableHouse`; found by the review: its breach squad
-     walked up to the wall and was refused for six turns while the
-     platoon waited). `scenario-sim --scenario yokneamBunker --n 40`
+     walked up to the wall and was refused for up to six turns, the
+     drill's `waitTurns`, while the platoon waited). `scenario-sim --scenario yokneamBunker --n 40`
      (seeds 1000-1039): attacker wins 75%, defender 15%, draws 10%; before
      the fix 50% and 38%.
    - **Driven** in the browser on `yokneamBunker` against the computer: a
      squad sent round to the west by waypoints went in by the exit on turn
      7, unfired at on the last bound, and the defenders surrendered on
      turn 8; the tab read "בונקר בריבוע 0394 · 0/1 · הסתיים".
+
+   **8b, the buried bunker, built 2026-12-31** (question 13 (c), its half
+   (b), and the author's ruling of that day, "Fires out, drill goes in";
+   terrain.ts `TunnelPortal.bunker`, game.ts `buriedBunker`, coupling.ts,
+   resolver.ts `AttackPlan.aperture`). A tunnel's portal drawn with
+   `bunker: { exit }` is a buried bunker: the chamber below it, with its
+   loopholes round the portal.
+   - **Fires out.** A force of the tunnel's side below within 3 m of the
+     portal (⚠️ ours, `BUNKER.buriedReachM`), not fighting below, and the
+     portal not sealed, is on the map for direct fire and sight
+     (`reachableOnMap`): it fires small arms and HE out, is seen, and is
+     fired at with small arms and covering fire. Anyone else below is as
+     before, out of the map's reach. A sealed portal shuts the loopholes
+     with it (⚠️ ours).
+   - **Full cover**, from the ground, every upkeep (the setup's and the
+     turn's), as long as it is at the loopholes, and walked away with by
+     nobody: it is not a prepared position. It shows as partial in the
+     turn it fires, as any full cover does (decision 7).
+   - **Out of HE's reach.** Shells, mortars and charges on the map never
+     reach anyone below (`onSurface`), and an HE shot at a man in a buried
+     bunker is refused ("the enemy is below ground"). Directional cover is
+     not asked: the ground has no side.
+   - **The blind spot** is the surface bunker's, from the portal: 45°
+     either side of the way the passage leads in (`exit`).
+   - **Firing shows the portal**, as any fire from within 5 m of a
+     portal of one's own tunnel does (step 5, `fireShowsPortal`).
+   - **The drill goes in.** An assault on a force in a buried bunker is
+     Knock Out a Bunker's: from within the assault's last bound of the
+     portal, the portal known, the attacker goes down it as the turn
+     closes, and the fight is the tunnel's, room by room. A grenade goes
+     in through the aperture before the first room is entered, the
+     drill's step 6e, though no grenade is thrown below unless planned
+     (question 9), and even where the passage turns too soon for one
+     below, being thrown in from outside (⚠️ ours, that last). The
+     defenders at the loopholes start in the room at the portal, nearest
+     it first, prepared; the rest of the tunnel's men as step 5 posts
+     them.
+   - **On the map**, a known buried bunker's portal is ringed with a
+     dashed circle, its title "בונקר קבור של האויב". A force in it gets
+     the combat panel's fire controls, with a line on what the bunker
+     does. A spec draws one with a portal's `bunker` key (make-scenario.py).
+     The scenario `yokneamBuriedBunker`: yokneamBunker's ground and forces,
+     the fire team below at a portal where that bunker stands, its passage
+     leading 60 m west to a second portal BLUE does not know.
+   - **Measured** with `npm run bunker-sim` (rows added; 100 seeds,
+     8001-8100):
+
+     | Case | Won | Turns to win | BLUE men down | RED men down |
+     |---|---|---|---|---|
+     | bunker, from the exit's side | 100% | 5.0 | 1.87 | 4.00 |
+     | bunker, from the loopholes' side | 82% | 6.2 | 3.10 | 3.25 |
+     | a house of that outline | 82% | 6.2 | 3.86 | 3.22 |
+     | buried, from its passage's side | 31% | 5.0 | 1.47 | 1.15 |
+     | buried, from the loopholes' side | 79% | 6.1 | 4.78 | 2.88 |
+
+     From the front it wins as often as the bunker above ground does, at
+     half as many men again (4.78 against 3.10): the last bound is under
+     its fire, and the fight below is in the dark. From behind it never
+     fires, so its portal stays unknown, and the squad goes in only where
+     it walks onto the portal and finds it (31%): a silent buried bunker
+     is not found by an attack that does not look for it.
+     `scenario-sim --scenario yokneamBuriedBunker --n 20` (seeds
+     1000-1019): attacker wins 90%, defender 5% (5%), draws 5%, in 3
+     turns. The platoon's fire draws the bunker's, which shows its portal,
+     and its three squads go down it at once, 24 men on 4.
+   - **A fight below over in the turn it began** now keeps its portal:
+     the report carries it (`InteriorReport.portalAt`), so the tab names
+     its square and, gone in by a buried bunker's portal, reads "בונקר
+     קבור ב…". Before, such a tab named no square, the engagement having
+     gone with its `way` before the app read it; found by the drive.
+   - **Driven** in the browser on `yokneamBuriedBunker`. Against the
+     computer: a squad sent to 22 m east of the portal drew the bunker's
+     fire on turn 8 ("חוליית הבונקר יורה על כיתה 1: רימוני רובה"), the
+     ringed portal appeared with the title "בונקר קבור של האויב" and the
+     log "נודע על בונקר קבור של האויב בריבוע 0394", the assault read
+     "יורד אל הבונקר הקבור — הקרב מתחת לקרקע", and on turn 9 the
+     defenders surrendered; the tab read "בונקר קבור בריבוע 0394 · 0/6 ·
+     הסתיים". Hotseat: RED's combat panel for the fire team showed the
+     bunker's line and its fire controls. The console stayed clean.
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
 
 ## Cost and determinism

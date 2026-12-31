@@ -163,12 +163,16 @@ docs/underground-design.md), each
                   "mobility": "semiRestricted",       a junction is a point that
                   "widthM": 1, "wander": true } ],    ends three legs or more
       "chambers": [ { "at": [140, 50], "widthM": 4, "depthM": 4 } ],
-      "portals": [ { "id": "w", "at": [100, 50], "knownToEnemy": true } ] }
+      "portals": [ { "id": "w", "at": [100, 50], "knownToEnemy": true,
+                     "bunker": { "exit": "east" } } ] }
 
 mobility is ATP 3-21.51's restricted | semiRestricted | unrestricted; a leg
 without widthM has its width drawn from the mobility's, and a wandering leg its
 turns, on the tunnel's own stream. A portal is at a leg's end. Nothing on the
-map shows a tunnel; the engine refuses one with a space no portal reaches.
+map shows a tunnel; the engine refuses one with a space no portal reaches. A
+portal with `bunker` is a buried bunker (decision 137, question 13 (b)): its
+side's men below within 3 m of it fire onto the map through loopholes all round
+but `exit`, the way its passage leads in, and are fired at, in full cover.
 
 `bunkers` (optional) puts fighting works above the ground (decision 137,
 question 13 (a)), each
@@ -256,7 +260,7 @@ FACINGS = {"north", "east", "south", "west"}
 TUNNEL_KEYS = {"id", "side", "legs", "chambers", "portals"}
 LEG_KEYS = {"points", "mobility", "widthM", "wander"}
 CHAMBER_KEYS = {"at", "widthM", "depthM"}
-PORTAL_KEYS = {"id", "at", "knownToEnemy"}
+PORTAL_KEYS = {"id", "at", "knownToEnemy", "bunker"}
 MOBILITIES = {"restricted", "semiRestricted", "unrestricted"}
 BRIEFING_KEYS = {"terrain", "BLUE", "RED"}
 SIDE_BRIEFING_KEYS = {"enemy", "higher", "intent", "mission"}
@@ -701,6 +705,9 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
             check_keys(w, po, PORTAL_KEYS)
             require(isinstance(po.get("id"), str), f"{w}: missing id")
             require_bool(po, "knownToEnemy", w)
+            if "bunker" in po:
+                require(isinstance(po["bunker"], dict) and set(po["bunker"]) == {"exit"} and po["bunker"]["exit"] in FACINGS,
+                        f"{w}: bunker must be {{\"exit\": one of {sorted(FACINGS)}}}")
             portals.append({**po, "at": point(po["at"], w)})
         require(portals, f"{where}: a tunnel needs a portal")
         tunnels.append({"id": t["id"], "side": t["side"], "legs": legs, "chambers": chambers, "portals": portals})

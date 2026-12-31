@@ -120,6 +120,12 @@ export interface AttackPlan {
   entry: "door" | "top" | "stair";
   /** A grenade into each room before entering it, while they last. */
   grenades: boolean;
+  /**
+   * One grenade in before the first room, whatever `grenades` says: a buried
+   * bunker's, thrown "through an aperture" (Knock Out a Bunker, drill
+   * 07-SQD-D9406, step 6e; decision 137, the author's ruling of 2026-12-31).
+   */
+  aperture?: boolean;
   /** Teams of up to four, leader first. Each team clears its own rooms. */
   teams: string[][];
   /**
@@ -355,6 +361,8 @@ export class InteriorFight {
   private readonly entry: "door" | "top" | "stair";
   private readonly breach: number | undefined;
   private readonly grenadesPlanned: boolean;
+  /** The aperture's grenade, not thrown yet (`AttackPlan.aperture`). */
+  private apertureLeft: boolean;
   private readonly steps: number;
   private readonly expects: "below" | "above";
   private readonly fallback: "fallBack" | "hold";
@@ -391,6 +399,7 @@ export class InteriorFight {
     this.breach = input.attack.breach;
     if (this.breach !== undefined && this.plan.storeys[0]!.cells[this.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
     this.grenadesPlanned = input.attack.grenades;
+    this.apertureLeft = input.attack.aperture === true;
     if (this.plan.underground) {
       const def: Side = this.attackerSide === "BLUE" ? "RED" : "BLUE";
       this.kit = { [this.attackerSide]: input.kit?.[this.attackerSide] ?? TUNNEL_DARK.kit.attacker, [def]: input.kit?.[def] ?? TUNNEL_DARK.kit.defender } as Record<Side, Kit>;
@@ -1026,6 +1035,8 @@ export class InteriorFight {
       return;
     }
     if (team.grenades) this.grenade(team, men, 1);
+    else if (this.apertureLeft && team.side === this.attackerSide) this.grenade(team, men, 1, 1, true);
+    if (team.side === this.attackerSide) this.apertureLeft = false;
     team.phase = "enter";
   }
 
@@ -1146,14 +1157,15 @@ export class InteriorFight {
     return { cell: at, metres: (d[at]! + 1) * this.plan.cellM };
   }
 
-  private grenade(team: Team, men: InteriorSoldier[], factor: number, selfFactor = 1): void {
+  private grenade(team: Team, men: InteriorSoldier[], factor: number, selfFactor = 1, aperture = false): void {
     const thrower = men.find((m) => m.grenades > 0 && !isStunned(m, this.second));
     if (!thrower) return;
     // Below, a grenade is thrown only where it goes off past its wounding reach of the team at the cut: "Using
     // the M111 in these areas presents many dangers to friendly forces" (TC 3-23.30, Offensive hand grenades).
-    // A segment shorter than that is gone into without one. ⚠️ Ours, the rule.
+    // A segment shorter than that is gone into without one. ⚠️ Ours, the rule. Not a buried bunker's, thrown
+    // in from outside through its aperture, as the drill does.
     const burst = this.plan.underground ? this.throwTo(team) : undefined;
-    if (burst && burst.metres < TUNNEL_BLAST.woundM) return;
+    if (burst && burst.metres < TUNNEL_BLAST.woundM && !aperture) return;
     thrower.grenades--;
     this.grenadesThrown++;
     if (this.keepFrames) this.grenadesNow.push({ storey: team.storey, room: team.room, by: thrower.id });

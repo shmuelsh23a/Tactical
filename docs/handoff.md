@@ -423,8 +423,11 @@ Built since, step by step (the design doc's *Order of work*): steps 2-6,
 tunnels as data, the coupling to the map, the scenario `yokneamTunnel`,
 movement under the map and the tunnel's own tab; and of step 8, the
 bunker above ground (8a: one room, its exit, the blind spot, reinforced
-against HE; the scenario `yokneamBunker`). Next is 8b, the buried bunker
-(a chamber at a portal), then 8c, basements.
+against HE; the scenario `yokneamBunker`), and 8b, the buried bunker (a
+portal's chamber that fires out through loopholes and is gone into by the
+drill, a grenade through the aperture first; the scenario
+`yokneamBuriedBunker`). Next is 8c, basements: a real storey of the house
+below its ground floor (the author, 2026-12-31).
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).
