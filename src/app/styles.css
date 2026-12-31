@@ -128,6 +128,8 @@ label.btn-ghost { margin-inline-start: 0.4rem; }
 .road-path .road-fill { stroke: #c9c2a6; stroke-dasharray: 3 4; }
 .terrain-objects { pointer-events: none; }
 .object-building { fill: #6b5a48; stroke: #2a2118; stroke-width: 1; }
+/* A bunker (decision 137): concrete, its walls thick. */
+.object-bunker { fill: #5f625c; stroke: #1c1e1b; stroke-width: 2; }
 .object-wall { fill: #b3a27e; stroke: #4a4030; stroke-width: 0.6; }
 .object-tree { fill: #1e6a2c; stroke: #0c3a16; stroke-width: 0.8; }
 .object-damaged { fill: #5a4a3a; stroke-dasharray: 3 2; }

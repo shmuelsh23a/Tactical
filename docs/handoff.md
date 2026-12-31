@@ -421,8 +421,10 @@ recommendation (*What it has to settle*), and an *Order of work* whose step
 (README decision 137). Not waiting any more; kept here for the record.
 Built since, step by step (the design doc's *Order of work*): steps 2-6,
 tunnels as data, the coupling to the map, the scenario `yokneamTunnel`,
-movement under the map and the tunnel's own tab. Next is step 8,
-bunkers and basements.
+movement under the map and the tunnel's own tab; and of step 8, the
+bunker above ground (8a: one room, its exit, the blind spot, reinforced
+against HE; the scenario `yokneamBunker`). Next is 8b, the buried bunker
+(a chamber at a portal), then 8c, basements.
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

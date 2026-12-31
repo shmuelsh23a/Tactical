@@ -12,7 +12,7 @@ import {
 } from "./geometry.js";
 import { FACINGS } from "./interior/floorPlan.js";
 import { alongRoute, tunnelRoute, type TunnelRoute } from "./interior/tunnel.js";
-import { TUNNEL_MOVE } from "./data/interior.js";
+import { BUNKER, TUNNEL_MOVE } from "./data/interior.js";
 import type {
   BreachTarget,
   ChargeWork,
@@ -388,6 +388,8 @@ export const LAY_CHARGE_REFUSAL = {
   alreadyBreached: "already breached",
   /** A breach is set from the street, not by a force inside the house. */
   insideIt: "inside the building",
+  /** A bunker's wall is reinforced (decision 137, question 13 (a)): it is gone into by its exit, as the drill goes. */
+  bunker: "a bunker is gone into by its exit",
   /** No breaching charge left, or none carried: only a breach squad or engineers have them (decision 125). */
   noBreachingCharge: "no breaching charge",
   /** Its mines and IEDs all laid or lost (decision 127): a stock of charges, as breaching charges. */
@@ -1157,14 +1159,15 @@ export class Game {
   /**
    * A round of `weapon` struck the building `o`: wear it down, and when it
    * changes state, rebuild the live view of the ground. Returns its state
-   * after the round. Nothing happens to an object that is not a building.
+   * after the round. Nothing happens to an object that is not a building, nor
+   * to a bunker, which is reinforced (decision 137, question 13 (a)).
    */
   private strikeStructure(
     o: MapObject,
     weapon: string,
     crushed: { unitId: string; casualties: number }[] = [],
   ): StructureState | undefined {
-    if (!this.structuresTakeDamage || o.kind !== "building") return undefined;
+    if (!this.structuresTakeDamage || o.kind !== "building" || o.bunker) return undefined;
     // Struck by a round of the same volley after it came down: rubble is not a building.
     if (this.structureState(o.id) === "rubble") return "rubble";
     const points = STRUCTURE_DAMAGE[weapon] ?? 0;
@@ -1225,7 +1228,8 @@ export class Game {
     const building = this.ground.objects.find(
       (o) => o.kind === "building" && distanceToFootprint(o.footprint, impact) === 0,
     );
-    if (!building) return undefined;
+    // A bunker's roof is reinforced (decision 137, question 13 (a)): a round bursts on it, not in it.
+    if (!building || building.bunker) return undefined;
     // A fight going on under it (decision 98): the round bursts in the
     // top-storey room under where it came through, and the roof still keeps
     // it from the rest of the men inside.
@@ -1321,10 +1325,28 @@ export class Game {
    */
   canEngage(firer: Unit, target: Unit): boolean {
     if (firer.below || target.below) return false; // decision 137: no fire into or out of the ground
+    if (this.inBunkerBlindSpot(firer, target.position)) return false; // decision 137: no loophole that way
     if (!this.windowFire) return this.hasLineOfSight(firer, target); // as recorded before it
     if (this.sameFightRefusal(firer, target)) return false;
     const windows = this.throughWindows(firer, target);
     return windows ? windows.seen : this.hasLineOfSight(firer, target);
+  }
+
+  /**
+   * Whether `at` lies in the blind spot of a bunker `firer` is inside
+   * (decision 137, question 13 (a)): within `BUNKER.blindCos` (45°) of the
+   * way its exit faces, from the bunker's middle, where no loophole looks.
+   */
+  inBunkerBlindSpot(firer: Unit, at: Point): boolean {
+    const b = this.terrain.objects.find((o) => o.bunker && o.footprint.shape === "polygon" && pointInPolygon(firer.position, o.footprint.points));
+    if (!b || b.footprint.shape !== "polygon") return false;
+    const pts = b.footprint.points;
+    const mid = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length };
+    const way = { north: { x: 0, y: -1 }, east: { x: 1, y: 0 }, south: { x: 0, y: 1 }, west: { x: -1, y: 0 } }[b.bunker!.exit];
+    const d = distance(mid, at);
+    if (d === 0) return false;
+    const cos = ((at.x - mid.x) * way.x + (at.y - mid.y) * way.y) / d;
+    return cos >= BUNKER.blindCos - 1e-9;
   }
 
   /**
@@ -3446,6 +3468,7 @@ export class Game {
     if (type === "breach") {
       const building = breach && this.terrain.objects.find((o) => o.id === breach.buildingId && o.kind === "building" && o.footprint.shape === "polygon");
       if (!breach || !building || building.footprint.shape !== "polygon") throw new Error(LAY_CHARGE_REFUSAL.noBuilding);
+      if (building.bunker) throw new Error(LAY_CHARGE_REFUSAL.bunker);
       if (!FACINGS.includes(breach.facing)) throw new Error(LAY_CHARGE_REFUSAL.noWall);
       // Its own charge on that wall, or a hole blown in it: an enemy's charge, which it cannot know of, is no bar,
       // nor a breach on another wall (the author, 2026-11-17).
@@ -3610,7 +3633,7 @@ export class Game {
         const canFireAt = (at: Point): boolean => {
           actor.position = at;
           const reaches = lookupBand(bands, distance(coverer.position, at)) != null;
-          return reaches && (windows ? windows.seen : this.hasLineOfSight(coverer, actor)) && !(friends.length && this.maskOf(coverer, at, actor.id, friends));
+          return reaches && !this.inBunkerBlindSpot(coverer, at) && (windows ? windows.seen : this.hasLineOfSight(coverer, actor)) && !(friends.length && this.maskOf(coverer, at, actor.id, friends));
         };
 
         const at = from
@@ -4129,6 +4152,8 @@ export class Game {
       ...(() => {
         const w = this.throughWindows(attacker, target);
         firedBy = firing;
+        // No loophole looks that way out of a bunker (decision 137), whatever the caller asserts.
+        if (this.inBunkerBlindSpot(attacker, target.position)) return { hasLineOfSight: false };
         if (!w) return { hasLineOfSight: opts.hasLineOfSight ?? this.hasLineOfSight(attacker, target), ...(firing ? { shooterIds: firing } : {}) };
         const at = w.shooters && firing ? new Set([...w.shooters].filter((id) => firing.has(id))) : (w.shooters ?? firing);
         if (firing) firedBy = at;
@@ -4265,7 +4290,7 @@ export class Game {
       SPALLS_INSIDE.has(weaponKey) && target.kind !== "vehicle" ? this.buildingAt(target.position) : undefined;
     const roofed = (u: Unit) => u.baseCover === "full" || underRoof(this.terrain, u.position);
     const result = resolveDirectExplosive(this.rng, weaponKey, attacker, target, {
-      hasLineOfSight: windows ? windows.seen : (opts.hasLineOfSight ?? this.hasLineOfSight(attacker, target)),
+      hasLineOfSight: !this.inBunkerBlindSpot(attacker, target.position) && (windows ? windows.seen : (opts.hasLineOfSight ?? this.hasLineOfSight(attacker, target))),
       ...(windows ? { pools: (u: Unit) => (u === target ? windows.pool : this.throughWindows(attacker, u)?.pool) } : {}),
       // Like a shell's, the round's blast finds whoever is within it (rules
       // decision 75) — save another vehicle, which only the round aimed at

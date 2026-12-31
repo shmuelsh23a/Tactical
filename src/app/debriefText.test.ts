@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Game, makeCommandGroup, makeInfantry, type GameRecording } from "../engine/index.js";
 import {
+  belowMoveHe,
   chargeWorkHe,
   planningRefusalHe,
   describeAction,
@@ -294,5 +295,12 @@ describe("the shots an activation could not take", () => {
   it("reads as the old line when one force alone was refused, and says nothing when none was", () => {
     expect(refusedShotsHe([{ name: "כיתה 1", reason: "no line of sight" }])).toEqual(["כיתה 1: אין קו ראייה"]);
     expect(refusedShotsHe([])).toEqual([]);
+  });
+});
+
+describe("a move below that came to nothing (decision 137, step 6)", () => {
+  it("says why: out of reach of a portal, or no way through from the one it was at", () => {
+    expect(belowMoveHe({ unitId: "R-2", tunnelId: "t1", kind: "notDown" }, "כיתה 2")).toBe("כיתה 2 לא ירד למנהרה — לא היה בטווח פיר בסוף התור");
+    expect(belowMoveHe({ unitId: "R-2", tunnelId: "t1", kind: "notDown", portalId: "west", at: { x: 0, y: 10 } }, "כיתה 2")).toMatch(/^כיתה 2 לא ירד למנהרה — אין דרך במנהרה מהפיר ב.+ אל יעדו$/);
   });
 });

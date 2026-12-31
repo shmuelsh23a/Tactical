@@ -4,6 +4,7 @@ import { Rng } from "../rng.js";
 import type { MapObject } from "../terrain.js";
 import type { Side } from "../types.js";
 import {
+  BUNKER,
   DEFAULT_STOREYS,
   INTERIOR_CELL_M,
   MAX_STOREYS,
@@ -183,6 +184,9 @@ export function generateFloorPlan(building: MapObject, gameSeed: number): FloorP
   }
   for (const i of outsideWall) base[i] = WALL;
 
+  // A bunker (decision 137, question 13 (a)): one room, one exit, loopholes round the rest.
+  if (building.bunker) return bunkerPlan(building, base, width, height, outsideWall, origin, axis, rng);
+
   // The stairwell, where a building has more than one storey.
   let storeys = buildingStoreys(building);
   let stairwell: Stairwell | null = null;
@@ -218,6 +222,33 @@ export function generateFloorPlan(building: MapObject, gameSeed: number): FloorP
     plans.push({ level, cells, roomOf, rooms: describeRooms(roomOf, count, stairwell, width, cell), cutOff });
   }
   return { buildingId: building.id, cellM: cell, origin, axis, width, height, storeys: plans, stairwell, outsideDoors };
+}
+
+/**
+ * A bunker's plan (decision 137, question 13 (a)): the footprint as one room,
+ * its exit the door in the middle of the face it is drawn with, and a loophole
+ * every `BUNKER.loopholeSpacingM` round the other faces, none on the exit's,
+ * so that the side away from the enemy is the blind spot the drill works to
+ * (Knock Out a Bunker, drill 07-SQD-D9406, ATP 3-21.71).
+ */
+function bunkerPlan(building: MapObject, cells: Uint8Array, width: number, height: number, outsideWall: readonly number[], origin: Point, axis: Point, rng: Rng): FloorPlan {
+  const { roomOf, count } = labelRooms(cells, width, height);
+  const level0: Storey = { level: 0, cells, roomOf, rooms: [], cutOff: [] };
+  const plan: FloorPlan = { buildingId: building.id, cellM: INTERIOR_CELL_M, origin, axis, width, height, storeys: [level0], stairwell: null, outsideDoors: [] };
+  const exit = building.bunker!.exit;
+  const door = breachCell(plan, exit) ?? throughOutsideWall(cells, width, height, outsideWall)[0];
+  if (door !== undefined) {
+    cells[door] = DOOR;
+    plan.outsideDoors.push(door);
+  }
+  const loopholes = throughOutsideWall(cells, width, height, outsideWall).filter((i) => facingOf(plan, i) !== exit);
+  const cx = width / 2, cy = height / 2;
+  const ordered = loopholes.map((i) => ({ i, a: diamondAngle((i % width) + 0.5 - cx, Math.floor(i / width) + 0.5 - cy) })).sort((p, q) => p.a - q.a || p.i - q.i);
+  const every = Math.max(1, Math.round(BUNKER.loopholeSpacingM / INTERIOR_CELL_M));
+  const start = rng.int(0, every - 1);
+  for (let k = start; k < ordered.length; k += every) cells[ordered[k]!.i] = WINDOW;
+  level0.rooms = describeRooms(roomOf, count, null, width, INTERIOR_CELL_M);
+  return plan;
 }
 
 /**

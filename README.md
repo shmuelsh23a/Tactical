@@ -6378,7 +6378,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-7 of 9 done, and of step 8 the bunker above ground**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

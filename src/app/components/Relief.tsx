@@ -147,7 +147,7 @@ export const TerrainObjects = memo(function TerrainObjects({
         o.footprint.shape === "circle" ? (
           <circle
             key={o.id}
-            className={`object object-${o.kind}${o.damaged ? " object-damaged" : ""}`}
+            className={`object object-${o.kind}${o.bunker ? " object-bunker" : ""}${o.damaged ? " object-damaged" : ""}`}
             cx={o.footprint.center.x}
             cy={o.footprint.center.y}
             r={o.footprint.radius}
@@ -155,7 +155,7 @@ export const TerrainObjects = memo(function TerrainObjects({
         ) : (
           <polygon
             key={o.id}
-            className={`object object-${o.kind}${o.damaged ? " object-damaged" : ""}`}
+            className={`object object-${o.kind}${o.bunker ? " object-bunker" : ""}${o.damaged ? " object-damaged" : ""}`}
             points={o.footprint.points.map((p) => `${p.x},${p.y}`).join(" ")}
           />
         ),

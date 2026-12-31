@@ -975,6 +975,55 @@ in order under his standing word.
      console stayed clean. The defender's view of the tab, and a phone's
      width, were not driven.
 8. **Bunkers** (question 13) and **basements** (question 15).
+
+   **8a, the bunker above ground, built 2026-12-31** (question 13 (c), its
+   half (a); terrain.ts `MapObject.bunker`, floorPlan.ts `bunkerPlan`,
+   data/interior.ts `BUNKER`, game.ts). Knock Out a Bunker (drill
+   07-SQD-D9406, ATP 3-21.71) is the drill it is fought by: the SBF team
+   suppresses, buddy team #2 "moves to a blind spot", throws a grenade
+   "through an aperture", and "the first Soldier covering the exit enters
+   first and the team clears the bunker" (step 6).
+   - **What it is.** A building with `bunker: { exit }`: one room, its
+     only door in the middle of the exit's face, and a loophole (a window
+     to decision 98) every 1.5 m round the other faces, none on the
+     exit's (⚠️ ours, the spacing).
+   - **The blind spot** (⚠️ ours, the arc). Its men fire at nothing within
+     45° either side of the way its exit faces, from its middle: no shot,
+     no HE and no covering fire that way (`Game.inBunkerBlindSpot`). They
+     may still see out of the exit: sight stays symmetric. The arc is kept
+     as its cosine, so no device's trigonometry decides it.
+   - **Gone into by its exit.** A breaching charge on its wall is refused
+     ("a bunker is gone into by its exit"); it has one storey, so no roof
+     entry either. The assault goes in by the exit, as the drill does.
+   - **Reinforced.** HE neither holes it nor brings it down, and a round
+     on its roof bursts on it, not in it (`strikeStructure`,
+     `throughTheRoof`). The drill takes it with grenades and men, not
+     with fire.
+   - **On the map** it is drawn as concrete (`object-bunker`), and the
+     fight's tab is "בונקר ב…". A spec draws one with a `bunkers` key
+     (make-scenario.py); no map carries them. The scenario
+     `yokneamBunker`: a RED fire team in a bunker on the open ground 85 m
+     west of Yokneam's westernmost house, its exit west, the BLUE platoon
+     of the tunnel scenario in the houses east of it.
+   - **Measured** with `npm run bunker-sim`: a RED fire team of four in a
+     6 × 4 m work, a BLUE squad of eight walking at it from 200 m and
+     assaulting, RED firing every combat phase it can, BLUE never firing
+     (the way in is the measure, as in way-round-sim). Research figures,
+     200 seeds a row (8001-8200):
+
+     | Case | Won | Turns to win | BLUE men down | RED men down |
+     |---|---|---|---|---|
+     | bunker, from the exit's side | 100% | 5.0 | 2.09 | 4.00 |
+     | bunker, from the loopholes' side | 84% | 6.2 | 3.08 | 3.31 |
+     | a house of that outline, from the south | 82% | 6.2 | 3.96 | 3.21 |
+
+     From the blind spot the attack costs two men in three, and always
+     wins; from the front a bunker costs about what a house does. What
+     the bunker adds is that fire cannot take it: only the drill can.
+   - **Driven** in the browser on `yokneamBunker` against the computer: a
+     squad sent round to the west by waypoints went in by the exit on turn
+     7, unfired at on the last bound, and the defenders surrendered on
+     turn 8; the tab read "בונקר בריבוע 0394 · 0/1 · הסתיים".
 9. **Trenches** (question 14): the trench grid and Enter a Trench.
 
 ## Cost and determinism

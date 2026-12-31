@@ -170,6 +170,15 @@ without widthM has its width drawn from the mobility's, and a wandering leg its
 turns, on the tunnel's own stream. A portal is at a leg's end. Nothing on the
 map shows a tunnel; the engine refuses one with a space no portal reaches.
 
+`bunkers` (optional) puts fighting works above the ground (decision 137,
+question 13 (a)), each
+
+    { "id": "b1", "at": [300, 200], "widthM": 4, "depthM": 3, "exit": "south" }
+
+a building of one room, `widthM` east-west by `depthM` north-south about `at`,
+its exit door in the face named and loopholes round the others; fought by
+Knock Out a Bunker. A map carries no bunkers, so the spec draws them.
+
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as
 `{"lat": ..., "lon": ...}` and is converted with the window's own projection, so
@@ -240,7 +249,10 @@ CHARGE_KEYS = {"side", "type", "at", "armed", "detected"}
 SPEC_KEYS = {
     "slug", "title", "brief", "seed", "trackIntel", "enforceC2", "morale", "locationError", "stillDetection", "binoculars", "keepEyesOn", "commandSuccession", "breachingCharges", "chargesCarried", "timeLimit", "delayUntil", "about", "window", "forces", "charges",
     "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing", "tunnels",
+    "bunkers",
 }
+BUNKER_KEYS = {"id", "at", "widthM", "depthM", "exit"}
+FACINGS = {"north", "east", "south", "west"}
 TUNNEL_KEYS = {"id", "side", "legs", "chambers", "portals"}
 LEG_KEYS = {"points", "mobility", "widthM", "wander"}
 CHAMBER_KEYS = {"at", "widthM", "depthM"}
@@ -699,7 +711,27 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         if "below" in f:
             require(sides_of.get(f["below"]) == f["side"], f'force {f["id"]}: below names no tunnel of its side ({f["below"]})')
 
-    return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels}
+    bunkers: list[dict[str, Any]] = []
+    for i, b in enumerate(spec.get("bunkers", [])):
+        where = f"bunker {i + 1}"
+        check_keys(where, b, BUNKER_KEYS)
+        for key in ("id", "at", "widthM", "depthM", "exit"):
+            require(key in b, f"{where}: missing {key}")
+        require(isinstance(b["id"], str) and b["id"] not in {o["id"] for o in bunkers}, f"{where}: id must be a name no other bunker has")
+        require(b["exit"] in FACINGS, f"{where}: exit must be one of {sorted(FACINGS)}")
+        for key in ("widthM", "depthM"):
+            require(isinstance(b[key], (int, float)) and 2 <= b[key] <= 12, f"{where}: {key} is 2 to 12 metres")
+        x, y = to_metres(b["at"], window, where)
+        hw, hd = b["widthM"] / 2, b["depthM"] / 2
+        require(hw <= x <= width - hw and hd <= y <= height - hd, f"{where}: ({x:.0f}, {y:.0f}) is not wholly inside the window")
+        corners = [(x - hw, y - hd), (x + hw, y - hd), (x + hw, y + hd), (x - hw, y + hd)]
+        bunkers.append({
+            "id": b["id"], "kind": "building", "height": 2.5,
+            "footprint": {"shape": "polygon", "points": [{"x": round(cx, 1), "y": round(cy, 1)} for cx, cy in corners]},
+            "bunker": {"exit": b["exit"]},
+        })
+
+    return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels, "bunkers": bunkers}
 
 
 def check_window_against_ground(window: dict[str, Any]) -> str | None:
@@ -797,7 +829,8 @@ def emit(spec: dict[str, Any], spec_path: Path) -> str:
         + f'{float(window["lat"]):.5f} N, {float(window["lon"]):.5f} E, north up.',
         " */",
         "export function build" + name + "Terrain(): Terrain {",
-        "  return { heightfield: " + constant + ", objects: " + objects_constant
+        "  return { heightfield: " + constant + ", objects: "
+        + ("[..." + objects_constant + ", " + json.dumps(spec["bunkers"], ensure_ascii=False)[1:-1] + "]" if spec["bunkers"] else objects_constant)
         + ", roads: " + roads_constant + (", tunnels: " + json.dumps(spec["tunnels"], ensure_ascii=False) if spec["tunnels"] else "") + " };",
         "}",
         "",

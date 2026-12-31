@@ -1607,7 +1607,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     if (game.interior.inFight(selectedOwn.id)) return [] as House[];
     const houses: House[] = [];
     for (const o of game.terrain.objects) {
-      if (o.kind !== "building" || o.footprint.shape !== "polygon" || pointInPolygon(selectedOwn.position, o.footprint.points)) continue;
+      // A bunker is gone into by its exit (decision 137): no breach to offer.
+      if (o.kind !== "building" || o.bunker || o.footprint.shape !== "polygon" || pointInPolygon(selectedOwn.position, o.footprint.points)) continue;
       const pts = o.footprint.points;
       const faces: (typeof FACINGS)[number][] = [];
       let near = Infinity;
@@ -2307,7 +2308,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const building = game.terrain.objects.find((o) => o.id === t.buildingId);
     const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];
     const centre = pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : undefined;
-    const where = centre ? `בית ב${squareHe(centre)}` : "בית";
+    const noun = building?.bunker ? "בונקר" : "בית"; // decision 137, question 13 (a)
+    const where = centre ? `${noun} ב${squareHe(centre)}` : noun;
     const rooms = t.report ? ` · ${t.report.roomsCleared}/${t.report.rooms}` : "";
     return `${where}${rooms}${t.ended ? " · הסתיים" : ""}`;
   }

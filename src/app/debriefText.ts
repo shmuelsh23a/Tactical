@@ -243,6 +243,8 @@ export function reasonHe(reason?: string): string {
       return "כבר יש מטען פריצה או פרצה במבנה הזה";
     case "inside the building":
       return "מטען פריצה מוצב מבחוץ, לא מתוך המבנה";
+    case "a bunker is gone into by its exit":
+      return "קירות הבונקר מבוצרים — נכנסים בו רק בפתח היציאה";
     case "no breaching charge":
       return "אין לכוח מטען פריצה — רק לכיתת הפריצה או להנדסה";
     case "no one left to lay it":
@@ -579,7 +581,8 @@ export function belowMoveHe(report: BelowMoveReport, name: string): string {
     case "shutIn":
       return `${name} לכוד מתחת לקרקע — כל הפירים נאטמו`;
     case "notDown":
-      return `${name} לא ירד למנהרה — לא היה בטווח פיר בסוף התור`;
+      // Out of reach of its portal, or (with the portal named) no way through the tunnel from it.
+      return report.portalId ? `${name} לא ירד למנהרה — אין דרך במנהרה מהפיר${where} אל יעדו` : `${name} לא ירד למנהרה — לא היה בטווח פיר בסוף התור`;
   }
 }
 

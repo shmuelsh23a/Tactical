@@ -79,6 +79,13 @@ export interface MapObject {
    * roof is holed. Set on the game's live view of the map, never on a map.
    */
   damaged?: boolean;
+  /**
+   * A bunker above ground (decision 137, question 13 (a)): a building of one
+   * room, its loopholes all round but on the face of its exit, fought by
+   * Knock Out a Bunker. Reinforced: HE neither holes its roof nor brings it
+   * down. A building only.
+   */
+  bunker?: { exit: "north" | "east" | "south" | "west" };
 }
 
 /** The kinds of line a map draws. */

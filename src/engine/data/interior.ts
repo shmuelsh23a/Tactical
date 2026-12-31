@@ -285,6 +285,23 @@ export const TUNNEL_BLAST = {
 } as const;
 
 /**
+ * A bunker above ground (decision 137, question 13 (a)): one room, its exit
+ * on the face it is drawn with, and loopholes ("an aperture", ATP 3-21.71,
+ * Knock Out a Bunker, drill 07-SQD-D9406, step 6e) round its other faces.
+ */
+export const BUNKER = {
+  /** One loophole every this far along a face, in metres. Ours (⚠️): closer than a house's windows. */
+  loopholeSpacingM: 1.5,
+  /**
+   * The blind spot (Knock Out a Bunker, step 6c: the assault team "moves to a
+   * blind spot"): no loophole looks out of the exit's face, so its men fire at
+   * nothing within 45° either side of the way the exit faces: the arc as its
+   * cosine, so no device's trigonometry decides it. Ours (⚠️): the arc.
+   */
+  blindCos: Math.SQRT1_2,
+} as const;
+
+/**
  * Booby traps below (decision 137, question 11): the defender's charges at the
  * portals and junctions, where doctrine puts them ("near openings and hallway
  * junctions", ATP 3-21.51, para 5-14), found by the map's rule for a hidden
