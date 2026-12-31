@@ -300,6 +300,21 @@ describe("booby traps below (decision 137, question 11)", () => {
     expect(g.getUnit("R-1").charges).toBe(0);
   });
 
+  it("are reported turn by turn as each turn's own, adding up to the fight's (the 5b review)", () => {
+    const g = battle(1, { charges: "unbounded", ammunition: false });
+    goDown(g);
+    const reports = closeTurn(g);
+    const fight = g.interior.engagements[0]!.fight;
+    g.advanceToPhase("combat");
+    reports.push(...fightOut(g));
+    const turns = reports.filter((r) => r.buildingId === "tunnel:t1");
+    expect(turns.length).toBeGreaterThan(2);
+    const total = fight.result().traps!;
+    expect(total.found + total.fired).toBeGreaterThan(1);
+    const sum = (k: "found" | "fired") => turns.reduce((n, r) => n + (r.traps?.[k] ?? 0), 0);
+    expect({ found: sum("found"), fired: sum("fired") }).toEqual(total);
+  });
+
   it("fill every site for a force whose charges are not counted, and none for a force that lays none", () => {
     const g = battle(1, { charges: "unbounded", ammunition: false }); // without the ammunition rule, charges are not counted
     expect(g.getUnit("R-1").charges).toBeUndefined();

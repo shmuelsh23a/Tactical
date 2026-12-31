@@ -122,7 +122,7 @@ import { readRecording } from "./recordingFile.js";
 import { LogPanel } from "./components/LogPanel.js";
 import { Handoff } from "./components/Handoff.js";
 import { untargetableFor } from "./insideTargets.js";
-import { closedKey, insideTabs, knownRooms, soldierForces, type InsideTab } from "./insideView.js";
+import { closedKey, insideTabs, knownRooms, soldierForces, tunnelTabLabel, type InsideTab } from "./insideView.js";
 import { InsideView, type InsideForce } from "./components/InsideView.js";
 import { InsidePlanPanel } from "./components/InsidePlan.js";
 import { OrderedAttacker, orderGround } from "./orderedAttacker.js";
@@ -1173,6 +1173,13 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
 
   /** Each building's last minute, as the fight reported it: what its tab plays. */
   const insideReports = useRef(new Map<string, InteriorReport>());
+  /**
+   * The portal each tunnel's fight went down by (decision 137), kept while it
+   * is fought, so a tab still names it after the fight ends and the engine has
+   * let it go. Both sides in it know that portal: the attacker went down it,
+   * and it is the defender's own.
+   */
+  const tunnelWays = useRef(new Map<string, Point>());
   /** What each side knew of each house's rooms before the minute kept, and after it (`knownRooms`). */
   const insideKnown = useRef(new Map<string, { before: Set<string>; after: Set<string> }>());
   /** The ended fights whose tab a side has closed (`closedKey`): each side's own. */
@@ -1192,6 +1199,8 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     const before = insideReports.current.get(report.buildingId);
     const kept = report.frames || !before?.frames ? report : { ...report, frames: before.frames };
     insideReports.current.set(report.buildingId, kept);
+    const live = game.interior.engagements.find((e) => e.buildingId === report.buildingId);
+    if (live?.way && report.buildingId.startsWith("tunnel:")) tunnelWays.current.set(report.buildingId, { ...live.way });
     // A new fight in a house: its tab opens again for a side that closed the last one there.
     if (report.began) setClosedInside((c) => new Set([...c].filter((k) => !SIDES.some((side) => k === closedKey(side, report.buildingId)))));
     if (!report.frames) return;
@@ -2218,9 +2227,7 @@ export function App({ scenario, onLeave, vsComputer, resume: resumed, onSaved }:
     // A tunnel's fight (decision 137): named for its portal the attack went down.
     const tunnel = game.tunnels.find((x) => tunnelPlace(x.id) === t.buildingId);
     if (tunnel) {
-      const way = game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way ?? tunnel.portals[0]?.at;
-      const passages = t.report ? ` · ${t.report.roomsCleared}/${t.report.rooms}` : "";
-      return `מנהרה${way ? ` ב${squareHe(way)}` : ""}${passages}${t.ended ? " · הסתיים" : ""}`;
+      return tunnelTabLabel(t, game.interior.engagements.find((e) => e.buildingId === t.buildingId)?.way, tunnelWays.current.get(t.buildingId));
     }
     const building = game.terrain.objects.find((o) => o.id === t.buildingId);
     const pts = building?.footprint.shape === "polygon" ? building.footprint.points : [];

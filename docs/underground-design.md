@@ -769,17 +769,38 @@ in order under his standing word.
      counts as out of the battle when victory is judged (`Game.shutBelow`),
      as one put out of action does: the mission's "or seal its portals"
      can be won.
-   - **Measured**, on `yokneamTunnel`, 20 seeds against the computer: a
-     BLUE squad walks to the field portal and goes down it (the
-     scenario's test, `play`). Cleared 20 of 20 (19 of 20 before the
-     traps). The fight runs 13 to 47 minutes. BLUE loses 0.9 men,
-     RED 3, and 1.75 traps are found and 0.25 go off a fight. **For the
-     author:** the attacker pays far less here than in `tunnel-sim` (1.12
-     attackers out per defender out at 8 v 4), because the map's own rule
-     puts RED's squad out of action at half strength. It then leaves the
-     fight, as a house's defenders do, and the passages left are cleared
-     unopposed. The same holds inside a house (decision 96); below, where
-     doctrine has the defender fight on, it may deserve its own ruling.
+   - **Measured** with `npm run tunnel-scenario-sim`: `yokneamTunnel`
+     played as its test plays it, the computer holding the tunnel, a
+     BLUE squad walking to the field portal and going down it, at most 60
+     turns. Seeds 101-600 (500 battles):
+
+     | RED's charges | Cleared | Repulsed | Minutes below | BLUE out | RED out | Traps found / gone off |
+     |---|---|---|---|---|---|---|
+     | 2, as the scenario gives | 467 | 33 | 24.9 | 1.16 | 2.91 | 1.62 / 0.34 |
+     | 0 (`--charges 0`) | 465 | 35 | 22.2 | 1.14 | 2.84 | — |
+
+     The traps cost the attacker time, not men: nearly three minutes a
+     fight, mostly the minute's halt at each trap found, and no more men
+     out. On seeds 1-100 alone they looked as if they helped the attack
+     (98 cleared and 0.90 BLUE out with them, 91 and 1.26 without; the
+     5b review). That was noise. A trap draws chances at the fight's
+     first second, so every draw after it differs, and with traps or
+     without, each seed plays another fight. **For the author:** doctrine
+     expects a booby trap to cost men (ATP 3-21.51, para 5-14). Here 83%
+     of the traps met are found (each man passing rolls the hidden
+     charge's 30%), and one that goes off is a grenade's blast along the
+     passage times 1.5 (`TUNNEL_TRAPS`, ours). Whether that is enough is
+     a figure to rule on.
+   - **The defender's strength.** RED loses 2.9 men of 6 a fight. The
+     map's own rule then puts its squad out of action at half strength,
+     and it leaves the fight, as a house's defenders do (decision 96), so
+     the passages left are cleared unopposed. That is in part why the
+     attacker pays less here (1.16 out for 2.91) than in `tunnel-sim`
+     (1.12 attackers out per defender at 8 v 4, where the defenders fight
+     to the last). The two are not like for like, though: another tunnel,
+     six defenders and not four, and morale on. **For the author:** below,
+     where doctrine has the defender fight on, the half-strength rule may
+     deserve its own ruling.
    - **Driven in the browser** (Playwright on the dev server): a BLUE
      squad found the house portal on its first bound, went down the field
      portal and fought it out, while another sealed the house portal in

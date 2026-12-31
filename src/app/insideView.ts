@@ -5,9 +5,11 @@ import {
   type InteriorEngagement,
   type InteriorFrame,
   type InteriorReport,
+  type Point,
   type Side,
   type Unit,
 } from "../engine/index.js";
+import { squareHe } from "./gridSquare.js";
 
 /**
  * The fight inside a building as a side may be shown it (urban design, step
@@ -190,3 +192,16 @@ export function soldierForces(units: readonly Unit[]): Map<string, { unit: Unit;
 
 /** A storey's name in Hebrew. */
 export const storeyHe = (level: number): string => (level === 0 ? "קומת קרקע" : `קומה ${level}`);
+
+/**
+ * A tunnel fight's tab, as its label reads (decision 137): the square of
+ * the portal the attack went down, while it is fought (`live`) or as the
+ * screen kept it (`kept`), the passages cleared, and whether it is over.
+ * Never another portal of the tunnel: the reader may not know it (the 5b
+ * review), so with neither it names no square.
+ */
+export function tunnelTabLabel(tab: InsideTab, live: Point | undefined, kept: Point | undefined): string {
+  const way = live ?? kept;
+  const passages = tab.report ? ` · ${tab.report.roomsCleared}/${tab.report.rooms}` : "";
+  return `מנהרה${way ? ` ב${squareHe(way)}` : ""}${passages}${tab.ended ? " · הסתיים" : ""}`;
+}

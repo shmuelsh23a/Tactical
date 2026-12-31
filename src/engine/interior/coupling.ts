@@ -1060,8 +1060,8 @@ export class InteriorBattles {
    * The booby traps the defenders below have placed (decision 137, question
    * 11): a force that may lay charges (decision 16) puts the charges it
    * carries at the portals and junctions, `trapSites`' order, as the fight
-   * begins; they are spent. A force whose charges are not counted (no
-   * ammunition rule) fills every site. ⚠️ Ours: placed at the start, and spent
+   * begins; they are spent. A force whose charges are not counted
+   * (`charges` unset, as without the ammunition rule) fills every site. ⚠️ Ours: placed at the start, and spent
    * whatever becomes of them.
    */
   private trapsOf(plan: FloorPlan, defenders: readonly Unit[]): number[] {

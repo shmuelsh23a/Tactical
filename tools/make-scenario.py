@@ -693,6 +693,12 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         require(portals, f"{where}: a tunnel needs a portal")
         tunnels.append({"id": t["id"], "side": t["side"], "legs": legs, "chambers": chambers, "portals": portals})
 
+    # A force that starts below is in a tunnel of its own side, named in the spec (decision 137).
+    sides_of = {t["id"]: t["side"] for t in tunnels}
+    for f in forces:
+        if "below" in f:
+            require(sides_of.get(f["below"]) == f["side"], f'force {f["id"]}: below names no tunnel of its side ({f["below"]})')
+
     return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels}
 
 

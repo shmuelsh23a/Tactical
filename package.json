@@ -27,6 +27,7 @@
     "suppression-pays": "vite-node tools/suppression-pays.ts",
     "interior-sim": "vite-node tools/interior-sim.ts",
     "tunnel-sim": "vite-node tools/tunnel-sim.ts",
+    "tunnel-scenario-sim": "vite-node tools/tunnel-scenario-sim.ts",
     "android:apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
   },
   "devDependencies": {

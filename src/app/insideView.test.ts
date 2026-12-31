@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Game, makeInfantry, GOES_INSIDE, type InteriorFrame, type InteriorReport, type MapObject } from "../engine/index.js";
-import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, shownGrenades, shownMen, shownShots } from "./insideView.js";
+import { cellKey, cellKnown, closedKey, insideTabs, knownRooms, roomCentre, roomKey, shownGrenades, shownMen, shownShots, tunnelTabLabel } from "./insideView.js";
+import { squareHe } from "./gridSquare.js";
 
 /**
  * What a side is shown of a fight inside (urban design, step 5; decision 13):
@@ -210,5 +211,17 @@ describe("the grenades as drawn", () => {
     expect(mine).toBeGreaterThan(0);
     expect(drawn).toBeGreaterThanOrEqual(mine);
     expect(blind).toBeGreaterThan(0);
+  });
+});
+
+describe("a tunnel fight's tab label (decision 137)", () => {
+  const tab = { buildingId: "tunnel:t1", attackerSide: "BLUE" as const, own: ["B-1"], ended: true };
+  it("names the portal the attack went down, kept after the fight ends", () => {
+    const way = { x: 130, y: 29 };
+    expect(tunnelTabLabel(tab, undefined, way)).toBe(`מנהרה ב${squareHe(way)} · הסתיים`);
+    expect(tunnelTabLabel({ ...tab, ended: false }, way, undefined)).toBe(`מנהרה ב${squareHe(way)}`);
+  });
+  it("names no square at all without that portal, rather than another the reader may not know", () => {
+    expect(tunnelTabLabel(tab, undefined, undefined)).toBe("מנהרה · הסתיים");
   });
 });
