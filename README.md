@@ -6018,8 +6018,16 @@ on the stated reasoning, still awaiting the author's word.
     [docs/underground-design.md](docs/underground-design.md), "All as
     recommended"). Decision 96's "under ground" fought soldier by soldier,
     ruled choice by choice; the figures inside the choices stay ⚠️ ours
-    until measured. Nothing is built yet; the design's *Order of work* goes
-    step by step, a throwaway prototype first. In short:
+    until measured. The design's *Order of work* goes step by step; built
+    so far (each step's measurements are in the design doc): tunnels as
+    data, drawn in the spec and laid on a grid by `generateTunnelPlan`
+    (step 2); the passage drill (step 3); darkness, the blast along the
+    passage and booby traps (step 4). Two points of ours (⚠️) in step 4 are
+    for the author to overrule: a defender with no kit of his own carries a
+    white light, the light of his tunnel ("Threat use of power and lighting
+    systems", ATP 3-21.51, para 6-52); and a grenade is thrown below only
+    where it goes off beyond its wounding reach of the thrower's own team.
+    In short:
     - **The first tunnels** are a dug tactical tunnel with chambers (ATP
       3-21.51's category 1), drawn by hand in the scenario spec; the seed
       fills in the details later.
@@ -6356,7 +6364,7 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
-   **Designed and ruled 2026-12-31 (decision 137), nothing built yet**:
+   **Designed and ruled 2026-12-31 (decision 137); being built, steps 2-4 of 9 done**:
    [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived

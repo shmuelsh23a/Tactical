@@ -641,6 +641,56 @@ in order under his standing word.
      is measured again there.
 4. **Darkness and blast** (questions 8 and 9). Measured: equipment decides
    who fires first; a grenade costs the thrower's side too.
+
+   **Built 2026-12-31** (resolver.ts, data/interior.ts `TUNNEL_DARK`,
+   `TUNNEL_BLAST`, `TUNNEL_TRAPS`; a house as before, `interior-sim
+   --houses 20` byte for byte):
+   - **Sight in the dark** (question 8). Each side has a kit, an optic and
+     a lamp (`InteriorFightInput.kit`). A man sees another within touch
+     (1.5 m), or one who carries a white light, at any range. He also sees
+     by his own white light (30 m), by a thermal imager (40 m), or by
+     night vision with its infrared source (25 m). Night vision with no
+     source sees nothing. Every range is ⚠️ ours. By default the
+     attacker has night vision and infrared (paras 6-100, 6-102). The
+     defender has a white light (para 6-52, ⚠️ ours): with nothing, he saw
+     no one and lost every fight, so the darkness alone decided it.
+   - **The blast along the passage** (question 9). A grenade bursts 10 m
+     into the segment ahead, or at its far end. It finds every man of
+     either side by the way a man would walk: within 3 m, the enclosed
+     space's chance of a hit; within 8 m, half of it; within 20 m, a stun.
+     A segment shorter than the wounding reach is gone into without one
+     (TC 3-23.30's warning, ⚠️ ours the rule). Whether grenades are thrown
+     is the plan's, as in a house. Step 5 sets a tunnel's default to none.
+   - **Booby traps** (question 11), at cells of the plan
+     (`InteriorFightInput.traps`). A man within 20 m who can see the cell
+     by his light, but not by thermal (a charge is cold), looks for it
+     once, at the map's walking chance (30%). A trap found halts his team
+     60 s (⚠️ ours). One not found goes off underfoot as a grenade's blast
+     × 1.5 (⚠️ ours).
+   - **A passage is cleared by going through it.** Its far end is reached,
+     not seen from the way in; in the dark it could not be.
+
+   Measured with `npm run tunnel-sim`, 40 fights a case:
+
+   | Case | Attackers out per defender out |
+   |---|---|
+   | 8 v 1, prepared and holding, the defender with nothing (`--defender none/none`) | 0.00 |
+   | the same, a white light (the default) | 1.86 |
+   | the same, a thermal imager (`--defender thermal/none`) | 4.36 |
+   | 8 v 1, a house (`interior-sim`, as in step 3) | 1.18 |
+   | 8 v 4, by default | 0.79 |
+   | 8 v 4, four traps at the portals and junctions (`--traps`) | 1.12 |
+
+   - **Equipment decides who fires first.** From the same fight, the
+     defender's optics alone take the cost of a defender from nothing to
+     more than four men.
+   - **Para 5-12, now met for a prepared defender.** By default he costs
+     1.86 attackers, against 1.18 in a house, half again as much. It is
+     not met for one who falls back: 0.79 at 8 v 4.
+   - **Traps cost the attacker** about a man a fight at 8 v 4 (3.75
+     attackers out with them, against 2.85), and the clearing: 38% of
+     fights cleared, against 60%, since each find halts the team and each
+     miss puts men out.
 5. **The coupling.** Portals on the map, hidden or known, found by
    question 4's rule; an assault or an order to clear goes in; seal. Measured on
    a scenario with one tunnel.

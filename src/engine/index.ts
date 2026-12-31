@@ -275,6 +275,7 @@ export {
   type InteriorResult,
   type InteriorSoldier,
   type InteriorWound,
+  type Kit,
 } from "./interior/resolver.js";
 export {
   CLOSE_QUARTERS,
@@ -286,6 +287,10 @@ export {
   STAIRWELL_M,
   STOREY_HEIGHT_M,
   TUNNEL,
+  TUNNEL_BLAST,
+  TUNNEL_DARK,
+  TUNNEL_DRILL,
+  TUNNEL_TRAPS,
   WINDOW_SPACING_M,
 } from "./data/interior.js";
 export {

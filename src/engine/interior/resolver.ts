@@ -2,7 +2,8 @@ import type { Rng } from "../rng.js";
 import type { Side } from "../types.js";
 import { ASSAULT, CASUALTY_RULES, WOUND_SEVERITY } from "../data/casualties.js";
 import { UNREADY } from "../data/directFire.js";
-import { CLOSE_QUARTERS, TUNNEL_DRILL } from "../data/interior.js";
+import { CLOSE_QUARTERS, TUNNEL_BLAST, TUNNEL_DARK, TUNNEL_DRILL, TUNNEL_TRAPS } from "../data/interior.js";
+import { MOVEMENT_PROFILES } from "../data/movement.js";
 import { ENCLOSED_BLAST_FACTOR } from "../data/structures.js";
 import { CELL_KIND, type FloorPlan } from "./floorPlan.js";
 
@@ -160,6 +161,19 @@ export interface InteriorFightInput {
    * every man goes in with `CLOSE_QUARTERS.grenadesEach`, as before.
    */
   ammo?: { grenadesOf: (id: string) => number; laneSupply?: (id: string) => boolean };
+  /**
+   * Underground, what each side sees by (decision 137, question 8): absent,
+   * `TUNNEL_DARK.kit`. Read only where the plan is a tunnel's: a house is lit.
+   */
+  kit?: Partial<Record<Side, Kit>>;
+  /** Underground, the defender's booby traps (question 11): cells of the plan, on storey 0. */
+  traps?: number[];
+}
+
+/** What a man sees by below: his optics, and the lamp he carries (decision 137, question 8). */
+export interface Kit {
+  optics: "thermal" | "nightVision" | "none";
+  lamp: "white" | "infrared" | "none";
 }
 
 /**
@@ -186,6 +200,8 @@ export interface InteriorResult {
   roomsRetaken: number;
   /** Underground: a team ran out of men for control points and held where it was (decision 137, ATP 3-21.51, para 1-30). */
   overExtended?: boolean;
+  /** Underground: the defender's traps found and made safe, and gone off (question 11). */
+  traps?: { found: number; fired: number };
 }
 
 /** A man in a frame of the fight, as the screen draws him (urban design, step 5). */
@@ -369,6 +385,11 @@ export class InteriorFight {
     this.breach = input.attack.breach;
     if (this.breach !== undefined && this.plan.storeys[0]!.cells[this.breach] !== DOOR) throw new Error("InteriorFight: the breach is not a way through the wall");
     this.grenadesPlanned = input.attack.grenades;
+    if (this.plan.underground) {
+      const def: Side = this.attackerSide === "BLUE" ? "RED" : "BLUE";
+      this.kit = { [this.attackerSide]: input.kit?.[this.attackerSide] ?? TUNNEL_DARK.kit.attacker, [def]: input.kit?.[def] ?? TUNNEL_DARK.kit.defender } as Record<Side, Kit>;
+      this.trapsLeft = (input.traps ?? []).map((cell) => ({ cell, found: false, rolled: new Set<string>() }));
+    }
     this.expects = input.defenderExpects ?? "below";
     this.fallback = input.defenderFallback ?? "fallBack";
     this.alerted = this.plan.storeys.map(() => false);
@@ -586,6 +607,108 @@ export class InteriorFight {
     for (const m of guards) m.post = { storey: team.storey, cell };
   }
 
+  /** Underground: what each side sees by. Absent in a house, which is lit. */
+  private kit?: Record<Side, Kit>;
+  /** Underground: the defender's traps not yet gone off or made safe, and who has looked for each. */
+  private trapsLeft: { cell: number; found: boolean; rolled: Set<string> }[] = [];
+  private trapsFound = 0;
+  private trapsFired = 0;
+
+  /**
+   * Can `m` see `e` by what there is to see by (decision 137, question 8)?
+   * Always in a house. Below: within touch; a man carrying a white light, at
+   * any range ("a white light shows the man who carries it"); within reach of
+   * `m`'s own white light; by thermal; by night vision with its infrared
+   * source. Night vision without one "cannot 'see' in no-light conditions".
+   * `cold`: a charge, which a thermal imager does not show.
+   */
+  private lit(m: InteriorSoldier, e: { cell: number; side?: Side }, cold = false): boolean {
+    if (!this.kit) return true;
+    const w = this.plan.width, cellM = this.plan.cellM;
+    const dx = (e.cell % w) - (m.cell % w), dy = (e.cell - (e.cell % w)) / w - (m.cell - (m.cell % w)) / w;
+    const d2 = (dx * dx + dy * dy) * cellM * cellM;
+    const within = (metres: number) => d2 <= metres * metres;
+    if (within(TUNNEL_DARK.touchM)) return true;
+    const mine = this.kit[m.side];
+    if (!cold && e.side && this.kit[e.side].lamp === "white") return true;
+    if (mine.lamp === "white" && within(TUNNEL_DARK.whiteLightM)) return true;
+    if (!cold && mine.optics === "thermal" && within(TUNNEL_DARK.thermalM)) return true;
+    return mine.optics === "nightVision" && mine.lamp === "infrared" && within(TUNNEL_DARK.infraredM);
+  }
+
+  /**
+   * Underground, each second: a man who comes within 20 m of a trap he can
+   * see by looks for it once, at the map's walking chance
+   * (`MOVEMENT_PROFILES.normal`); found, his team halts to make it safe. One
+   * not found goes off when an attacker steps on it: a blast along the
+   * passage that finds both sides. The defender knows his own.
+   */
+  private springTraps(): void {
+    if (this.trapsLeft.length === 0) return;
+    const walk = MOVEMENT_PROFILES.normal, w = this.plan.width, cellM = this.plan.cellM;
+    for (const trap of this.trapsLeft) {
+      for (const m of this.soldiers) {
+        if (trap.found || m.side !== this.attackerSide || !this.active(m) || m.waiting || m.storey !== 0) continue;
+        if (m.cell === trap.cell || this.around(trap.cell).includes(m.cell)) { // underfoot: a passage a metre wide is two cells
+          trap.found = true; // gone off: no longer there to find
+          this.trapsFired++;
+          this.blast(0, trap.cell, TUNNEL_TRAPS.blastFactor);
+          break;
+        }
+        if (trap.rolled.has(m.id)) continue;
+        const dx = (trap.cell % w) - (m.cell % w), dy = (trap.cell - (trap.cell % w)) / w - (m.cell - (m.cell % w)) / w;
+        if ((dx * dx + dy * dy) * cellM * cellM > walk.hiddenDetectRange * walk.hiddenDetectRange) continue;
+        if (!this.sees(0, m.cell, trap.cell) || !this.lit(m, { cell: trap.cell }, true)) continue;
+        trap.rolled.add(m.id);
+        if (this.rng.chance(walk.hiddenDetectChance)) {
+          trap.found = true;
+          this.trapsFound++;
+          const team = this.teams.find((t) => t.members.includes(m));
+          if (team) { team.halted = Math.max(team.halted, this.second + TUNNEL_TRAPS.clearSeconds); this.lastProgress = Math.max(this.lastProgress, team.halted); }
+          break;
+        }
+      }
+    }
+    this.trapsLeft = this.trapsLeft.filter((t) => !t.found);
+  }
+
+  /**
+   * A blast below (decision 137, question 9), from `cell`: along the passage,
+   * round corners, every man of either side within `TUNNEL_BLAST`'s reach of
+   * it by the way a man would walk — the enclosed space's chance of a hit
+   * close in, half of it farther, a stun beyond. Returns the hits.
+   */
+  private blast(storey: number, cell: number, factor: number): number {
+    const p = this.plan.storeys[storey]!, n = p.cells.length;
+    const d = new Int32Array(n).fill(-1);
+    const reach = Math.ceil(TUNNEL_BLAST.stunM / this.plan.cellM);
+    const queue = [cell];
+    d[cell] = 0;
+    for (let h = 0; h < queue.length; h++) {
+      const i = queue[h]!;
+      if (d[i]! >= reach) continue;
+      for (const j of this.around(i)) {
+        const k = p.cells[j];
+        if (d[j] !== -1 || (k !== FLOOR && k !== DOOR && k !== STAIR)) continue;
+        d[j] = d[i]! + 1;
+        queue.push(j);
+      }
+    }
+    const full = Math.min(1, ASSAULT.grenadeHitChance * ENCLOSED_BLAST_FACTOR * factor);
+    let hits = 0;
+    for (const m of this.soldiers) {
+      if (!this.active(m) || m.storey !== storey || d[m.cell] === -1) continue;
+      const metres = d[m.cell]! * this.plan.cellM;
+      const chance = metres <= TUNNEL_BLAST.fullM ? full : metres <= TUNNEL_BLAST.woundM ? full / 2 : 0;
+      if (chance > 0 && this.rng.chance(chance)) {
+        if (woundSoldier(m, this.rng, "explosive")) { hits++; this.hits.grenade++; this.casualty(m); }
+      } else {
+        m.stunnedUntil = this.second + CLOSE_QUARTERS.stunSeconds;
+      }
+    }
+    return hits;
+  }
+
   /** A team ran out of men for control points underground (`controlPoint`). */
   private overExtended = false;
 
@@ -723,6 +846,7 @@ export class InteriorFight {
     // Holding stops new retreats — but not a broken man's; a man already on a flight of stairs still comes off it.
     for (const m of this.soldiers) if (m.side !== this.attackerSide && !m.counter && (!(m.holds ?? this.fallback === "hold") || m.broken || m.retreat?.offStairs !== undefined)) this.fallBack(m);
     this.giveWay(); // found by a team that came on this second: he gives himself up before anyone fires
+    this.springTraps();
     this.fire();
     this.second += CLOSE_QUARTERS.tickSeconds;
     this.judge();
@@ -966,7 +1090,11 @@ export class InteriorFight {
     // (ATP 3-06.11 (2024), app. C), so they go round to it.
     const onPoints = team.entered >= men.length && men.every((m, k) => this.near(m.cell, team.points[k % team.points.length]!, 1));
     if (inside && onPoints && enemies.length > 0) team.searching = true;
-    if (inside && enemies.length === 0) {
+    // A room is seen whole from its points; a passage below, dark and long, is clear only once the lead has
+    // been to its far end (`inFile`): it is cleared by going through it.
+    const passage = this.plan.underground && team.points.length > 0 && !this.plan.underground.chambers.includes(team.room) && !this.plan.underground.junctions.includes(team.room);
+    const through = !passage || this.near(men[0]!.cell, team.points[0]!, 1);
+    if (inside && enemies.length === 0 && through) {
       team.phase = "consolidate";
       const area = this.plan.storeys[team.storey]!.rooms[team.room]!.areaM2;
       team.until = this.second + this.halt(team.room, area) + (team.contact ? CLOSE_QUARTERS.reorganiseSeconds : 0) + (team.owed ?? 0);
@@ -988,12 +1116,36 @@ export class InteriorFight {
     return u.turns.includes(room) || u.junctions.includes(room) ? CLOSE_QUARTERS.consolidateSeconds : 0;
   }
 
+  /** Where a grenade thrown into the segment ahead goes off, and how far in: `TUNNEL_BLAST.throwM` in from the way in, or its far end. */
+  private throwTo(team: Team): { cell: number; metres: number } {
+    const p = this.plan.storeys[team.storey]!;
+    const d = new Int32Array(p.cells.length).fill(-1);
+    const start = this.around(team.approach).filter((j) => p.roomOf[j] === team.room);
+    const queue = start.length ? start : [team.approach];
+    for (const j of queue) d[j] = 0;
+    const throwCells = Math.round(TUNNEL_BLAST.throwM / this.plan.cellM);
+    let at = queue[0]!;
+    for (let h = 0; h < queue.length; h++) {
+      const i = queue[h]!;
+      if (d[i]! > d[at]!) at = i;
+      if (d[i]! >= throwCells) continue;
+      for (const j of this.around(i)) if (d[j] === -1 && p.roomOf[j] === team.room) { d[j] = d[i]! + 1; queue.push(j); }
+    }
+    return { cell: at, metres: (d[at]! + 1) * this.plan.cellM };
+  }
+
   private grenade(team: Team, men: InteriorSoldier[], factor: number, selfFactor = 1): void {
     const thrower = men.find((m) => m.grenades > 0 && !isStunned(m, this.second));
     if (!thrower) return;
+    // Below, a grenade is thrown only where it goes off past its wounding reach of the team at the cut: "Using
+    // the M111 in these areas presents many dangers to friendly forces" (TC 3-23.30, Offensive hand grenades).
+    // A segment shorter than that is gone into without one. ⚠️ Ours, the rule.
+    const burst = this.plan.underground ? this.throwTo(team) : undefined;
+    if (burst && burst.metres < TUNNEL_BLAST.woundM) return;
     thrower.grenades--;
     this.grenadesThrown++;
     if (this.keepFrames) this.grenadesNow.push({ storey: team.storey, room: team.room, by: thrower.id });
+    if (burst) { this.blast(team.storey, burst.cell, factor); return; }
     const chance = Math.min(1, ASSAULT.grenadeHitChance * ENCLOSED_BLAST_FACTOR * factor);
     for (const enemy of this.enemiesIn(team.storey, team.room, team.side)) {
       if (this.rng.chance(chance)) { if (woundSoldier(enemy, this.rng, "explosive")) this.hits.grenade++; }
@@ -1251,7 +1403,7 @@ export class InteriorFight {
     // Underground, a man in front masks the fire of the men behind him (`masked`): where each side stands.
     const standing = this.plan.underground ? new Map<string, Set<number>>([["RED", new Set()], ["BLUE", new Set()]]) : undefined;
     if (standing) for (const s of this.soldiers) if (this.active(s)) standing.get(s.side)!.add(s.storey * this.plan.width * this.plan.height + s.cell);
-    const clear = (m: InteriorSoldier, e: InteriorSoldier) => this.sees(m.storey, m.cell, e.cell) && !(standing && this.masked(m, e, standing.get(m.side)!));
+    const clear = (m: InteriorSoldier, e: InteriorSoldier) => this.sees(m.storey, m.cell, e.cell) && this.lit(m, e) && !(standing && this.masked(m, e, standing.get(m.side)!));
     for (const m of this.soldiers) {
       if (!this.active(m) || isStunned(m, this.second) || m.broken) continue; // a broken man fires no more (decision 103)
       const mx = m.cell % w, my = (m.cell - mx) / w;
@@ -1847,6 +1999,7 @@ export class InteriorFight {
       grenadesThrown: this.grenadesThrown,
       roomsRetaken: this.retaken,
       ...(this.overExtended ? { overExtended: true } : {}),
+      ...(this.trapsFound || this.trapsFired ? { traps: { found: this.trapsFound, fired: this.trapsFired } } : {}),
     };
   }
 }

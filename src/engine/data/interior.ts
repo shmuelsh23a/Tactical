@@ -210,3 +210,69 @@ export const TUNNEL_DRILL = {
   /** The #2 at the lead's back, in metres: ours (⚠️). */
   numberTwoM: 1,
 } as const;
+
+/**
+ * Darkness below (decision 137, question 8): a tunnel has no light but what
+ * men bring. "night vision equipment, which intensifies ambient light, cannot
+ * 'see' in no-light conditions" (ATP 3-21.51, para 1-32); "Soldiers can use
+ * thermal imagers in complete darkness" (para 6-99); in a tunnel, "use an
+ * infrared source or white light" (ATTP 3-06.11, para 7-234). Every range is
+ * ours (⚠️); a house is lit and sees as before.
+ */
+export const TUNNEL_DARK = {
+  /** Close enough to hear and touch a man, with nothing to see by. */
+  touchM: 1.5,
+  /** How far a thermal imager picks out a man (and not a cold charge). */
+  thermalM: 40,
+  /** How far night vision sees by its own infrared source. */
+  infraredM: 25,
+  /** How far a white light shows what it falls on; the man who carries it is shown at any range. */
+  whiteLightM: 30,
+  /**
+   * What each side brings when its plan says nothing: the clearing force's
+   * night vision with its infrared (paras 6-100, 6-102); the defender, his
+   * own white light, the light of his tunnel ("Threat use of power and
+   * lighting systems", para 6-52), which shows him as it shows them. ⚠️ Ours,
+   * the defender's: in his own dark, with nothing, he saw no one beyond
+   * touch and lost every fight, so the darkness alone decided it.
+   */
+  kit: {
+    attacker: { optics: "nightVision", lamp: "infrared" },
+    defender: { optics: "none", lamp: "white" },
+  },
+} as const;
+
+/**
+ * A grenade or a charge below (decision 137, question 9): the blast runs along
+ * the passage and finds both sides. It "travel[s] along walls and around
+ * corners" (ATP 3-21.51, pdf p. 175) and is "neither absorbed nor attenuated
+ * by the environment" (para A-4). The distances are along the passage, ours (⚠️).
+ */
+export const TUNNEL_BLAST = {
+  /**
+   * How far into the segment ahead a grenade is thrown: far enough that the
+   * team at the cut is stunned, not hit — unless the segment is shorter, when
+   * it goes off at its far end and nearer them.
+   */
+  throwM: 10,
+  /** Within this, the enclosed space's full chance of a hit (`ENCLOSED_BLAST_FACTOR` on the document's 30%). */
+  fullM: 3,
+  /** Within this, half of it. */
+  woundM: 8,
+  /** Within this, stunned if not hit. */
+  stunM: 20,
+} as const;
+
+/**
+ * Booby traps below (decision 137, question 11): the defender's charges at the
+ * portals and junctions, where doctrine puts them ("near openings and hallway
+ * junctions", ATP 3-21.51, para 5-14), found by the map's rule for a hidden
+ * charge: 30% within 20 m at a walk (`MOVEMENT_PROFILES.normal`), once a man
+ * a trap, by what he can see by (not a thermal imager: a charge is cold).
+ */
+export const TUNNEL_TRAPS = {
+  /** A trap found is made safe or marked and passed: the team halts this long. Ours (⚠️). */
+  clearSeconds: 60,
+  /** Its blast: a grenade's along the passage, times this. Ours (⚠️): an anti-personnel charge, not a hand grenade. */
+  blastFactor: 1.5,
+} as const;
