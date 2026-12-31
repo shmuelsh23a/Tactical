@@ -346,7 +346,8 @@ after houses.
      back, expected from below or above, fall back or hold, the storeys
      held); in the tab, what may change in the fight (grenades; fall back
      or hold). Nobody moves a soldier.
-6. **Trenches and tunnels.**
+6. **Trenches and tunnels.** Designed first, for the author's rulings
+   (2026-12-31): [underground-design.md](underground-design.md).
 
 ## Top-down: what it gains and what it costs (built 2026-10-16)
 

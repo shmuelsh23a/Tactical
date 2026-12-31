@@ -321,8 +321,9 @@ lines (ATTP 3-06.11, paras 7-237, 7-238).
   laid on the map by `origin` and `axis`, storey by storey, with `roomOf`
   and `rooms` from a flood fill bounded by doors. A tunnel can be the same
   data: passage and chamber cells are floor, the rock is wall, portals are
-  `outsideDoors`, a shaft or ramp is stair. Then `InteriorFight`,
-  `FightFrame`, `FightTape` and the screen read it unchanged.
+  `outsideDoors`, a shaft or ramp is stair. Then `InteriorFight`, its
+  `InteriorFrame` (a fight's seconds, kept in the report's `frames` while
+  `InteriorBattles.playback` is on) and the screen read it unchanged.
 - **The tick loop.** `InteriorFight.tick()` runs a second at a time: those
   who break give way, each team's `drill`, the trails, the posts, the
   defenders' `fallBack`, `fire`, `judge`. `InteriorBattles.resolveTurn`
@@ -510,9 +511,10 @@ Each question is one choice. Our recommendation comes first.
     else. A tunnel's way into a house is what matters (ATTP 3-06.11, para
     5-97; ATP 3-06.11, para C-29).
 
-16. **The screen.** The house tab being built (`InteriorView.tsx`, with
-    `shownSeconds` in `src/app/interiorView.ts`) draws every storey of the
-    plan side by side, whole, with a playback a second at a time.
+16. **The screen.** The house tab (`InsideView.tsx`, with `shownMen`,
+    `shownShots` and `knownRooms` in `src/app/insideView.ts`; built
+    2026-12-25) draws the storeys side by side, the shell and the rooms
+    the side knows, with a playback a second at a time.
     (a) A tunnel is one more "storey" on the tab of the house it starts in.
     (b) A tab of its own, the same component, with the map's zoom and pan
     (`mapZoom.ts`), because a tunnel is long and thin.

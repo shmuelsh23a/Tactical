@@ -6326,6 +6326,8 @@ Each is intended to be an independent, toggleable module:
    detection), so fire decides a battle before small arms get a say
    (balance.md, *Tenth* and *Eleventh round*).
 5. **Underground infrastructure** — tunnels, bunkers, subterranean movement & detection.
+   **Designed 2026-12-31, for the author's rulings, nothing built** (the
+   author: "Design first"): [docs/underground-design.md](docs/underground-design.md).
 6. ✅ **Map generation** — *real ground*: elevation from a public DTM and
    object footprints from OpenStreetMap, with line of sight and cover derived
    from them (rules decision 15), Naismith's climb cost in movement, the true
