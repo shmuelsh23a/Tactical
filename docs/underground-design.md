@@ -1058,9 +1058,14 @@ in order under his standing word.
      portal (⚠️ ours, `BUNKER.buriedReachM`), not fighting below, and the
      portal not sealed, is on the map for direct fire and sight
      (`reachableOnMap`): it fires small arms and HE out, is seen, and is
-     fired at with small arms and covering fire. Anyone else below is as
-     before, out of the map's reach. A sealed portal shuts the loopholes
-     with it (⚠️ ours).
+     fired at with small arms and covering fire. It holds covering fire
+     on its arc too (`setCovering`; found missing by the review: the
+     computer's team was refused the posture every turn), and a pinned
+     command group counts it among the enemy it may only fall back from.
+     Anyone else below is as before, out of the map's reach. A sealed
+     portal shuts the loopholes with it (⚠️ ours). Morale still counts a
+     man at the loopholes as on other ground than the map's (⚠️ ours, for
+     now): he neither corners nor is cornered by a force on it.
    - **Full cover**, from the ground, every upkeep (the setup's and the
      turn's), as long as it is at the loopholes, and walked away with by
      nobody: it is not a prepared position. It shows as partial in the
@@ -1080,10 +1085,12 @@ in order under his standing word.
      in through the aperture before the first room is entered, the
      drill's step 6e, though no grenade is thrown below unless planned
      (question 9), and even where the passage turns too soon for one
-     below, being thrown in from outside (⚠️ ours, that last). The
+     below, being thrown in from outside (⚠️ ours, that last). The same
+     holds for an order to clear the tunnel given at a bunker's portal:
+     the drill is the same whichever order sends the men down. The
      defenders at the loopholes start in the room at the portal, nearest
-     it first, prepared; the rest of the tunnel's men as step 5 posts
-     them.
+     it first, prepared, more than its cells sharing its last; the rest of
+     the tunnel's men as step 5 posts them.
    - **On the map**, a known buried bunker's portal is ringed with a
      dashed circle, its title "בונקר קבור של האויב". A force in it gets
      the combat panel's fire controls, with a line on what the bunker
@@ -1111,7 +1118,11 @@ in order under his standing word.
      `scenario-sim --scenario yokneamBuriedBunker --n 20` (seeds
      1000-1019): attacker wins 90%, defender 5% (5%), draws 5%, in 3
      turns. The platoon's fire draws the bunker's, which shows its portal,
-     and its three squads go down it at once, 24 men on 4.
+     and its three squads go down it at once, 24 men on 4. Rerun once the
+     team could hold covering fire (it does, from turn 1): the same
+     figures. From the bunker's eye height the rise toward the town hides
+     everything past about 40 m, as it does from the bunker above ground,
+     so the covering fire has nothing to answer until the last bound.
    - **A fight below over in the turn it began** now keeps its portal:
      the report carries it (`InteriorReport.portalAt`), so the tab names
      its square and, gone in by a buried bunker's portal, reads "בונקר

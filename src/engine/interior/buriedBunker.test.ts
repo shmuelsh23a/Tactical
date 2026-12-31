@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../game.js";
-import { makeInfantry } from "../units.js";
+import { makeCommandGroup, makeInfantry } from "../units.js";
+import { SUPPRESSION } from "../data/morale.js";
 import { replayGame } from "../recording.js";
 import { stateDigest } from "../digest.js";
 import { Rng } from "../rng.js";
@@ -75,6 +76,33 @@ describe("a buried bunker (decision 137, the author's ruling of 2026-12-31)", ()
     expect(s.canEngage(s.getUnit("B-1"), s.getUnit("R-1"))).toBe(false);
   });
 
+  it("holds covering fire on its arc, and answers a move in it, though none into its blind spot (the review of 8b)", () => {
+    const answered = (blueAt: { x: number; y: number }, to: { x: number; y: number }) => {
+      const g = setUp(BUNKERED, blueAt);
+      g.advanceToPhase("combat");
+      g.setCovering("R-1", true);
+      g.advanceToPhase("initiative");
+      g.advanceToPhase("movement");
+      return g.moveUnit("B-1", to).coveringFire.filter((c) => c.coveringId === "R-1").length;
+    };
+    expect(answered({ x: -80, y: 10 }, { x: -60, y: 10 })).toBeGreaterThan(0); // in front of the loopholes
+    expect(answered({ x: 80, y: 10 }, { x: 60, y: 10 })).toBe(0); // the way the passage leads in
+    // A force below anywhere else still holds none.
+    const g = setUp();
+    g.advanceToPhase("combat");
+    expect(() => g.setCovering("R-2", true)).toThrow(TUNNEL_REFUSAL.below);
+  });
+
+  it("counts as a known enemy for a pinned command group's falling back (the review of 8b)", () => {
+    const g = setUp(BUNKERED, { x: -150, y: 10 });
+    const hq = g.addUnit(makeCommandGroup("HQ", "BLUE", "platoon", { x: -60, y: 10 }));
+    g.advanceToPhase("movement");
+    hq.suppression = SUPPRESSION.pinned;
+    expect(() => g.moveUnit("HQ", { x: -50, y: 10 })).toThrow("pinned"); // toward the bunker: not back
+    g.moveUnit("HQ", { x: -80, y: 10 });
+    expect(hq.position.x).toBe(-80);
+  });
+
   it("shows its portal by firing from it", () => {
     const g = setUp(BUNKERED, { x: -60, y: 10 });
     g.advanceToPhase("combat");
@@ -117,6 +145,16 @@ describe("a buried bunker (decision 137, the author's ruling of 2026-12-31)", ()
     };
     expect(fight(false)).toBe(0);
     expect(fight(true)).toBe(1);
+  });
+
+  it("throws it when the force goes down the portal by an order to clear the tunnel too (the review of 8b)", () => {
+    const known: Tunnel = { ...BUNKERED, portals: [{ ...BUNKERED.portals[0]!, knownToEnemy: true }, BUNKERED.portals[1]!] };
+    const g = setUp(known, { x: -20, y: 10 });
+    g.advanceToPhase("combat");
+    g.clearTunnel("B-1", WEST);
+    g.advanceToPhase("initiative");
+    const e = g.interior.engagements.find((x) => x.attackerUnits.includes("B-1"));
+    expect(e?.fight.result().grenadesThrown).toBeGreaterThan(0);
   });
 
   it("throws it even where the passage turns too soon for a grenade below, being thrown in from outside", () => {

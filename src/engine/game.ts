@@ -3586,8 +3586,8 @@ export class Game {
       return;
     }
     if (unit.neutralized) throw new Error("neutralised");
-    // Below ground it watches nothing on the map (decision 137).
-    if (unit.below) throw new Error(TUNNEL_REFUSAL.below);
+    // Below ground it watches nothing on the map (decision 137), but at a buried bunker's loopholes.
+    if (unit.below && !this.buriedBunker(unit)) throw new Error(TUNNEL_REFUSAL.below);
     const moraleRefusal = this.moraleRefusal(unit);
     if (moraleRefusal) throw new Error(moraleRefusal);
     if (unit.firedThisTurn) throw new Error("already acted");
@@ -5229,7 +5229,7 @@ export class Game {
    */
   private fallsBack(unit: Unit, to: Point): boolean {
     const known = this.units.filter(
-      (u) => u.side !== unit.side && !u.neutralized && !u.below && (!this.trackIntel || this.knows(unit.side, u.id)),
+      (u) => u.side !== unit.side && !u.neutralized && this.reachableOnMap(u) && (!this.trackIntel || this.knows(unit.side, u.id)),
     );
     if (known.length === 0) return true;
     const nearest = known.reduce((a, b) =>
@@ -5436,7 +5436,7 @@ export class Game {
     if (fighting !== undefined && fighting !== unit.side) throw new Error(TUNNEL_REFUSAL.fightingBelow);
     this.raiseReadiness(unit, 3);
     unit.firedThisTurn = true;
-    this.interior.goBelow(unit, found.tunnel, ref.portalId);
+    this.interior.goBelow(unit, found.tunnel, ref.portalId, found.portal.bunker !== undefined);
     this.journal({ kind: "clearTunnel", unitId, tunnelId: ref.tunnelId, portalId: ref.portalId });
   }
 
