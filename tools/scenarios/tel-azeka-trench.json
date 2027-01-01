@@ -86,7 +86,10 @@
     "Decision 137, question 14 (c): the same battle with RED's positions dug as",
     "trenches, one to each position, so an assault on one fights only the men in",
     "it. ⚠️ Ours, the trenches' lines: zigzag fire trenches round each squad",
-    "and machine gun, a corner every 15 m, no communication trench between them."
+    "and machine gun, a corner every 15 m. A covered communication trench runs",
+    "from the reserve's west end down to the west trench's east end: a tunnel",
+    "(the author, 2027-01-01, covered trenches as tunnels), on no map but RED's",
+    "by its two portals, where RED's men may go below between the two."
   ],
   "forces": [
     {
@@ -520,6 +523,29 @@
             [
               600,
               458
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "side": "RED",
+      "covered": true,
+      "legs": [
+        {
+          "points": [
+            [
+              555,
+              466
+            ],
+            [
+              525,
+              490
+            ],
+            [
+              495,
+              514
             ]
           ]
         }

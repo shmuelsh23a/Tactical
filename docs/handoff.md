@@ -429,8 +429,8 @@ drill, a grenade through the aperture first; the scenario
 `yokneamBuriedBunker`), and 8c, the basement (a storey below the ground
 floor of a house a tunnel comes up in, cleared by the house drill last;
 its defenders may withdraw down the portal; the scenario
-`yokneamBasement`), and step 9, trenches (question 14 (c): on its own
-side's map, and the enemy's once seen in, stood in or gone into; full cover from
+`yokneamBasement`), and step 9, trenches (question 14 (c): an open trench
+on both maps, a covered one a tunnel (the author, 2027-01-01); full cover from
 every side; an assault goes in over the side by Enter a Trench and the
 fight is on the trench's own grid; the scenario `telAzekaTrench`). All
 nine steps are built. In a trench the attack loses less than at a
@@ -439,8 +439,11 @@ the defenders at the corners firing down the run. The author ruled
 (2027-01-01) "Suppress the corners": a defending force suppressed on the
 map has its men in the pieces beside the foothold fire at its suppressed
 aim (README decision 137, the third follow-up ruling; the design doc,
-step 9, *The base of fire on the corners*). And ⚠️ ours, for the author to rule:
-an enemy trench is hidden until seen (TC 3-90.10's camouflaged position).
+step 9, *The base of fire on the corners*). And (2027-01-01) "covered
+trenches should be treated like tunnels. Open trenches should be
+visable": a spec's `"covered": true` trench is written as a tunnel, with
+a portal at each free end; `telAzekaTrench` has one, a communication
+trench from the reserve down to the west trench.
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).

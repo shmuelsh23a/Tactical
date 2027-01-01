@@ -1409,23 +1409,6 @@ export class Game {
     return this.terrain.trenches ?? [];
   }
 
-  /**
-   * The trenches `side` knows, in the map's order (decision 137, question
-   * 14): its own, and the enemy's it has seen a force in, stood in or gone
-   * into. A position dug and camouflaged is not on the enemy's map before
-   * that (decision 13: a side knows what it has seen). Without intel kept,
-   * where every enemy force is shown, every trench is. What its screen may draw.
-   */
-  trenchesKnownTo(side: Side): Trench[] {
-    if (!this.trackIntel) return [...this.trenches];
-    return this.trenches.filter((t) => t.side === side || this.trenchesKnown[side].has(t.id));
-  }
-
-  /** Each side's known enemy trenches, sorted: for the state's digest. */
-  knownTrenches(): Record<Side, string[]> {
-    return { RED: [...this.trenchesKnown.RED].sort(), BLUE: [...this.trenchesKnown.BLUE].sort() };
-  }
-
   /** The map's tunnels (decision 137). */
   get tunnels(): readonly Tunnel[] {
     return this.terrain.tunnels ?? [];
@@ -1568,8 +1551,6 @@ export class Game {
    * the start, then those it finds (question 4) or clears its way to.
    */
   private readonly portalsKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
-  /** The enemy trenches each side has found (`trenchesKnownTo`). */
-  private readonly trenchesKnown: Record<Side, Set<string>> = { RED: new Set(), BLUE: new Set() };
   /** Portals sealed (question 7), by `portalKey`: no way in or out for anyone. */
   private readonly portalsSealed = new Set<string>();
   /** Tunnels a side has cleared (decision 137): the other side's network it may now pass (question 5 (c)). */
@@ -3327,9 +3308,6 @@ export class Game {
     observer: Unit | undefined,
     from: Point | undefined = observer?.position,
   ): void {
-    // A force seen in an enemy trench shows the trench (decision 137, question 14): where it truly is, not where it is judged.
-    const dug = trenchAt(this.terrain, at);
-    if (dug && dug.side !== side) this.trenchesKnown[side].add(dug.id);
     if (!this.locationError) {
       this.intel.record(side, unit.id, at, this.turn, source, unit.neutralized);
       return;
@@ -4587,7 +4565,6 @@ export class Game {
       const coveringFire = this.answerWithCoveringFire(attacker, "assault");
       attacker.firedThisTurn = true;
       this.interior.goInTrench(attacker, trench, at);
-      if (trench.side !== attacker.side) this.trenchesKnown[attacker.side].add(trench.id);
       this.journal({ kind: "assault", attackerId, defenderId, grenades });
       const defender = this.getUnit(defenderId);
       return {
@@ -5162,12 +5139,6 @@ export class Game {
     // Before the flags clear as well: a quiet turn is one the force neither fired nor was fired on (decision 127).
     const ammunition = this.ammunition ? this.resupply() : [];
 
-    // A force that stands in an enemy trench has found it (decision 137, question 14).
-    for (const u of this.units) {
-      if (u.surrendered || u.below) continue;
-      const dug = trenchAt(this.terrain, u.position);
-      if (dug && dug.side !== u.side) this.trenchesKnown[u.side].add(dug.id);
-    }
     endTurnUnitUpkeep(
       this.units,
       (at, u) => (u.below && this.buriedBunker(u) ? "full" : coverFromObjects(this.terrain, at)),

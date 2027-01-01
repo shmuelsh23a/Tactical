@@ -196,6 +196,12 @@ Enter a Trench to Secure a Foothold, fought on the trench's own grid. The
 engine refuses a trench whose legs do not join, at the first assault into it;
 `scenarioCatalogue.test.ts` digs every scenario's trenches and fails first.
 
+With `"covered": true` a trench has a roof over it and is a tunnel (the author,
+2027-01-01): written into the map's tunnels, not its trenches, nothing of it on
+the map, its legs the passages (walked single file, semiRestricted, at the
+trench's width), a portal at each end no other leg shares, known to its own
+side only. An open trench is on both sides' maps.
+
 `at` is **metres east and south of the window's north-west corner**, the same
 frame as the heightfield and the map the app draws. It may instead be given as
 `{"lat": ..., "lon": ...}` and is converted with the window's own projection, so
@@ -268,7 +274,7 @@ SPEC_KEYS = {
     "commandEchelon", "fireSupport", "attackers", "readiness", "reinforcement", "approach", "briefing", "tunnels",
     "bunkers", "trenches",
 }
-TRENCH_KEYS = {"id", "side", "legs"}
+TRENCH_KEYS = {"id", "side", "legs", "covered"}
 TRENCH_LEG_KEYS = {"points", "widthM"}
 BUNKER_KEYS = {"id", "at", "widthM", "depthM", "exit"}
 FACINGS = {"north", "east", "south", "west"}
@@ -727,12 +733,6 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
         require(portals, f"{where}: a tunnel needs a portal")
         tunnels.append({"id": t["id"], "side": t["side"], "legs": legs, "chambers": chambers, "portals": portals})
 
-    # A force that starts below is in a tunnel of its own side, named in the spec (decision 137).
-    sides_of = {t["id"]: t["side"] for t in tunnels}
-    for f in forces:
-        if "below" in f:
-            require(sides_of.get(f["below"]) == f["side"], f'force {f["id"]}: below names no tunnel of its side ({f["below"]})')
-
     bunkers: list[dict[str, Any]] = []
     for i, b in enumerate(spec.get("bunkers", [])):
         where = f"bunker {i + 1}"
@@ -774,9 +774,52 @@ def parse(spec: dict[str, Any]) -> dict[str, Any]:
                 require(0 <= x <= width and 0 <= y <= height, f"{w}: ({x:.0f}, {y:.0f}) is outside the window")
                 pts.append({"x": round(x, 1), "y": round(y, 1)})
             legs.append({**leg, "points": pts})
-        trenches.append({"id": t["id"], "side": t["side"], "legs": legs})
+        require_bool(t, "covered", where)
+        if t.get("covered"):
+            # A covered trench is a tunnel (the author, 2027-01-01): hidden, gone into by its ends.
+            require(t["id"] not in tunnel_ids, f"{where}: id must be a name no tunnel has")
+            tunnel_ids.add(t["id"])
+            tunnels.append(covered_as_tunnel(t["id"], t["side"], legs, where))
+        else:
+            trenches.append({"id": t["id"], "side": t["side"], "legs": legs})
+
+    # A force that starts below is in a tunnel of its own side (a covered trench is one), named in the spec (decision 137).
+    sides_of = {t["id"]: t["side"] for t in tunnels}
+    for f in forces:
+        if "below" in f:
+            require(sides_of.get(f["below"]) == f["side"], f'force {f["id"]}: below names no tunnel of its side ({f["below"]})')
 
     return {**spec, "forces": forces, "charges": charges, "tunnels": tunnels, "bunkers": bunkers, "trenches": trenches}
+
+
+COVERED_TRENCH_MOBILITY = "semiRestricted"
+
+
+def covered_as_tunnel(trench_id: str, side: str, legs: list[dict[str, Any]], where: str) -> dict[str, Any]:
+    """
+    A covered trench as the tunnel it is treated as (the author, 2027-01-01:
+    "covered trenches should be treated like tunnels. Open trenches should be
+    visable"): its legs the passages, at the trench's width (TRENCH.widthM,
+    1 m, where a leg gives none), walked single file (semiRestricted, ⚠️ ours:
+    a trench dug "armpit deep", TC 3-90.10 (2026) para 4-19, with a roof over
+    it); a portal at each free end, an end no other leg shares, which only
+    its own side knows. Refused with no free end: there is no way into it.
+    """
+    ends = [(leg["points"][0], leg["points"][-1]) for leg in legs]
+    shared = lambda p, k: any(p in other["points"] for j, other in enumerate(legs) if j != k)
+    portals = []
+    for k, (first, last) in enumerate(ends):
+        for p in (first, last):
+            if not shared(p, k) and p not in [po["at"] for po in portals]:
+                portals.append({"id": f"{trench_id}-{len(portals) + 1}", "at": p})
+    require(portals, f"{where}: a covered trench needs a free end to be a way into it")
+    return {
+        "id": trench_id,
+        "side": side,
+        "legs": [{"points": leg["points"], "mobility": COVERED_TRENCH_MOBILITY, "widthM": leg.get("widthM", 1)} for leg in legs],
+        "chambers": [],
+        "portals": portals,
+    }
 
 
 def check_window_against_ground(window: dict[str, Any]) -> str | None:

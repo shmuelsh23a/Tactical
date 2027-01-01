@@ -1234,15 +1234,18 @@ in order under his standing word.
    assault). The map until a force assaults into one, then its own grid,
    as a house is.
    - **On the map.** A spec draws trenches (make-scenario.py `trenches`):
-     legs of points, each 1 m wide unless it says (⚠️ ours). Its own
-     side's map draws it from the start, a dark cut with its spoil either
-     side; the enemy's, once it has seen a force in it, stood in it or
-     gone into it (⚠️ ours, `Game.trenchesKnownTo`; every trench in a game
-     that keeps no picture of the enemy, where every force is shown): a position is camouflaged until
-     "undetectable at 35 meters" (TC 3-90.10 (2026), para 4-21), and a
-     side knows what it has seen (decision 13). Found in review: drawn on
-     both maps, each of `telAzekaTrench`'s trenches showed BLUE where a RED
-     squad or gun was dug in before any contact. A force within 3 m of a
+     legs of points, each 1 m wide unless it says (⚠️ ours). An open
+     trench is on both sides' maps from the start, a dark cut with its
+     spoil either side (the author, 2027-01-01: "Open trenches should be
+     visable"). A covered trench, `"covered": true` in the spec, is a tunnel
+     ("covered trenches should be treated like tunnels"): make-scenario.py
+     writes it into the map's tunnels, its legs the passages at the
+     trench's width, walked single file (`semiRestricted`, ⚠️ ours: a
+     trench dug armpit deep with a roof over it), a portal at each end no
+     other leg shares, known to its own side only; nothing of it is on the
+     map, and everything a tunnel is follows (finding its portals, moving
+     below, the fight in the dark). Between the review and the ruling an
+     enemy trench was hidden until seen; the ruling took that out. A force within 3 m of a
      leg and its half-width (⚠️ ours, `TRENCH.reachM`) is in it, the first
      in the map's order, and has full cover there: a position dug "armpit
      deep" (TC 3-90.10 (2026), para 4-19), the last level digging reaches
@@ -1298,7 +1301,7 @@ in order under his standing word.
      went in (in the report the turn it began, as a tunnel's portal is:
      found driving it, a fight thrown back in its first minute lost its
      square). It is the tunnel's window, zooming and panning, drawn whole
-     for both sides (both know the trench once it is fought in), headed "הסתערות לתוך
+     for both sides (the trench is on both maps), headed "הסתערות לתוך
      התעלה" or "הגנה על התעלה", counting "קטעים טוהרו". The log reads
      "קרב בתעלה: …".
    - **Measured**, 100 seeds each (1-100, and 101-200 after the slash):

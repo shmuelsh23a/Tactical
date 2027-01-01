@@ -18,9 +18,14 @@ describe("the trenches on Tel Azeka's shoulder (decision 137, question 14)", () 
     expect(at("RED-A-HQ")).toBeUndefined();
     for (const u of game.units.filter((x) => x.side === "BLUE")) expect(trenchAt(game.terrain, u.position)).toBeUndefined();
     expect(game.getUnit("RED-A-3").cover).toBe("full");
-    // Dug and camouflaged: on RED's map, not on BLUE's before it has seen a force in one (decision 13).
-    expect(game.trenchesKnownTo("RED")).toHaveLength(3);
-    expect(game.trenchesKnownTo("BLUE")).toEqual([]);
+    // The author, 2027-01-01: open trenches are on both maps; a covered one is a tunnel.
+    expect(game.trenches.map((t) => t.id)).toEqual(["west", "east", "reserve"]);
+    expect(game.tunnels.map((t) => t.id)).toEqual(["communication"]);
+    const ends = game.portalsKnownTo("RED").map((p) => p.at);
+    expect(ends).toEqual([{ x: 555, y: 466 }, { x: 495, y: 514 }]);
+    expect(game.portalsKnownTo("BLUE")).toEqual([]);
+    // Its ends are in the open trenches it joins: the reserve's west end, the west trench's east end.
+    expect(ends.map((p) => trenchAt(game.terrain, p)?.id)).toEqual(["reserve", "west"]);
   });
 
   it("fights an assault on the west trench in it, the men in the other trenches out of it, and replays", () => {

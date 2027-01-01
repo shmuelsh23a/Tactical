@@ -177,56 +177,6 @@ describe("a trench on the map (decision 137, question 14)", () => {
   });
 });
 
-describe("who knows a trench (decision 137, question 14; decision 13)", () => {
-  it("is its own side's from the start, and the enemy's once it sees a force in it", () => {
-    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
-    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 15, y: 3 }, 4));
-    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 200 }, 8));
-    g.beginTurn();
-    expect(g.trenchesKnownTo("RED").map((t) => t.id)).toEqual(["tr"]);
-    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
-    expect(g.knownTrenches()).toEqual({ RED: [], BLUE: [] });
-    // Walking up to it, BLUE comes to see the squad in it.
-    for (let t = 0; t < 12 && g.trenchesKnownTo("BLUE").length === 0; t++) {
-      g.advanceToPhase("movement");
-      const y = g.getUnit("B-1").position.y;
-      if (y > 20) g.moveUnit("B-1", { x: 15, y: Math.max(20, y - 45) });
-      g.advanceToPhase("initiative");
-    }
-    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
-    expect(g.knownTrenches().BLUE).toEqual(["tr"]);
-  });
-
-  it("is known to a side that assaults into it", () => {
-    // Intel kept and never a look: BLUE goes in on a force it was told of.
-    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
-    g.addUnit(makeInfantry("R-1", "RED", "squad", { x: 15, y: 3 }, 4));
-    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 14 }, 8));
-    g.beginTurn();
-    g.advanceToPhase("combat");
-    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
-    expect(g.assault("B-1", "R-1", 0).reason).toBe(GOES_INSIDE);
-    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
-  });
-
-  it("is known to a side whose force stands in it, empty", () => {
-    const g = new Game({ seed: 1, enforceC2: false, trackIntel: true, terrain: { objects: [], trenches: [TR] } });
-    g.addUnit(makeInfantry("B-1", "BLUE", "squad", { x: 15, y: 40 }, 8));
-    g.beginTurn();
-    g.advanceToPhase("movement");
-    g.moveUnit("B-1", { x: 15, y: 3 });
-    expect(g.trenchesKnownTo("BLUE")).toEqual([]);
-    g.advanceToPhase("initiative");
-    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
-  });
-
-  it("is every trench, where no picture of the enemy is kept and every force is shown", () => {
-    const g = battle();
-    expect(g.trackIntel).toBe(false);
-    expect(g.trenchesKnownTo("BLUE").map((t) => t.id)).toEqual(["tr"]);
-  });
-});
-
 describe("an assault into a trench (decision 137, question 14 (c))", () => {
   it("goes in over the side nearest the attacker, and is refused from beyond the assault's reach", () => {
     const g = battle();
