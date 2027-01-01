@@ -443,7 +443,12 @@ step 9, *The base of fire on the corners*). And (2027-01-01) "covered
 trenches should be treated like tunnels. Open trenches should be
 visable": a spec's `"covered": true` trench is written as a tunnel, with
 a portal at each free end; `telAzekaTrench` has one, a communication
-trench from the reserve down to the west trench.
+trench from the reserve down to the west trench. Deliberate divergence
+(REVIEW.md, *Recordings and saves*): the state's digest no longer carries
+the enemy trenches each side has found, so a game on a map with trenches
+saved or recorded at c848f2d–105df2b no longer matches. A saved, unfinished
+one is refused on resume as not replaying, and the debrief shows a
+recording of one as drifted.
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted
 unmerged (`698cb57`).
