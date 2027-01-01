@@ -111,6 +111,61 @@ describe("Enter a Trench in the fight (decision 137, question 14 (c))", () => {
   });
 });
 
+describe("the base of fire on the corners (decision 137, question 14; the author, 2027-01-01)", () => {
+  it("holds down the defenders in the pieces beside the foothold, at the aim the map's suppression leaves them", () => {
+    const pinned = battle();
+    pinned.assault("B-1", "R-1", 0);
+    pinned.getUnit("R-1").suppression = 50;
+    pinned.advanceToPhase("initiative");
+    const e = pinned.interior.engagements.find((x) => x.buildingId === trenchPlace("tr"))!;
+    const held = e.fight.heldDown!;
+    // The two corner pieces at the ends of the run gone into: Enter a Trench, step 5e, "adjacent enemy positions".
+    expect(held.rooms.size).toBe(2);
+    for (const r of held.rooms) expect(e.fight.plan.trench!.corners).toContain(r);
+    expect(held.rooms.has(e.foothold!.room)).toBe(false);
+    expect([...held.accuracy.values()]).toEqual(pinned.getUnit("R-1").soldiers!.map(() => 0.5));
+    // Not held, nothing held down.
+    const free = battle();
+    free.assault("B-1", "R-1", 0);
+    free.advanceToPhase("initiative");
+    expect(free.interior.engagements.find((x) => x.buildingId === trenchPlace("tr"))!.fight.heldDown).toBeUndefined();
+  });
+
+  it("lifts from a piece the attack has gone into: the fire shifts as the assault advances (step 5f)", () => {
+    // Every piece held down, the defenders' aim to nothing: each hit of theirs is from a piece the attack is in.
+    let inOwnPiece = 0, elsewhere = 0, freeElsewhere = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      for (const heldDown of [true, false]) {
+        const plan = generateTrenchPlan(TR);
+        const door = openTrench(plan, { x: 15, y: 3 }, { x: 15, y: 14 });
+        const ids = ["R1", "R2", "R3", "R4", "R5", "R6"];
+        const fight = new InteriorFight({ plan, attack: { entry: "door", grenades: true, teams: [["B1", "B2", "B3", "B4"], ["B5", "B6", "B7", "B8"]], squads: [0, 1], breach: door, blast: false }, defence: defaultDefence(plan, ids, new Rng(seed)), attackerSide: "BLUE" }, new Rng(seed));
+        const roomOf = plan.storeys[0]!.roomOf;
+        fight.keepFrames = true;
+        for (let t = 0; t < 600 && !fight.finished; t++) {
+          fight.heldDown = heldDown ? { rooms: new Set(plan.storeys[0]!.rooms.map((_, r) => r)), accuracy: new Map(ids.map((id) => [id, 0])) } : undefined;
+          const before = fight.frame();
+          fight.tick();
+          const after = fight.frame();
+          // Men move first in a second and fire last: where they stood when the shots were chosen, with who was in the fight as it began.
+          const wasIn = new Set(before.men.filter((x) => x.state === "in").map((x) => x.id));
+          for (const shot of after.shots) {
+            const m = after.men.find((x) => x.id === shot.from);
+            if (!shot.hit || m?.side !== "RED") continue;
+            const attackHere = after.men.some((x) => x.side === "BLUE" && wasIn.has(x.id) && roomOf[x.cell] === roomOf[m.cell]);
+            if (!heldDown) freeElsewhere += attackHere ? 0 : 1;
+            else if (attackHere) inOwnPiece++;
+            else elsewhere++;
+          }
+        }
+      }
+    }
+    expect(elsewhere).toBe(0);
+    expect(freeElsewhere).toBeGreaterThan(0);
+    expect(inOwnPiece).toBeGreaterThan(0);
+  });
+});
+
 describe("a trench on the map (decision 137, question 14)", () => {
   it("is full cover to a force in it, and to none a few metres off it", () => {
     const terrain = { objects: [], trenches: [TR] };

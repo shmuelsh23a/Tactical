@@ -6089,6 +6089,18 @@ on the stated reasoning, still awaiting the author's word.
       bunker, firing shows the portal, and the assault throws a grenade in
       through the aperture before going in, as Knock Out a Bunker does,
       though grenades are otherwise not used below unless planned.
+    - **A third follow-up ruling** (the author, 2027-01-01, on the trench's
+      first-minute losses: "Suppress the corners"): the fire on the map
+      holds down the defenders in the trench's pieces beside the foothold,
+      as the base of fire "continues to suppress adjacent enemy positions"
+      (Enter a Trench, step 5e, ATP 3-21.71 (2024), app. C). A defending
+      force under suppression on the map has each of its men there fire at
+      its suppressed or pinned aim (the map's ×0.75 and ×0.5), until the
+      attack goes into his piece, where the fire has shifted "as the
+      assault squad advances" (step 5f). ⚠️ Ours: which pieces, and its aim
+      alone. Measured in the design doc, step 9: against 8 dug in, a squad
+      and a machine gun firing from the flank cut the attack's first-minute
+      losses from 1.63 to 1.22 men (1.33 to 1.05 on another 100 seeds).
 
 Still modelled by reasonable assumption (flag if you want them changed):
 

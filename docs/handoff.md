@@ -433,12 +433,13 @@ its defenders may withdraw down the portal; the scenario
 side's map, and the enemy's once seen in, stood in or gone into; full cover from
 every side; an assault goes in over the side by Enter a Trench and the
 fight is on the trench's own grid; the scenario `telAzekaTrench`). All
-nine steps are built. For the author: in a trench the attack loses less
-than at a house's door, but more of it in the first minute (1.66 of 8
-against 8, a house's door 0.50, 100 seeds), two hits in three from the
-defenders at the corners firing down the run; doctrine has the base of
-fire suppress them (step 5e), which a fight inside does not carry (the
-design doc, step 9, *Measured*). And ⚠️ ours, for the author to rule:
+nine steps are built. In a trench the attack loses less than at a
+house's door, but more of it in the first minute, two hits in three from
+the defenders at the corners firing down the run. The author ruled
+(2027-01-01) "Suppress the corners": a defending force suppressed on the
+map has its men in the pieces beside the foothold fire at its suppressed
+aim (README decision 137, the third follow-up ruling; the design doc,
+step 9, *The base of fire on the corners*). And ⚠️ ours, for the author to rule:
 an enemy trench is hidden until seen (TC 3-90.10's camouflaged position).
 That session also built a second screen for the fight inside from an
 out-of-date base; the review found main's (aa49d0b) and it was reverted

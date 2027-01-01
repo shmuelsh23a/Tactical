@@ -390,6 +390,14 @@ export class InteriorFight {
   private readonly ammo: InteriorFightInput["ammo"];
   /** Keep what each second fired and threw, for `frame` (the screen's playback). Off by default: the harness never pays for it. */
   keepFrames = false;
+  /**
+   * Men held down by fire from outside (decision 137, question 14; Enter a
+   * Trench, step 5e: the base of fire "continues to suppress adjacent enemy
+   * positions"): a factor on each one's own fire while he stands in one of
+   * `rooms` on the ground storey and no man of the attack does. Set by the
+   * coupling each minute, in a trench; never in a house.
+   */
+  heldDown: { rooms: ReadonlySet<number>; accuracy: ReadonlyMap<string, number> } | undefined;
   private shotsNow: InteriorFrame["shots"] = [];
   private grenadesNow: InteriorFrame["grenades"] = [];
 
@@ -1488,6 +1496,15 @@ export class InteriorFight {
     const standing = this.plan.underground ? new Map<string, Set<number>>([["RED", new Set()], ["BLUE", new Set()]]) : undefined;
     if (standing) for (const s of this.soldiers) if (this.active(s)) standing.get(s.side)!.add(s.storey * this.plan.width * this.plan.height + s.cell);
     const clear = (m: InteriorSoldier, e: InteriorSoldier) => this.sees(m.storey, m.cell, e.cell) && this.lit(m, e) && !(standing && this.masked(m, e, standing.get(m.side)!));
+    // Held down: not in a piece the attack has gone into, where the fire from outside has shifted away ("as the assault squad advances", step 5f).
+    const rooms = this.plan.storeys[0]!.roomOf;
+    const shifted = this.heldDown ? new Set(this.soldiers.filter((s) => s.side === this.attackerSide && this.active(s) && s.storey === 0).map((s) => rooms[s.cell]!)) : undefined;
+    const heldDown = (m: InteriorSoldier): number => {
+      const factor = this.heldDown?.accuracy.get(m.id);
+      if (factor === undefined || m.storey !== 0) return 1;
+      const room = rooms[m.cell]!;
+      return this.heldDown!.rooms.has(room) && !shifted!.has(room) ? factor : 1;
+    };
     for (const m of this.soldiers) {
       if (!this.active(m) || isStunned(m, this.second) || m.broken) continue; // a broken man fires no more (decision 103)
       const mx = m.cell % w, my = (m.cell - mx) / w;
@@ -1526,6 +1543,7 @@ export class InteriorFight {
       }
       if (target.prepared) chance *= CLOSE_QUARTERS.coverFactor;
       if (this.second < (m.unreadyUntil ?? -1)) chance *= UNREADY.ownFire;
+      chance *= heldDown(m);
       if (this.second < (target.unreadyUntil ?? -1)) chance = Math.min(1, chance * UNREADY.hitFactor);
       shots.push({ from: m.id, at: target, chance });
       const t = teamOf.get(m.id) ?? teamOf.get(target.id);

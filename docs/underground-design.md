@@ -1320,14 +1320,59 @@ in order under his standing word.
      minute of 100 fights against 8, 202 came from defenders in the corner
      pieces, firing down the run the attack went into. Doctrine has the
      base of fire "continues to suppress adjacent enemy positions"
-     meanwhile (step 5e); a fight inside carries no fire from outside.
-     ⚠️ For the author: whether the map's fire should suppress the corners
-     next to the foothold. The long fights, at the house as in the trench,
+     meanwhile (step 5e). The author's ruling (2027-01-01): "Suppress the
+     corners"; built as *The base of fire on the corners*, below. The long fights, at the house as in the trench,
      are the room drill's halt of 600 s a man down (`casualtySeconds`, the
      existing calibration). Found in review: the table this replaces, at
      20 seeds, was taken before the last change to the opening and
      overstated the first minute (2.70 against 8; 1.55 at the commit, on
      the same seeds).
+   - **The base of fire on the corners** (the author, 2027-01-01,
+     "Suppress the corners"; coupling.ts `heldDown`, resolver.ts
+     `InteriorFight.heldDown`). The base of fire "shift[s] fire away from
+     entry point and continues to suppress adjacent enemy positions"
+     (step 5e). Each minute of a trench's fight, a defending force under
+     suppression on the map (decision 91's count, as the turn closes,
+     before upkeep halves it) has each of its men in a piece that meets the
+     foothold's run, through the cut at either end, fire at the force's aim
+     under it: ×0.75 suppressed, ×0.5 pinned (`suppressionAccuracy`, the
+     map's figures). Not in a piece the attack has gone into: there the
+     fire has shifted "as the assault squad advances" (step 5f). ⚠️ Ours:
+     the pieces (those that meet the foothold, the corners at a zigzag's
+     run), and its aim alone (a man held down still moves as the drill
+     says). No fire on the map, no change: the fire must come, and must
+     reach a dug-in force hard enough to suppress it. One rifle squad
+     firing once a turn from 100 m puts 7 on a squad in full cover, which
+     halves to a standing 14, short of the 15 that suppresses; a squad and
+     a machine gun together suppress it at every assault.
+
+     Measured, 100 seeds each (1-100, and 101-200 after the slash), a
+     squad of 8 into the 60 m zigzag, with morale; the base of fire a
+     squad of 8 and a machine gun of 3 on the flank, 100 m east of the
+     trench's end, firing at the defenders every turn from the turn of the
+     assault:
+
+     | Defenders | Base of fire | Rule | Cleared | Attackers out | In the first minute | Defenders out |
+     |---|---|---|---|---|---|---|
+     | 4 | none | — | 90 / 93 | 1.64 / 1.45 | 0.72 / 0.69 | 2.19 / 2.17 |
+     | 4 | squad and gun | off | 86 / 81 | 0.87 / 0.82 | 0.65 / 0.62 | 1.24 / 1.20 |
+     | 4 | squad and gun | on | 88 / 89 | 0.79 / 0.62 | 0.57 / 0.44 | 1.25 / 1.19 |
+     | 8 | none | — | 55 / 54 | 3.18 / 3.14 | 1.71 / 1.51 | 3.91 / 3.88 |
+     | 8 | squad and gun | off | 61 / 58 | 1.81 / 1.57 | 1.63 / 1.33 | 2.34 / 2.20 |
+     | 8 | squad and gun | on | 69 / 66 | 1.46 / 1.30 | 1.22 / 1.05 | 2.37 / 2.22 |
+     | 11 | none | — | 21 / 19 | 4.36 / 4.40 | 2.46 / 2.64 | 5.10 / 4.96 |
+     | 11 | squad and gun | off | 46 / 41 | 2.38 / 2.81 | 2.05 / 2.59 | 3.20 / 3.18 |
+     | 11 | squad and gun | on | 53 / 49 | 2.12 / 2.33 | 1.86 / 2.04 | 3.22 / 3.27 |
+
+     With no base of fire nothing moves, to the digit. The base of fire
+     was already worth half the attack's losses, by the fire that hits the
+     defenders' men seen from outside; the rule takes a further quarter
+     off the first minute and clears more trenches. The first minute is
+     still dearer than at a house's door (0.50 against 8): the corners are
+     held down, not silenced, and the grenade and the drill are as they
+     were. Seen working: the defending squad suppressed at every one of
+     the 200 assaults, and the pieces held down the two corners at the
+     ends of the run gone into.
    - **Checks.** `interior-sim --houses 20` the same to the byte (no house
      changed). No scenario had a trench before this one. The scenario
      `telAzekaTrench` is `telAzekaAssault` with RED's positions dug as

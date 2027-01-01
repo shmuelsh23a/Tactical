@@ -1,5 +1,5 @@
 import { distance, pointInPolygon, type Point } from "../geometry.js";
-import { unitSeed } from "../morale.js";
+import { suppressionAccuracy, unitSeed } from "../morale.js";
 import { Rng } from "../rng.js";
 import { nearestOnTrench, trenchAt, type MapObject, type Terrain, type Trench, type Tunnel } from "../terrain.js";
 import { MOVEMENT_PROFILES } from "../data/movement.js";
@@ -917,6 +917,8 @@ export class InteriorBattles {
       const outBefore = new Set(e.fight.soldiers.filter((m) => m.out).map((m) => m.id));
       // The screen's playback, when asked: it reads the fight and draws nothing.
       e.fight.keepFrames = this.playback;
+      // In a trench, the fire from outside on the defenders holds down the men in the pieces beside the foothold (step 5e).
+      e.fight.heldDown = e.foothold ? this.heldDown(world, e, e.foothold.room) : undefined;
       const frames: InteriorFrame[] | undefined = this.playback ? [{ ...e.fight.frame(), shots: [], grenades: [] }] : undefined;
       for (let k = 0; k < ticks && !e.fight.finished; k++) {
         e.fight.tick();
@@ -1274,6 +1276,43 @@ export class InteriorBattles {
       begun.push(e);
     }
     return begun;
+  }
+
+  /**
+   * Who in a trench's fight is held down by the fire on the map (decision
+   * 137, question 14, the author's ruling of 2027-01-01: "Suppress the
+   * corners"): the base of fire "shift[s] fire away from entry point and
+   * continues to suppress adjacent enemy positions" (Enter a Trench, step 5e,
+   * ATP 3-21.71 (2024), app. C). The pieces that meet the foothold's run, and
+   * each defender at his force's aim under suppression (`suppressionAccuracy`,
+   * the map's figures). ⚠️ Ours: the pieces, and its aim alone.
+   */
+  private heldDown(world: InteriorWorld, e: InteriorEngagement, foothold: number): InteriorFight["heldDown"] {
+    const accuracy = new Map<string, number>();
+    for (const id of e.defenderUnits) {
+      const u = this.unit(world, id);
+      const factor = suppressionAccuracy(u);
+      if (factor < 1) for (const s of u.soldiers ?? []) accuracy.set(s.id, factor);
+    }
+    if (accuracy.size === 0) return undefined;
+    // The pieces met through the cuts (the door cells) at the foothold's ends.
+    const plan = e.fight.plan, { roomOf, cells } = plan.storeys[0]!, w = plan.width;
+    const around = (i: number) => {
+      const x = i % w;
+      return [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w].filter((j) => j >= 0 && j < cells.length);
+    };
+    const seen = new Set<number>(), queue: number[] = [];
+    for (let i = 0; i < roomOf.length; i++) {
+      if (roomOf[i] === foothold) for (const j of around(i)) if (cells[j] === CELL_KIND.door && !seen.has(j)) { seen.add(j); queue.push(j); }
+    }
+    const rooms = new Set<number>();
+    for (let h = 0; h < queue.length; h++) {
+      for (const j of around(queue[h]!)) {
+        if (cells[j] === CELL_KIND.door) { if (!seen.has(j)) { seen.add(j); queue.push(j); } }
+        else if (roomOf[j]! >= 0 && roomOf[j] !== foothold) rooms.add(roomOf[j]!);
+      }
+    }
+    return { rooms, accuracy };
   }
 
   /**
